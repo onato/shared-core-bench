@@ -18,7 +18,8 @@
 /scripts/blame_ignore_revs.py @onato
 /scripts/notify.sh @onato
 
-# Coverage gates and exclusions
+# Coverage gates and exclusions, and the Makefile whose targets `ci` runs them through
+/Makefile @onato
 coverage-exclusions @onato
 /pyproject.toml @onato
 /core-kmp/build.gradle.kts @onato
