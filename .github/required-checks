@@ -1,0 +1,9 @@
+# Checks a PR must pass before it merges, as they appear on the PR. Keep in step with the
+# required status checks in main's ruleset. policy / codeowners isn't listed: the ruleset's
+# "Require review from Code Owners" does its job.
+ci
+ci-ios
+claude / review
+policy / size
+policy / required-checks
+policy / secrets

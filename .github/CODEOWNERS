@@ -1,0 +1,26 @@
+# A PR changing any of these merges only once the owner approves it: the checks, what they read,
+# and what steers the Ralph loop.
+
+# Workflows, required-checks, pr-size-exclude and this file
+/.github/ @onato
+/CODING_STANDARDS.md @onato
+/REVIEW.md @onato
+
+# Hooks, settings and skills, including the improver's retro playbook
+/.claude/ @onato
+
+# The loop's instructions, its config, and the project hooks the config runs
+/.ralph/PROMPT.md @onato
+/.ralph/IMPROVE.md @onato
+/.ralph/config @onato
+/scripts/emulators.py @onato
+/scripts/blame_ignore_update.py @onato
+/scripts/blame_ignore_revs.py @onato
+/scripts/notify.sh @onato
+
+# Coverage gates and exclusions
+coverage-exclusions @onato
+/pyproject.toml @onato
+/core-kmp/build.gradle.kts @onato
+/android/app/build.gradle.kts @onato
+/scripts/coverage_ios.py @onato

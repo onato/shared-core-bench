@@ -9,33 +9,38 @@ an Android app: same demo app, same contract, same benchmarks.
 
 ## Protected `main`
 
+The PR checks, the Claude review and the Ralph loop come from
+[Onato-Limited/dev-tooling](https://github.com/Onato-Limited/dev-tooling) `@v2`:
+`.github/workflows/pr.yml` and `claude.yml` call its workflows, and the loop runs as
+`uvx --from git+https://github.com/Onato-Limited/dev-tooling@v2 devtool ralph --milestone <n>`,
+configured by `.ralph/config`.
+
 The `protect-main` ruleset applies to the default branch, with no bypass actors (admins included):
 
 - Changes arrive only through a pull request, squash merge only, so history stays linear.
-- Every review thread must be resolved before merge. No approving review is required; the
-  `claude-review` check is the reviewer.
-- Required checks, run against a branch that is up to date with `main`:
-  - `ci` — `make lint test coverage`
-  - `pr-size` — at most 400 changed lines, tests included, excluding `.github/pr-size-exclude`;
-    an oversized PR passes only once the owner adds the `size-approved` label
-  - `protected-paths` — a PR touching a path in `.github/protected-paths` passes only once the
-    owner adds the `gate-approved` label. The check runs on `pull_request_target`, so its
-    workflow, script and list come from `main`, not from the PR.
-  - `claude-review` — the Claude review must return `APPROVE`
+- Every review thread must be resolved before merge.
+- A PR touching a path in `.github/CODEOWNERS` needs the owner's approving review, and a push
+  after it dismisses it.
+- Required checks, run against a branch that is up to date with `main`, are those in
+  `.github/required-checks`:
+  - `ci` and `ci-ios`: `make lint test coverage` on Linux, and the iOS targets on macOS
+  - `policy / size`: at most 400 changed lines, tests included, excluding
+    `.github/pr-size-exclude`; an oversized PR passes once the owner approves it
+  - `policy / required-checks` and `policy / secrets`
+  - `claude / review`: the Claude review must approve. It reads `CODING_STANDARDS.md`,
+    `CLAUDE.md`, `SPEC.md` and `REVIEW.md` from `main`, so a PR can't loosen its own review.
 - No force pushes and no deletion of `main`.
-
-`claude-review` reads its prompt and verdict check from `main`, so a PR that changes them is
-reviewed by the version already merged.
 
 ### Changing the review gate
 
-`claude-code-action` refuses to run when the PR changes `.github/workflows/claude-review.yml`
-itself, so such a PR can never pass the required `claude-review` check. The owner merges it by:
+`claude-code-action` refuses to review a PR that changes `.github/workflows/claude.yml` itself,
+so such a PR can never pass the required `claude / review` check. The owner merges it by:
 
-1. Opening the PR on its own, with nothing else in it; `ci` and `pr-size` must pass.
-2. Removing `claude-review` from the ruleset's required checks.
+1. Opening the PR on its own, with nothing else in it; the other required checks must pass.
+2. Removing `claude / review` from the ruleset's required checks.
 3. Squash-merging the PR.
-4. Restoring `claude-review` immediately and checking the ruleset lists all three checks.
+4. Restoring `claude / review` immediately and checking the ruleset against
+   `.github/required-checks`.
 
 Say in the PR that it uses this procedure.
 
