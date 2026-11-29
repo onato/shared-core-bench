@@ -1,0 +1,24 @@
+# Review rules
+
+What the Claude review checks here beyond `CODING_STANDARDS.md`, `CLAUDE.md` and `SPEC.md`.
+Report every finding below in the Standards pass, with the `[Standards]` label.
+
+## Evidence
+
+The PR body's Evidence section must show, before the code, the issue's new contract cases
+failing together in one run (the outer loop), and each new test failing for the expected reason
+before its own code (the inner loop). It must then show them all passing, with the coverage
+result. A contract case that went green partway through the inner loop is expected.
+
+- A red run made by breaking code on purpose, or a test that passed on its first run and was
+  kept, is a **hard** finding.
+- Missing or unconvincing evidence is a **hard** finding.
+- A change with no new behaviour (docs, config, `Structural:`) needs no red run but must say why.
+
+Start each such finding's top-level entry with `Evidence:`, so it reads apart from the other
+Standards findings.
+
+## Coverage exclusions
+
+A new `coverage-exclusions` entry must fit a category `CODING_STANDARDS.md` → Coverage allows,
+and be named in the PR body. Otherwise it is a **hard** finding.

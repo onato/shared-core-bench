@@ -19,9 +19,10 @@ What to do:
 3. For everything else (loosening a gate, changing `SPEC.md`, a judgement call, or changing the
    loop's limits and stop rules), file an issue labelled `retro-proposal` that explains the
    problem, the evidence and the change you would make. Don't build it.
-4. A tightening fix that touches a path in `.github/protected-paths` still gets its PR, but it
-   can't merge without the owner's `gate-approved` label. Say why in the PR body, and report it as
-   a proposal as well.
+4. A tightening fix that touches a path `.github/CODEOWNERS` lists still gets its PR, but it
+   can't merge without the owner's approving review. Request it
+   (`gh pr edit <n> --add-reviewer onato`), say why in the PR body, and report it as a proposal as
+   well.
 5. Nothing worth fixing is a fine result. Don't make a change to have something to show.
 
 Don't work on milestone issues, don't edit or close issues you didn't file, and don't merge
@@ -29,4 +30,4 @@ anything yourself.
 
 Your final message is read by the loop. End it with these lines, exactly:
 - `PR: #<number>` for each fix PR you opened.
-- `PROPOSED: #<number>` for each `retro-proposal` issue, and each PR waiting on `gate-approved`.
+- `PROPOSED: #<number>` for each `retro-proposal` issue, and each PR waiting on the owner's approval.

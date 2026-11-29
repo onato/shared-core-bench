@@ -21,7 +21,7 @@ For each PR in scope:
   what it guessed
 - its review threads and the `claude-review` comments, especially findings that needed a second
   round
-- failed `ci`, `pr-size` and `protected-paths` runs (`gh pr checks`, `gh run view --log-failed`)
+- failed `ci`, `ci-ios`, `policy / …` and `claude / review` runs (`gh pr checks`, `gh run view --log-failed`)
 - the session log, `.ralph/logs/<timestamp>-<issue>.log` in the checkout the loop ran from. It is
   stream-json. The final `result` event holds the session's answer, its turn count and duration,
   and `rate_limit_event` lines give weekly usage.
@@ -79,15 +79,15 @@ At a checkpoint:
 - The milestone is ending, so its fix issues go under the next milestone's parent as `draft`
   sub-issues, ahead of its first task.
 
-Changes to paths in `.github/protected-paths`, including this skill, need the owner's
-`gate-approved` label to merge, whichever way they go. Say in the PR why the change is needed.
+Changes to paths in `.github/CODEOWNERS`, including this skill, need the owner's approving
+review to merge, whichever way they go. Say in the PR why the change is needed.
 
 ## 6. Write it up
 
 At a checkpoint, `docs/checkpoints/<milestone>.md` covers:
 
 - **What was hard:** the patterns, with the PRs that show them.
-- **What the gates caught:** CI, `pr-size`, `protected-paths` and review. Note anything that got
+- **What the gates caught:** CI, the `policy / …` checks and the review. Note anything that got
   past them.
 - **PR sizes:** changed lines per PR, and which issues were split.
 - **Coverage blind spots:** exclusions added, and code that is covered but not really tested.

@@ -62,10 +62,10 @@ learned.
     until that fix lands, and say in the issue that the UI exists. #242 listed the paging-source
     fix first, its screen tests then passed on their first run, and the session had to rerun them
     against `main` to show them red (#249).
-  - **Which protected paths it touches.** When the change must edit a path in
-    `.github/protected-paths` (most often `android/app/build.gradle.kts` for a new module,
+  - **Which owned paths it touches.** When the change must edit a path in
+    `.github/CODEOWNERS` (most often `android/app/build.gradle.kts` for a new module,
     dependency or build type, and `core-kmp/build.gradle.kts` for a target or plugin), split that
-    edit into its own sub-issue, blocking the rest, so its `gate-approved` PR is planned rather
+    edit into its own sub-issue, blocking the rest, so its PR, waiting on the owner's approval, is planned rather
     than found mid-session. In M2, #167, #193, #205, #207 and #229 each found it partway through
     and stopped with NEEDS_HUMAN.
 - Hierarchy uses GitHub sub-issues: one parent issue per milestone, tasks as its sub-issues, and

@@ -1,3 +1,14 @@
-# The onato-agent GitHub App the Ralph loop works as. Its private key is in the login keychain.
+# How `devtool ralph` (Onato-Limited/dev-tooling) runs here. The onato-agent GitHub App's private
+# key is in the login keychain (service onato-agent, account private-key).
 app_id=5872314
 installation_id=184603282
+app_slug=onato-agent
+board_owner=onato
+board_number=2
+merge_mode=auto
+notify=scripts/notify.sh
+# Issue emulators (simpool's scb-<n>): deleted once their issue closes.
+cleanup_list=python3 scripts/emulators.py list
+cleanup_prune=python3 scripts/emulators.py prune
+# After main is merged into a PR's branch: list main's new Structural: commits for git blame.
+update_hook=python3 scripts/blame_ignore_update.py
