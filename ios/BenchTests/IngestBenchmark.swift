@@ -2,7 +2,7 @@ import Foundation
 @testable import SharedCoreBench
 import XCTest
 
-/// SPEC.md benchmark 7; each name ends in the number of products ingested.
+/// SPEC.md benchmark 7; each name carries the number of products ingested.
 final class IngestBenchmark: XCTestCase {
     private let dbPath = FileManager.default.temporaryDirectory.appending(path: "ingest-bench.db").path()
 

@@ -2,7 +2,7 @@ import Foundation
 @testable import SharedCoreBench
 import XCTest
 
-/// SPEC.md benchmark 6; each name ends in the number of products decoded.
+/// SPEC.md benchmark 6; each name carries the number of products decoded.
 final class DecodeBenchmark: XCTestCase {
     func testDecode100Products() throws {
         try benchmark(products: 100)
