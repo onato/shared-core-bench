@@ -6,7 +6,7 @@ import Observation
 final class ProductListModel {
     private(set) var products: [ProductSummary] = []
     /// Set once the last local page is shown and the core has nothing left to fetch.
-    private var endReached = false
+    private(set) var endReached = false
     private(set) var failure: ProductListFailure?
     private let core: SharedCore
     private let fetch: (FetchRequest) async -> FetchResult
