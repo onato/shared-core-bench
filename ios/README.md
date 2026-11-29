@@ -9,7 +9,8 @@ cd ios && xcodegen generate && open SharedCoreBench.xcodeproj
 ```
 
 Tests run on a simulator leased from the pool, never one picked by name or because it is booted
-(`CLAUDE.md` → Devices):
+(`CLAUDE.md` → Devices). When `simpool` isn't on PATH, run it as
+`~/.claude/skills/sim-pool/scripts/simpool`:
 
 ```bash
 SIM_UDID=$(simpool acquire)
@@ -28,6 +29,42 @@ write KMP types with a module selector: `SharedCore::Query`.
 core-kmp's `Product.sq` copied statement for statement onto the SQLite3 C API, linking the OS's SQLite as
 the KMP native driver does.
 
+Launched with `-fixtureRecords N` (and optionally `-fixtureSeed S`), the app's fetcher serves `N` generated
+products instead of calling dummyjson: `FixtureFetcher`, on a Swift port of Android's `ProductFixtures` pinned
+to the golden pages in `contract/fixtures/` (`contract/README.md` → Fixture pages).
+
+Benchmarks live in the `BenchTests` target and scheme, which test Release against the Release framework
+(`project.yml` picks `XCFrameworks/$(CONFIGURATION:lower)`), so `make test` never runs them. Each prints one
+`BENCH {json}` line per measurement, which `scripts/bench_collect.py --platform ios <log>` turns into rows.
+`make bench PLATFORM=ios SIM_UDID=…` (or `IOS_DEVICE=<udid>`) builds the Release framework, runs the scheme into
+`ios/build/bench.log` (xcodebuild shows the lines only without `-quiet`), collects it and prints the table;
+`PLATFORM=all` adds the Android run to the same results file. iOS has the embedded core workloads only, so
+`PLATFORM=ios` refuses other `STORAGE` or `SUITE` values and `PLATFORM=all` runs those on Android alone.
+`BoundaryBenchmark` (benchmarks 1–5) calls the KMP `Boundary` object through `Core/KmpBoundaryWorkload.swift`;
+the scheme runs it alongside the core workloads, and `-only-testing:BenchTests/BoundaryBenchmark` runs it alone.
+
 `make lint-ios` runs SwiftLint with warnings as errors. `make coverage-ios SIM_UDID=…` runs the same
 tests with coverage and fails below 100% lines for the app target, naming each file under the gate;
 `coverage-exclusions` lists the files it leaves out.
+
+## Testing traps
+
+ViewInspector, which the view tests drive screens with:
+
+- It can drive `navigationDestination(isPresented:)` but not `navigationDestination(for:)` or
+  `(item:)`, so a screen that opens another binds a `Bool` (`ProductListView`).
+- It can't see `@State` on a view that isn't hosted. Keep state a test has to change, such as which
+  screen shows, in a model the view observes.
+- `attributes().isStrikethrough()` throws on a `Text` without the modifier rather than returning
+  `false`. When filtering mixed texts, wrap it: `(try? $0.attributes().isStrikethrough()) == true`.
+- `callTask(id:)` matches on the id's exact type: pass an `Int` for `.task(id: products.count)`.
+
+SwiftUI already has a `Settings` scene, so the app's types avoid that name (`AppSettings`).
+
+Async models:
+
+- A `@MainActor` model is re-entrant across `await`. A second call can start while the first is
+  suspended, so guard each async method that changes state against a call already in flight, and
+  decide what happens when two kinds overlap, such as a refresh during `loadMore()`.
+- To test a retry path, use a fake that fails once and then succeeds. With a fake that always
+  fails, an unguarded retry loops forever instead of failing.

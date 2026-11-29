@@ -19,6 +19,19 @@ struct KmpSharedCore: SharedCore {
         return KmpSharedCore(core: Core.companion.create(config: config, port: port, calls: kmpCalls(calls)))
     }
 
+    /// The KMP core on `storage` at `dbPath`; `empty` first deletes the database.
+    static func open(_ storage: StorageVariant, dbPath: String, empty: Bool) -> KmpSharedCore {
+        if empty {
+            // SQLiter opens in WAL mode: a stale `-wal` beside a new database would replay the old rows into it.
+            for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: dbPath + suffix) }
+        }
+        switch storage {
+        case .embedded: return create(dbPath: dbPath)
+        case .batched: return create(swiftPortAt: dbPath, calls: .batched)
+        case .chatty: return create(swiftPortAt: dbPath, calls: .chatty)
+        }
+    }
+
     func nextFetch() -> FetchRequest? {
         core.nextFetch().map { FetchRequest(requestId: $0.requestId, url: $0.url) }
     }

@@ -193,3 +193,57 @@ def test_main_adds_a_variants_rows_to_the_results_already_saved_and_prints_them_
         "| ingest1000Products | android | chatty | 0.00 | +0.00 ms (+0%) |",
         "| ingest1000Products | android | embedded | 0.00 |  |",
     ]
+
+
+BENCH_TESTS_LINE = (
+    'BENCH {"suite": "core", "workload": "ingest1000Products", "device": "iPhone17,1", '
+    '"os": "iOS 26.5", "simulator": true, "runs_ns": [500, 100, 300, 200, 400]}'
+)
+
+
+def test_a_bench_tests_line_becomes_an_ios_row_labelled_as_simulator():
+    started = "Test Case '-[BenchTests.IngestBenchmark ingest1000Products]' started."
+    log = f"{started}\n{BENCH_TESTS_LINE}\n"
+    labels = {"core": "kmp", "storage": "embedded", "build_type": "release", "git_sha": "abc1234"}
+
+    [row] = bench_collect.collect_ios(log, **labels)
+
+    assert row == {
+        "platform": "ios", "device": "iPhone17,1", "os": "iOS 26.5", "emulator": True,
+        "core": "kmp", "storage": "embedded", "build_type": "release", "git_sha": "abc1234",
+        "suite": "core", "workload": "ingest1000Products", "n": 1000,
+        "median_ns": 300, "p95_ns": 500, "runs": 5,
+    }  # fmt: skip
+
+
+def test_main_on_ios_saves_the_rows_of_every_bench_tests_line_in_the_log_and_prints_them(
+    tmp_path, capsys
+):
+    boundary = BENCH_TESTS_LINE.replace('"core"', '"boundary"').replace(
+        "ingest1000Products", "bytesIn1024Bytes"
+    )
+    log = tmp_path / "xcodebuild.log"
+    log.write_text(f"Testing started\n{BENCH_TESTS_LINE}\n{boundary}\n** TEST SUCCEEDED **\n")
+    out = tmp_path / "results" / "20261130T0100"
+    labels = [
+        "--core",
+        "kmp",
+        "--storage",
+        "embedded",
+        "--build-type",
+        "release",
+        "--git-sha",
+        "a1",
+    ]
+
+    status = bench_collect.main([*labels, "--platform", "ios", "--out", str(out), str(log)])
+
+    saved = json.loads((out / "results.json").read_text())
+    assert (status, [row["workload"] for row in saved]) == (
+        0,
+        ["ingest1000Products", "bytesIn1024Bytes"],
+    )
+    assert capsys.readouterr().out.splitlines()[-2:] == [
+        "| bytesIn1024Bytes | ios | embedded | 0.00 |",
+        "| ingest1000Products | ios | embedded | 0.00 |",
+    ]

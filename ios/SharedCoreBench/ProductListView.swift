@@ -31,6 +31,7 @@ struct ProductListView: View {
                     .task(id: model.products.count) { await model.loadMore() }
             }
         }
+        .refreshable { await model.refresh() }
     }
 }
 

@@ -57,7 +57,7 @@ struct ProductListViewTests {
 
         let message = try view.inspect().find(text: "Couldn't load products").string()
         try view.inspect().find(button: "Retry").tap()
-        while view.model.products.isEmpty { await Task.yield() }
+        for _ in 0..<1_000 where view.model.products.isEmpty { await Task.yield() }
 
         #expect(message == "Couldn't load products")
         #expect(try view.inspect().find(text: "Essence Mascara").string() == "Essence Mascara")
@@ -80,12 +80,31 @@ struct ProductListViewTests {
         #expect(try view.inspect().find(text: "No products match").string() == "No products match")
     }
 
+    @Test func pullingToRefreshKeepsTheListShownUntilTheServersFirstPageReplacesIt() async throws {
+        let core = FakeSharedCore(stored: [mascara])
+        let fetcher = FakeFetcher()
+        let view = listView(core, fetcher: fetcher)
+        try await loadTheNextPage(view)
+        core.remotePages = [[summary(id: 1, title: "Lash Princess Mascara", price: 9.99)]]
+        fetcher.holdsFirstResponse = true
+
+        let refresh = Task { try await view.inspect().find(ViewType.List.self).callRefreshable() }
+        for _ in 0..<1_000 where fetcher.requestedURLs.isEmpty { await Task.yield() }
+        let titlesWhileFetching = try view.inspect().findAll(ViewType.Text.self).map { try $0.string() }
+        fetcher.releaseHeldResponse()
+        try await refresh.value
+
+        #expect(titlesWhileFetching.contains("Essence Mascara"))
+        #expect(try view.inspect().find(text: "Lash Princess Mascara").string() == "Lash Princess Mascara")
+        #expect(throws: (any Error).self) { try view.inspect().find(text: "Essence Mascara") }
+    }
+
     /// Runs the loading row's task, as SwiftUI does when the row scrolls into view.
     private func loadTheNextPage(_ view: ProductListView) async throws {
         try await view.inspect().find(ViewType.ProgressView.self).callTask(id: view.model.products.count)
     }
 
-    private func listView(_ core: FakeSharedCore) -> ProductListView {
-        ProductListView(model: ProductListModel(core: core, fetch: FakeFetcher().fetch, pageSize: 2))
+    private func listView(_ core: FakeSharedCore, fetcher: FakeFetcher = FakeFetcher()) -> ProductListView {
+        ProductListView(model: ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2))
     }
 }

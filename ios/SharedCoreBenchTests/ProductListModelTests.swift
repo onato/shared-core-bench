@@ -91,7 +91,7 @@ struct ProductListModelTests {
         fetcher.holdsFirstResponse = true
 
         let first = Task { await model.loadMore() }
-        while fetcher.requestedURLs.isEmpty { await Task.yield() }
+        for _ in 0..<1_000 where fetcher.requestedURLs.isEmpty { await Task.yield() }
         await model.loadMore()
         fetcher.releaseHeldResponse()
         await first.value
@@ -110,6 +110,21 @@ struct ProductListModelTests {
         #expect(model.products == [mascara])
     }
 
+    @Test func typingWhileANextPageFetchIsOutShowsOnlyTheNewSearchsMatches() async {
+        let lipstick = summary(id: 4, title: "Red Lipstick", price: 12.99)
+        let model = model(FakeSharedCore(stored: [mascara, palette, canister], remotePages: [[lipstick]]))
+        await model.loadMore()
+        fetcher.holdsFirstResponse = true
+
+        let second = Task { await model.loadMore() }
+        for _ in 0..<1_000 where fetcher.requestedURLs.isEmpty { await Task.yield() }
+        model.query.text = "palette"
+        fetcher.releaseHeldResponse()
+        await second.value
+
+        #expect(model.products == [palette])
+    }
+
     @Test func typingAfterAFailedLoadClearsTheErrorAndLoadsTheNewSearch() async {
         let core = FakeSharedCore(stored: [mascara, palette])
         let model = model(core)
@@ -122,6 +137,35 @@ struct ProductListModelTests {
 
         #expect(model.failure == nil)
         #expect(model.products == [palette])
+    }
+
+    @Test func aRefreshThatSucceedsAfterAFailedLoadClearsTheErrorState() async {
+        let core = FakeSharedCore(stored: [mascara])
+        let model = model(core)
+        core.storageFailing = true
+        await model.loadMore()
+        core.storageFailing = false
+
+        await model.refresh()
+
+        #expect(model.failure == nil)
+        #expect(model.products == [mascara])
+    }
+
+    @Test func retryAfterAFailedRefreshReplacesTheListWithTheServersFirstPage() async {
+        let core = FakeSharedCore(stored: [mascara])
+        let model = model(core)
+        await model.loadMore()
+        let renamed = summary(id: 1, title: "Lash Princess Mascara", price: 9.99)
+        core.remotePages = [[renamed]]
+        fetcher.results = [.networkError(reason: "offline")]
+
+        await model.refresh()
+        let failure = model.failure
+        await model.retry()
+
+        #expect(failure == .remoteLoadFailed)
+        #expect(model.products == [renamed])
     }
 
     private func model(_ core: FakeSharedCore) -> ProductListModel {
