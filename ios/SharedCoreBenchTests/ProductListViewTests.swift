@@ -57,7 +57,7 @@ struct ProductListViewTests {
 
         let message = try view.inspect().find(text: "Couldn't load products").string()
         try view.inspect().find(button: "Retry").tap()
-        while view.model.products.isEmpty { await Task.yield() }
+        for _ in 0..<1_000 where view.model.products.isEmpty { await Task.yield() }
 
         #expect(message == "Couldn't load products")
         #expect(try view.inspect().find(text: "Essence Mascara").string() == "Essence Mascara")

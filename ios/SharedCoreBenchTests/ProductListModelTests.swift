@@ -91,7 +91,7 @@ struct ProductListModelTests {
         fetcher.holdsFirstResponse = true
 
         let first = Task { await model.loadMore() }
-        while fetcher.requestedURLs.isEmpty { await Task.yield() }
+        for _ in 0..<1_000 where fetcher.requestedURLs.isEmpty { await Task.yield() }
         await model.loadMore()
         fetcher.releaseHeldResponse()
         await first.value
