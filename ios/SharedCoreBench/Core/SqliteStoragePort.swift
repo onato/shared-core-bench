@@ -15,33 +15,41 @@ final class SqliteStoragePort: NSObject, SharedCore::StoragePort {
     }
 
     func transaction(block: @escaping () -> any StorageResult) -> any StorageResult {
-        run("BEGIN")
+        let begun = catching { try run("BEGIN") }
+        guard !(begun is StorageError) else { return begun }
         let result = block()
-        run("COMMIT")
-        return result
+        let committed = result is StorageError ? result : catching { try run("COMMIT") }
+        // A failed COMMIT, such as one blocked by a reader, leaves the transaction open.
+        if committed is StorageError { try? run("ROLLBACK") }
+        return committed
     }
 
     func upsert(items: [SharedCore::ProductDetail], generation: Int64) -> any StorageResult {
-        items.forEach { _ = upsertOne(item: $0, generation: generation) }
-        return stored
+        catching {
+            for item in items {
+                try write(item, generation)
+            }
+        }
     }
 
     func upsertOne(item: SharedCore::ProductDetail, generation: Int64) -> any StorageResult {
-        run(ProductSql.upsert, [
+        catching { try write(item, generation) }
+    }
+
+    func markMissingDeleted(generation: Int64) -> any StorageResult {
+        catching { try run(ProductSql.softDeleteUnseenBefore, [.int(generation)]) }
+    }
+
+    private func write(_ item: SharedCore::ProductDetail, _ generation: Int64) throws {
+        try run(ProductSql.upsert, [
             .int(item.id), .text(item.title), .text(item.description_), .text(item.category), .text(item.brand),
             .real(item.price), .real(item.discountPercentage), .real(item.discountedPrice), .real(item.rating),
             .int(item.stock), .text(item.thumbnail), .int(generation)
         ])
-        run(ProductSql.deleteTagsOf, [.int(item.id)])
+        try run(ProductSql.deleteTagsOf, [.int(item.id)])
         for (position, tag) in item.tags.enumerated() {
-            run(ProductSql.insertTag, [.int(item.id), .int(Int64(position)), .text(tag)])
+            try run(ProductSql.insertTag, [.int(item.id), .int(Int64(position)), .text(tag)])
         }
-        return stored
-    }
-
-    func markMissingDeleted(generation: Int64) -> any StorageResult {
-        run(ProductSql.softDeleteUnseenBefore, [.int(generation)])
-        return stored
     }
 
     func query(query: SharedCore::Query, cursor: KotlinLong?, size: Int32) -> any StorageResult {
@@ -51,66 +59,96 @@ final class SqliteStoragePort: NSObject, SharedCore::StoragePort {
             .text(sortKey(query.sort)), .int(cursor?.int64Value), .text(query.text), .text(query.category),
             .real(query.minPrice?.doubleValue), .real(query.maxPrice?.doubleValue), .int(Int64(size))
         ]
-        let items = rows(ProductSql.pageAfter, values) {
-            SharedCore::ProductSummary(
-                id: $0.int(0), title: $0.text(1), price: $0.real(2), discountedPrice: $0.real(3),
-                rating: $0.real(4), thumbnail: $0.text(5))
+        return stored {
+            try rows(ProductSql.pageAfter, values) {
+                SharedCore::ProductSummary(
+                    id: $0.int(0), title: $0.text(1), price: $0.real(2), discountedPrice: $0.real(3),
+                    rating: $0.real(4), thumbnail: $0.text(5))
+            } as NSArray
         }
-        return Stored(value: items as NSArray)
     }
 
     func get(id: Int64) -> any StorageResult {
-        let tags = rows(ProductSql.tagsOf, [.int(id)]) { $0.text(0) }
-        let product = rows(ProductSql.byId, [.int(id)]) {
-            SharedCore::ProductDetail(
-                id: $0.int(0), title: $0.text(1), description: $0.text(2), category: $0.text(3),
-                brand: $0.optionalText(4), price: $0.real(5), discountPercentage: $0.real(6), rating: $0.real(7),
-                stock: $0.int(8), thumbnail: $0.text(9), tags: tags)
-        }.first
-        return Stored(value: product)
+        stored {
+            let tags = try rows(ProductSql.tagsOf, [.int(id)]) { $0.text(0) }
+            return try rows(ProductSql.byId, [.int(id)]) {
+                SharedCore::ProductDetail(
+                    id: $0.int(0), title: $0.text(1), description: $0.text(2), category: $0.text(3),
+                    brand: $0.optionalText(4), price: $0.real(5), discountPercentage: $0.real(6), rating: $0.real(7),
+                    stock: $0.int(8), thumbnail: $0.text(9), tags: tags)
+            }.first
+        }
     }
 
     func categories() -> any StorageResult {
-        Stored(value: rows(ProductSql.categories) { $0.text(0) } as NSArray)
+        stored { try rows(ProductSql.categories) { $0.text(0) } as NSArray }
     }
 
     func stats() -> any StorageResult {
-        Stored(value: SharedCore::CoreStats(
-            productCount: count(ProductSql.count), deletedCount: count(ProductSql.deletedCount)))
+        stored {
+            SharedCore::CoreStats(
+                productCount: try count(ProductSql.count), deletedCount: try count(ProductSql.deletedCount))
+        }
     }
 
-    private var stored: any StorageResult {
-        Stored(value: KotlinUnit.shared)
+    private func catching(_ write: () throws -> Void) -> any StorageResult {
+        stored {
+            try write()
+            return KotlinUnit.shared
+        }
     }
 
-    private func count(_ sql: String) -> Int64 {
-        rows(sql) { $0.int(0) }[0]
+    private func stored<T: AnyObject>(_ value: () throws -> T?) -> any StorageResult {
+        do {
+            return Stored(value: try value())
+        } catch {
+            return StorageError(message: String(describing: error))
+        }
     }
 
-    private func run(_ sql: String, _ values: [SqlValue] = []) {
-        prepared(sql, values) { sqlite3_step($0) }
+    private func count(_ sql: String) throws -> Int64 {
+        try rows(sql) { $0.int(0) }[0]
     }
 
-    private func rows<T>(_ sql: String, _ values: [SqlValue] = [], _ read: (Row) -> T) -> [T] {
-        prepared(sql, values) { statement in
+    private func run(_ sql: String, _ values: [SqlValue] = []) throws {
+        try prepared(sql, values) { statement in
+            try check(sqlite3_step(statement), is: SQLITE_DONE)
+        }
+    }
+
+    private func rows<T>(_ sql: String, _ values: [SqlValue] = [], _ read: (Row) -> T) throws -> [T] {
+        try prepared(sql, values) { statement in
             var results: [T] = []
-            while sqlite3_step(statement) == SQLITE_ROW {
+            var code = sqlite3_step(statement)
+            while code == SQLITE_ROW {
                 results.append(read(Row(statement: statement)))
+                code = sqlite3_step(statement)
             }
+            try check(code, is: SQLITE_DONE)
             return results
         }
     }
 
-    @discardableResult
-    private func prepared<T>(_ sql: String, _ values: [SqlValue], _ use: (OpaquePointer?) -> T) -> T {
+    private func check(_ code: Int32, is expected: Int32) throws {
+        guard code == expected else { throw SqliteFailure(description: String(cString: sqlite3_errmsg(connection))) }
+    }
+
+    private func prepared<T>(
+        _ sql: String, _ values: [SqlValue], _ use: (OpaquePointer?) throws -> T
+    ) throws -> T {
         var statement: OpaquePointer?
         sqlite3_prepare_v2(connection, sql, -1, &statement, nil)
         defer { sqlite3_finalize(statement) }
         for (index, value) in values.enumerated() {
             value.bind(to: statement, at: Int32(index + 1))
         }
-        return use(statement)
+        return try use(statement)
     }
+}
+
+/// A failed SQLite call, described by SQLite's own message.
+private struct SqliteFailure: Error, CustomStringConvertible {
+    let description: String
 }
 
 private func sortKey(_ sort: SharedCore::Sort) -> String {
