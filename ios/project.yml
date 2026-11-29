@@ -34,6 +34,9 @@ targets:
         buildPhase: resources
       - path: ../contract/shapes.json
         buildPhase: resources
+      - path: ../contract/fixtures
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: SharedCoreBench
       - package: ViewInspector
