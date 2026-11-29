@@ -1,0 +1,128 @@
+import Foundation
+import Testing
+@testable import SharedCoreBench
+
+@MainActor
+struct ProductListModelTests {
+    private let mascara = summary(id: 1, title: "Essence Mascara", price: 9.99)
+    private let palette = summary(id: 2, title: "Eyeshadow Palette", price: 19.0)
+    private let canister = summary(id: 3, title: "Powder Canister", price: 14.99)
+    private let fetcher = FakeFetcher()
+
+    @Test func theFirstPageOfProductsIsLoaded() async {
+        let model = model(FakeSharedCore(stored: [mascara, palette, canister]))
+
+        await model.loadMore()
+
+        #expect(model.products == [mascara, palette])
+    }
+
+    @Test func loadingMoreAppendsTheNextPageUsingThePreviousPagesCursor() async {
+        let model = model(FakeSharedCore(stored: [mascara, palette, canister]))
+
+        await model.loadMore()
+        await model.loadMore()
+
+        #expect(model.products == [mascara, palette, canister])
+    }
+
+    @Test func whenLocalPagesRunOutTheNextRemotePageIsFetchedIngestedAndShown() async {
+        let model = model(FakeSharedCore(stored: [mascara], remotePages: [[palette]]))
+
+        await model.loadMore()
+
+        #expect(fetcher.requestedURLs == ["https://fake.test/products?page=1"])
+        #expect(model.products == [mascara, palette])
+    }
+
+    @Test func whenTheRemoteHasNoMorePagesLoadingMoreDoesNothing() async {
+        let model = model(FakeSharedCore(stored: [mascara], remotePages: [[palette]]))
+
+        await model.loadMore()
+        await model.loadMore()
+
+        #expect(model.products == [mascara, palette])
+        #expect(fetcher.requestedURLs == ["https://fake.test/products?page=1"])
+    }
+
+    @Test func aFailedPageReadLeavesAnErrorStateAndRetryLoadsThePage() async {
+        let core = FakeSharedCore(stored: [mascara, palette, canister])
+        let model = model(core)
+        core.storageFailing = true
+
+        await model.loadMore()
+        let failure = model.failure
+        core.storageFailing = false
+        await model.retry()
+
+        #expect(failure == .storageReadFailed)
+        #expect(model.failure == nil)
+        #expect(model.products == [mascara, palette])
+    }
+
+    @Test func aFailedFetchLeavesAnErrorStateAndRetryFetchesAgain() async {
+        let model = model(FakeSharedCore(stored: [mascara], remotePages: [[palette]]))
+        fetcher.results = [.networkError(reason: "offline")]
+
+        await model.loadMore()
+        let failure = model.failure
+        await model.retry()
+
+        #expect(failure == .remoteLoadFailed)
+        #expect(fetcher.requestedURLs == ["https://fake.test/products?page=1", "https://fake.test/products?page=1"])
+        #expect(model.products == [mascara, palette])
+    }
+
+    @Test func aResponseTheCoreCannotIngestLeavesAnErrorStateAndRetryFetchesAgain() async {
+        let model = model(FakeSharedCore(stored: [mascara], remotePages: [[palette]]))
+        fetcher.results = [.response(status: 503, body: Data())]
+
+        await model.loadMore()
+        let failure = model.failure
+        await model.retry()
+
+        #expect(failure == .remoteLoadFailed)
+        #expect(fetcher.requestedURLs == ["https://fake.test/products?page=1", "https://fake.test/products?page=1"])
+        #expect(model.products == [mascara, palette])
+    }
+
+    @Test func loadingMoreWhileALoadIsWaitingOnTheRemoteDoesNothing() async {
+        let model = model(FakeSharedCore(stored: [mascara], remotePages: [[palette]]))
+        fetcher.holdsFirstResponse = true
+
+        let first = Task { await model.loadMore() }
+        while fetcher.requestedURLs.isEmpty { await Task.yield() }
+        await model.loadMore()
+        fetcher.releaseHeldResponse()
+        await first.value
+
+        #expect(fetcher.requestedURLs == ["https://fake.test/products?page=1"])
+        #expect(model.products == [mascara, palette])
+    }
+
+    private func model(_ core: FakeSharedCore) -> ProductListModel {
+        ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2)
+    }
+}
+
+/// Answers requests with `results` in turn, then with an empty 200, recording the URLs it was asked for.
+/// While `holdsFirstResponse` is set, the first answer waits for `releaseHeldResponse()`.
+@MainActor
+final class FakeFetcher {
+    var results: [FetchResult] = []
+    var holdsFirstResponse = false
+    private(set) var requestedURLs: [String] = []
+    private var held: CheckedContinuation<Void, Never>?
+
+    func fetch(_ request: FetchRequest) async -> FetchResult {
+        requestedURLs.append(request.url)
+        if holdsFirstResponse, requestedURLs.count == 1 {
+            await withCheckedContinuation { held = $0 }
+        }
+        return results.isEmpty ? .response(status: 200, body: Data()) : results.removeFirst()
+    }
+
+    func releaseHeldResponse() {
+        held?.resume()
+    }
+}
