@@ -40,6 +40,8 @@ Benchmarks live in the `BenchTests` target and scheme, which test Release agains
 `ios/build/bench.log` (xcodebuild shows the lines only without `-quiet`), collects it and prints the table;
 `PLATFORM=all` adds the Android run to the same results file. iOS has the embedded core workloads only, so
 `PLATFORM=ios` refuses other `STORAGE` or `SUITE` values and `PLATFORM=all` runs those on Android alone.
+`BoundaryBenchmark` (benchmarks 1–5) calls the KMP `Boundary` object through `Core/KmpBoundaryWorkload.swift`;
+the scheme runs it alongside the core workloads, and `-only-testing:BenchTests/BoundaryBenchmark` runs it alone.
 
 `make lint-ios` runs SwiftLint with warnings as errors. `make coverage-ios SIM_UDID=…` runs the same
 tests with coverage and fails below 100% lines for the app target, naming each file under the gate;
