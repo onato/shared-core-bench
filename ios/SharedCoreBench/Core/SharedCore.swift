@@ -24,7 +24,7 @@ struct Query: Equatable {
 }
 
 /// The order a page lists products in; ties order by ascending id. The price sorts use the discounted price.
-enum Sort { case id, priceAsc, priceDesc, ratingDesc }
+enum Sort: CaseIterable { case id, priceAsc, priceDesc, ratingDesc }
 
 struct FetchRequest: Equatable {
     let requestId: Int64
