@@ -95,6 +95,19 @@ struct FakeSharedCoreTests {
         #expect(core.stats() == .stats(CoreStats(productCount: 3, deletedCount: 1)))
     }
 
+    @Test func aLaterWalkThatSeesASoftDeletedProductAgainListsIt() {
+        let core = FakeSharedCore(stored: [mascara], remotePages: [[palette]])
+        core.refresh()
+        _ = core.ingest(requestId: 1, status: 200, body: Data())
+        core.remotePages = [[mascara, palette]]
+
+        core.refresh()
+        _ = core.ingest(requestId: 1, status: 200, body: Data())
+
+        #expect(core.page(cursor: nil, size: 5, query: Query()) == .page(items: [mascara, palette], nextCursor: nil))
+        #expect(core.stats() == .stats(CoreStats(productCount: 2, deletedCount: 0)))
+    }
+
     @Test func categoriesAreTheDistinctCategoriesOfTheDetailsSorted() {
         let core = FakeSharedCore(details: [
             detail(id: 1, category: "beauty"), detail(id: 2, category: "fragrances"), detail(id: 3, category: "beauty")

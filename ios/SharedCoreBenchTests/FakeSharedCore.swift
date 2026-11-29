@@ -10,7 +10,7 @@ final class FakeSharedCore: SharedCore {
     var detailFailing = false
 
     private var products: [Int64: ProductSummary]
-    private let remotePages: [[ProductSummary]]
+    var remotePages: [[ProductSummary]]
     private let details: [Int64: ProductDetail]
     private var fetched = 0
     private var seenSinceRefresh: Set<Int64>?
@@ -34,6 +34,7 @@ final class FakeSharedCore: SharedCore {
         let page = remotePages[fetched]
         fetched += 1
         for product in page { products[product.id] = product }
+        deleted.subtract(page.map(\.id))
         if let seen = seenSinceRefresh?.union(page.map(\.id)) {
             seenSinceRefresh = seen
             if fetched == remotePages.count { deleted.formUnion(Set(products.keys).subtracting(seen)) }
