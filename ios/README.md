@@ -33,6 +33,18 @@ Launched with `-fixtureRecords N` (and optionally `-fixtureSeed S`), the app's f
 products instead of calling dummyjson: `FixtureFetcher`, on a Swift port of Android's `ProductFixtures` pinned
 to the golden pages in `contract/fixtures/` (`contract/README.md` → Fixture pages).
 
+Benchmarks live in the `BenchTests` target and scheme, which test Release against the Release framework
+(`project.yml` picks `XCFrameworks/$(CONFIGURATION:lower)`), so `make test` never runs them. Each prints one
+`BENCH {json}` line per measurement; xcodebuild shows them only without `-quiet`, and
+`scripts/bench_collect.py --platform ios <log>` turns them into rows:
+
+```bash
+make ios-framework CONFIG=Release
+xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme BenchTests -destination id=$SIM_UDID > bench.log
+uv run python scripts/bench_collect.py --platform ios --core kmp --storage embedded --build-type release \
+    --git-sha $(git rev-parse --short HEAD) --out report/results/manual bench.log
+```
+
 `make lint-ios` runs SwiftLint with warnings as errors. `make coverage-ios SIM_UDID=…` runs the same
 tests with coverage and fails below 100% lines for the app target, naming each file under the gate;
 `coverage-exclusions` lists the files it leaves out.
