@@ -43,6 +43,15 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+  SharedCoreBenchUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [SharedCoreBenchUITests]
+    dependencies:
+      - target: SharedCoreBench
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   SharedCoreBench:
     build:
@@ -50,3 +59,10 @@ schemes:
         SharedCoreBench: all
     test:
       targets: [SharedCoreBenchTests]
+  SharedCoreBenchUITests:
+    build:
+      targets:
+        SharedCoreBench: all
+        SharedCoreBenchUITests: [test]
+    test:
+      targets: [SharedCoreBenchUITests]
