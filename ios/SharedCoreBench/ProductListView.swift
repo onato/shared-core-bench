@@ -4,9 +4,21 @@ struct ProductListView: View {
     let model: ProductListModel
 
     var body: some View {
+        NavigationStack {
+            list.navigationDestination(isPresented: isDetailShown) {
+                if let opened = model.opened { ProductDetailView(result: opened) }
+            }
+        }
+    }
+
+    private var isDetailShown: Binding<Bool> {
+        Binding(get: { model.opened != nil }, set: { if !$0 { model.closeDetail() } })
+    }
+
+    private var list: some View {
         List {
             ForEach(model.products, id: \.id) { product in
-                ProductCell(product: product)
+                Button { model.openDetail(product.id) } label: { ProductCell(product: product) }
             }
             if model.failure != nil {
                 Text("Couldn't load products")
@@ -42,6 +54,6 @@ private struct ProductCell: View {
 }
 
 /// `String(format:)` without a locale is not localized, so the decimal separator is `.` everywhere.
-private func dollars(_ amount: Double) -> String {
+func dollars(_ amount: Double) -> String {
     String(format: "$%.2f", amount)
 }
