@@ -8,6 +8,8 @@ final class ProductListModel {
     /// Set once the last local page is shown and the core has nothing left to fetch.
     private(set) var endReached = false
     private(set) var failure: ProductListFailure?
+    /// The detail of the product the list has opened, if any.
+    private(set) var opened: DetailResult?
     private let core: SharedCore
     private let fetch: (FetchRequest) async -> FetchResult
     private let pageSize: Int
@@ -45,6 +47,14 @@ final class ProductListModel {
         products += items
         cursor = nextCursor
         endReached = nextCursor == nil
+    }
+
+    func openDetail(_ id: Int64) {
+        opened = core.detail(id: id)
+    }
+
+    func closeDetail() {
+        opened = nil
     }
 
     func retry() async {
