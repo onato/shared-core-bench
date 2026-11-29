@@ -28,10 +28,17 @@ final class ProductListModel {
         guard !endReached, !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
-        await load()
+        await load(after: products)
     }
 
-    private func load() async {
+    /// Starts the core's remote walk again and replaces the list with its first page once that page is loaded.
+    func refresh() async {
+        core.refresh()
+        cursor = nil
+        await load(after: [])
+    }
+
+    private func load(after shown: [ProductSummary]) async {
         // A non-positive `pageSize` is a caller bug (Android's PagingConfig rejects it), so this is `storageFailed`.
         guard case let .page(items, nextCursor) = core.page(cursor: cursor, size: pageSize, query: Query()) else {
             failure = .storageReadFailed
@@ -42,9 +49,9 @@ final class ProductListModel {
                 failure = .remoteLoadFailed
                 return
             }
-            return await load()
+            return await load(after: shown)
         }
-        products += items
+        products = shown + items
         cursor = nextCursor
         endReached = nextCursor == nil
     }
