@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from coverage_summary import main
 
 COBERTURA = (
@@ -89,3 +91,50 @@ def test_an_argument_without_a_name_is_a_usage_error(tmp_path, capsys):
 
     assert code == 2
     assert "usage: coverage_summary.py NAME=REPORT.xml ..." in capsys.readouterr().err
+
+
+# Captured from `make coverage-ios` on the app shell; its paths are under /repo/ios.
+XCCOV = (Path(__file__).parent / "data" / "xccov_report.json").read_text()
+
+
+def write_ios(tmp_path, exclusions=""):
+    """An `ios/` checkout under tmp_path, with an xccov report naming its files."""
+    ios = tmp_path / "ios"
+    ios.mkdir()
+    write(ios, "coverage-exclusions", exclusions)
+    return write(tmp_path, "coverage.json", XCCOV.replace("/repo/ios", str(ios)))
+
+
+def test_an_xccov_report_gets_the_app_target_lines_and_no_branches(tmp_path, capsys):
+    report = write_ios(tmp_path)
+    summary = tmp_path / "summary.md"
+
+    code = main([f"ios={report}"], summary_path=summary, repo=tmp_path)
+
+    assert code == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "::notice title=Coverage ios::lines 12/12 (100.0%), branches none",
+    ]
+    assert "| ios | 12/12 (100.0%) | none |\n" in summary.read_text()
+
+
+def test_files_the_exclusions_list_are_left_out_of_the_ios_lines(tmp_path, capsys):
+    report = write_ios(tmp_path, "SharedCoreBench/SharedCoreBenchApp.swift # entry point\n")
+
+    main([f"ios={report}"], summary_path=None, repo=tmp_path)
+
+    assert capsys.readouterr().out.splitlines() == [
+        "::notice title=Coverage ios::lines 4/4 (100.0%), branches none",
+    ]
+
+
+def test_an_xccov_report_without_the_app_target_is_a_warning(tmp_path, capsys):
+    report = write_ios(tmp_path)
+    report.write_text(report.read_text().replace("SharedCoreBench.app", "Other.app"))
+
+    code = main([f"ios={report}"], summary_path=None, repo=tmp_path)
+
+    assert code == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"::warning title=Coverage ios::no SharedCoreBench.app target in {report}",
+    ]
