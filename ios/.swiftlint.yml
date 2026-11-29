@@ -1,2 +1,8 @@
 excluded:
   - SharedCoreBench.xcodeproj
+custom_rules:
+  unbounded_yield_wait:
+    name: Unbounded yield wait
+    regex: 'while\b[^{\n]*\{\s*await Task\.yield\(\)\s*\}'
+    message: "A while loop that only yields spins forever if its condition never holds; bound it: `for _ in 0..<1_000 where <condition> { await Task.yield() }`"
+    severity: error
