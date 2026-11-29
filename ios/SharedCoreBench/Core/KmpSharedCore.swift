@@ -99,7 +99,7 @@ private func kmpCalls(_ calls: PortCalls) -> SharedCore::PortCalls {
     }
 }
 
-private func kotlinBytes(_ data: Data) -> KotlinByteArray {
+func kotlinBytes(_ data: Data) -> KotlinByteArray {
     let bytes = KotlinByteArray(size: Int32(data.count))
     for (index, byte) in data.enumerated() {
         bytes.set(index: Int32(index), value: Int8(bitPattern: byte))
