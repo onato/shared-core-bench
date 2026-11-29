@@ -9,8 +9,9 @@ custom_rules:
   kmp_import_outside_adapter:
     name: KMP import outside the adapter
     included: '^.*/SharedCoreBench/'
-    # The adapter's two files wrap the core: KmpSharedCore calls it, SqliteStoragePort implements its StoragePort.
-    excluded: '/SharedCoreBench/Core/(KmpSharedCore|SqliteStoragePort)\.swift$'
+    # The adapter's files wrap the core: KmpSharedCore calls it, SqliteStoragePort implements its StoragePort,
+    # and KmpBoundaryWorkload times the bridge itself.
+    excluded: '/SharedCoreBench/Core/(KmpSharedCore|SqliteStoragePort|KmpBoundaryWorkload)\.swift$'
     regex: '^\s*(@testable\s+)?import\s+(\w+\s+)?SharedCore(\.\w+)?\s*$'
-    message: "The app knows cores only through SharedCore (the protocol); KMP types stay in the adapter (`Core/KmpSharedCore.swift`, `Core/SqliteStoragePort.swift`)."
+    message: "The app knows cores only through SharedCore (the protocol); KMP types stay in the adapter (`Core/KmpSharedCore.swift`, `Core/SqliteStoragePort.swift`, `Core/KmpBoundaryWorkload.swift`)."
     severity: error
