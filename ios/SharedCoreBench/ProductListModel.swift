@@ -14,6 +14,13 @@ final class ProductListModel {
     var query = Query() {
         didSet { restart() }
     }
+    /// The price bounds as typed; text that is not a number leaves its bound unset.
+    var minPriceText = "" {
+        didSet { query.minPrice = Double(minPriceText) }
+    }
+    var maxPriceText = "" {
+        didSet { query.maxPrice = Double(maxPriceText) }
+    }
     private let core: SharedCore
     private let fetch: (FetchRequest) async -> FetchResult
     private let pageSize: Int
@@ -70,6 +77,19 @@ final class ProductListModel {
         cursor = nil
         endReached = false
         failure = nil
+    }
+
+    /// Drops the category, price and sort choices; the search text stays.
+    func clearFilters() {
+        minPriceText = ""
+        maxPriceText = ""
+        query = Query(text: query.text)
+    }
+
+    /// The categories the category menu offers; none when the read fails, leaving the list as it is.
+    func categoryNames() -> [String] {
+        guard case let .categories(names) = core.categories() else { return [] }
+        return names
     }
 
     func openDetail(_ id: Int64) {
