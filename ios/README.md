@@ -40,6 +40,9 @@ Benchmarks live in the `BenchTests` target and scheme, which test Release agains
 `ios/build/bench.log` (xcodebuild shows the lines only without `-quiet`), collects it and prints the table;
 `PLATFORM=all` adds the Android run to the same results file. iOS has the embedded core workloads only, so
 `PLATFORM=ios` refuses other `STORAGE` or `SUITE` values and `PLATFORM=all` runs those on Android alone.
+The core workloads are `DecodeBenchmark`, `IngestBenchmark` and `CatalogueBenchmark` (benchmarks 6–9), Android's
+set: decode calls the KMP `Workloads` object through `Core/KmpDecodeWorkload.swift`, and the others go through
+`SharedCore` on workloads in `SharedCoreBench/Bench/`, whose counts on a tiny input `SharedCoreBenchTests` checks.
 `BoundaryBenchmark` (benchmarks 1–5) calls the KMP `Boundary` object through `Core/KmpBoundaryWorkload.swift`;
 the scheme runs it alongside the core workloads, and `-only-testing:BenchTests/BoundaryBenchmark` runs it alone.
 
