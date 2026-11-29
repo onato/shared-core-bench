@@ -12,6 +12,13 @@ struct KmpSharedCore: SharedCore {
         return KmpSharedCore(core: Core.companion.create(config: config, drivers: NativeDrivers()))
     }
 
+    /// The KMP core on the app's own `SqliteStoragePort` at `dbPath`, handing it each page as `calls` says.
+    static func create(swiftPortAt dbPath: String, calls: PortCalls) -> KmpSharedCore {
+        let config = CoreConfig(dbPath: dbPath, baseUrl: "https://dummyjson.com/products", pageSize: 20)
+        let port = SqliteStoragePort(dbPath: dbPath)
+        return KmpSharedCore(core: Core.companion.create(config: config, port: port, calls: kmpCalls(calls)))
+    }
+
     func nextFetch() -> FetchRequest? {
         core.nextFetch().map { FetchRequest(requestId: $0.requestId, url: $0.url) }
     }
@@ -61,6 +68,21 @@ struct KmpSharedCore: SharedCore {
 
     func refresh() {
         core.refresh()
+    }
+}
+
+/// How the KMP core hands an ingested page to a storage port the app owns.
+enum PortCalls {
+    /// One `upsert(items)` per page.
+    case batched
+    /// One `upsertOne(item)` per product.
+    case chatty
+}
+
+private func kmpCalls(_ calls: PortCalls) -> SharedCore::PortCalls {
+    switch calls {
+    case .batched: .batched
+    case .chatty: .chatty
     }
 }
 

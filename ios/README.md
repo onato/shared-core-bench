@@ -21,8 +21,12 @@ The app links core-kmp as `SharedCore.xcframework`, which `make test-ios` builds
 `make ios-framework` (`CONFIG=Release` for benchmarks). SKIE shapes its Swift API: sealed results
 switch with `onEnum(of:)`, and a Kotlin property named `description` reads as `description_`, since
 `description` is `NSObject`'s. The app's own `SharedCore` protocol and result types shadow the KMP
-module's names, so `KmpSharedCore.swift`, the one file that imports it, writes KMP types with a module
-selector: `SharedCore::Query`.
+module's names, so the two files that import it, `KmpSharedCore.swift` and `SqliteStoragePort.swift`,
+write KMP types with a module selector: `SharedCore::Query`.
+
+`SqliteStoragePort` is the app's own storage for the KMP core (`KmpSharedCore.create(swiftPortAt:calls:)`):
+core-kmp's `Product.sq` copied statement for statement onto the SQLite3 C API, linking the OS's SQLite as
+the KMP native driver does.
 
 `make lint-ios` runs SwiftLint with warnings as errors. `make coverage-ios SIM_UDID=…` runs the same
 tests with coverage and fails below 100% lines for the app target, naming each file under the gate;
