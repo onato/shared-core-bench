@@ -7,6 +7,8 @@ board_owner=onato
 board_number=2
 merge_mode=auto
 notify=scripts/notify.sh
+# simpool, which CLAUDE.md → Devices has every session lease devices with.
+session_path=scripts/bin
 # Issue emulators (simpool's scb-<n>): deleted once their issue closes.
 cleanup_list=python3 scripts/emulators.py list
 cleanup_prune=python3 scripts/emulators.py prune
