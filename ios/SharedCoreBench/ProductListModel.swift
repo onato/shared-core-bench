@@ -10,6 +10,10 @@ final class ProductListModel {
     private(set) var failure: ProductListFailure?
     /// The detail of the product the list has opened, if any.
     private(set) var opened: DetailResult?
+    /// Changing it starts the list again from the first page.
+    var query = Query() {
+        didSet { restart() }
+    }
     private let core: SharedCore
     private let fetch: (FetchRequest) async -> FetchResult
     private let pageSize: Int
@@ -31,7 +35,7 @@ final class ProductListModel {
         guard !endReached, !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
-        await load(after: products)
+        await load(replacingTheList: false)
     }
 
     /// Starts the core's remote walk again and replaces the list with its first page once that page is loaded.
@@ -39,13 +43,13 @@ final class ProductListModel {
         failure = nil
         core.refresh()
         cursor = nil
-        await load(after: [])
+        await load(replacingTheList: true)
         refreshFailed = failure != nil
     }
 
-    private func load(after shown: [ProductSummary]) async {
+    private func load(replacingTheList: Bool) async {
         // A non-positive `pageSize` is a caller bug (Android's PagingConfig rejects it), so this is `storageFailed`.
-        guard case let .page(items, nextCursor) = core.page(cursor: cursor, size: pageSize, query: Query()) else {
+        guard case let .page(items, nextCursor) = core.page(cursor: cursor, size: pageSize, query: query) else {
             failure = .storageReadFailed
             return
         }
@@ -54,11 +58,18 @@ final class ProductListModel {
                 failure = .remoteLoadFailed
                 return
             }
-            return await load(after: shown)
+            return await load(replacingTheList: replacingTheList)
         }
-        products = shown + items
+        products = replacingTheList ? items : products + items
         cursor = nextCursor
         endReached = nextCursor == nil
+    }
+
+    private func restart() {
+        products = []
+        cursor = nil
+        endReached = false
+        failure = nil
     }
 
     func openDetail(_ id: Int64) {
