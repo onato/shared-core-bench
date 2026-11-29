@@ -91,13 +91,52 @@ struct ProductListModelTests {
         fetcher.holdsFirstResponse = true
 
         let first = Task { await model.loadMore() }
-        while fetcher.requestedURLs.isEmpty { await Task.yield() }
+        for _ in 0..<1_000 where fetcher.requestedURLs.isEmpty { await Task.yield() }
         await model.loadMore()
         fetcher.releaseHeldResponse()
         await first.value
 
         #expect(fetcher.requestedURLs == ["https://fake.test/products?page=1"])
         #expect(model.products == [mascara, palette])
+    }
+
+    @Test func typingATitleShowsOnlyTheMatchingProducts() async {
+        let model = model(FakeSharedCore(stored: [mascara, palette, canister]))
+        await model.loadMore()
+
+        model.query.text = "mascara"
+        await model.loadMore()
+
+        #expect(model.products == [mascara])
+    }
+
+    @Test func typingWhileANextPageFetchIsOutShowsOnlyTheNewSearchsMatches() async {
+        let lipstick = summary(id: 4, title: "Red Lipstick", price: 12.99)
+        let model = model(FakeSharedCore(stored: [mascara, palette, canister], remotePages: [[lipstick]]))
+        await model.loadMore()
+        fetcher.holdsFirstResponse = true
+
+        let second = Task { await model.loadMore() }
+        for _ in 0..<1_000 where fetcher.requestedURLs.isEmpty { await Task.yield() }
+        model.query.text = "palette"
+        fetcher.releaseHeldResponse()
+        await second.value
+
+        #expect(model.products == [palette])
+    }
+
+    @Test func typingAfterAFailedLoadClearsTheErrorAndLoadsTheNewSearch() async {
+        let core = FakeSharedCore(stored: [mascara, palette])
+        let model = model(core)
+        core.storageFailing = true
+        await model.loadMore()
+        core.storageFailing = false
+
+        model.query.text = "palette"
+        await model.loadMore()
+
+        #expect(model.failure == nil)
+        #expect(model.products == [palette])
     }
 
     @Test func aRefreshThatSucceedsAfterAFailedLoadClearsTheErrorState() async {
