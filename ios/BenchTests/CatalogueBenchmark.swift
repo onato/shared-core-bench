@@ -2,7 +2,7 @@ import Foundation
 @testable import SharedCoreBench
 import XCTest
 
-/// SPEC.md benchmarks 8 and 9 on a database of `rows` products; each name starts with that row count.
+/// SPEC.md benchmarks 8 and 9 on a database of `rows` products; each name carries that row count.
 final class CatalogueBenchmark: XCTestCase {
     private static let rows = 10_000
     private static let pageSize = 20
