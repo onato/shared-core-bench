@@ -8,6 +8,7 @@ struct ProductListView: View {
             list.navigationDestination(isPresented: isDetailShown) {
                 if let opened = model.opened { ProductDetailView(result: opened) }
             }
+            .searchable(text: Bindable(model).query.text)
         }
     }
 
@@ -24,7 +25,7 @@ struct ProductListView: View {
                 Text("Couldn't load products")
                 Button("Retry") { Task { await model.retry() } }
             } else if model.endReached {
-                if model.products.isEmpty { Text("No products") }
+                if model.products.isEmpty { Text(model.query.text.isEmpty ? "No products" : "No products match") }
             } else {
                 ProgressView()
                     .task(id: model.products.count) { await model.loadMore() }

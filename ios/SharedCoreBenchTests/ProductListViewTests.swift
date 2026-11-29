@@ -71,6 +71,15 @@ struct ProductListViewTests {
         #expect(try view.inspect().find(text: "No products").string() == "No products")
     }
 
+    @Test func aSearchWithNoMatchShowsNoProductsMatch() async throws {
+        let view = listView(FakeSharedCore(stored: [mascara, palette]))
+
+        view.model.query.text = "lipstick"
+        try await loadTheNextPage(view)
+
+        #expect(try view.inspect().find(text: "No products match").string() == "No products match")
+    }
+
     /// Runs the loading row's task, as SwiftUI does when the row scrolls into view.
     private func loadTheNextPage(_ view: ProductListView) async throws {
         try await view.inspect().find(ViewType.ProgressView.self).callTask(id: view.model.products.count)

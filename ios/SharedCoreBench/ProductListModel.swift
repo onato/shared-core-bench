@@ -10,6 +10,10 @@ final class ProductListModel {
     private(set) var failure: ProductListFailure?
     /// The detail of the product the list has opened, if any.
     private(set) var opened: DetailResult?
+    /// Changing it starts the list again from the first page.
+    var query = Query() {
+        didSet { restart() }
+    }
     private let core: SharedCore
     private let fetch: (FetchRequest) async -> FetchResult
     private let pageSize: Int
@@ -33,7 +37,7 @@ final class ProductListModel {
 
     private func load() async {
         // A non-positive `pageSize` is a caller bug (Android's PagingConfig rejects it), so this is `storageFailed`.
-        guard case let .page(items, nextCursor) = core.page(cursor: cursor, size: pageSize, query: Query()) else {
+        guard case let .page(items, nextCursor) = core.page(cursor: cursor, size: pageSize, query: query) else {
             failure = .storageReadFailed
             return
         }
@@ -47,6 +51,12 @@ final class ProductListModel {
         products += items
         cursor = nextCursor
         endReached = nextCursor == nil
+    }
+
+    private func restart() {
+        products = []
+        cursor = nil
+        endReached = false
     }
 
     func openDetail(_ id: Int64) {

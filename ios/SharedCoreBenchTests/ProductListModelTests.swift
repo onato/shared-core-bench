@@ -100,6 +100,16 @@ struct ProductListModelTests {
         #expect(model.products == [mascara, palette])
     }
 
+    @Test func typingATitleShowsOnlyTheMatchingProducts() async {
+        let model = model(FakeSharedCore(stored: [mascara, palette, canister]))
+        await model.loadMore()
+
+        model.query.text = "mascara"
+        await model.loadMore()
+
+        #expect(model.products == [mascara])
+    }
+
     private func model(_ core: FakeSharedCore) -> ProductListModel {
         ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2)
     }
