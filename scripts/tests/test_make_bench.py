@@ -22,7 +22,7 @@ def bench_commands(*variables):
 
 
 def test_every_storage_runs_the_benchmarks_on_that_variant_and_labels_its_rows_with_it():
-    commands = bench_commands("STORAGE=all")
+    commands = bench_commands("PLATFORM=android", "STORAGE=all")
 
     runs = re.findall(r"connectedReleaseAndroidTest .*?storage=(\w+)", commands)
     labels = re.findall(r"bench_collect\.py .*?--storage (\w+)", commands)
@@ -40,6 +40,7 @@ def test_an_unreachable_serial_stops_the_run_before_gradle(target, tmp_path):
             "make",
             "--no-print-directory",
             target,
+            "PLATFORM=android",
             "ANDROID_SERIAL=emulator-9999",
             f"ADB={adb}",
             "ANDROID_GRADLE=echo gradle-ran",
@@ -51,3 +52,64 @@ def test_an_unreachable_serial_stops_the_run_before_gradle(target, tmp_path):
 
     assert (run.returncode, "gradle-ran" in run.stdout) == (2, False)
     assert "adb could not reach emulator-9999 (exit 1:" in run.stderr
+
+
+def test_ios_builds_the_release_framework_then_runs_bench_tests_on_the_simulator_and_collects_it():
+    commands = bench_commands("PLATFORM=ios", "SIM_UDID=SIM-1234")
+
+    steps = re.findall(
+        r"(ios-framework CONFIG=Release"
+        r"|xcodebuild test .*-scheme BenchTests -destination id=SIM-1234"
+        r"|bench_collect\.py --platform ios)",
+        commands,
+    )
+    assert steps == [
+        "ios-framework CONFIG=Release",
+        "xcodebuild test -project ios/SharedCoreBench.xcodeproj"
+        " -scheme BenchTests -destination id=SIM-1234",
+        "bench_collect.py --platform ios",
+    ]
+
+
+def test_ios_without_a_simulator_or_device_stops_before_building():
+    run = subprocess.run(
+        [
+            "make",
+            "--no-print-directory",
+            "bench",
+            "PLATFORM=ios",
+            "SIM_UDID=",
+            "IOS_DEVICE=",
+            "GRADLE=echo gradle-ran",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert (run.returncode, "gradle-ran" in run.stdout) == (2, False)
+    assert run.stderr.splitlines()[0] == (
+        "bench: set SIM_UDID to a simulator from `simpool acquire`, or IOS_DEVICE to a device"
+    )
+
+
+@pytest.mark.parametrize(
+    ("variable", "unsupported"),
+    [
+        ("STORAGE=batched", "ios:batched"),
+        ("SUITE=boundary", "ios:boundary"),
+        ("SUITE=app", "ios:app"),
+    ],
+)
+def test_ios_refuses_the_variants_bench_tests_does_not_run(variable, unsupported):
+    run = subprocess.run(
+        ["make", "--no-print-directory", "bench", "PLATFORM=ios", "SIM_UDID=SIM-1234", variable],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert (run.returncode, run.stderr.splitlines()[0]) == (
+        2,
+        f"bench: not implemented: {unsupported}",
+    )

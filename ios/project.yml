@@ -18,12 +18,16 @@ targets:
     platform: iOS
     sources: [SharedCoreBench]
     dependencies:
-      - framework: ../core-kmp/build/XCFrameworks/debug/SharedCore.xcframework
+      - framework: ../core-kmp/build/XCFrameworks/$(CONFIGURATION:lower)/SharedCore.xcframework
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         PRODUCT_BUNDLE_IDENTIFIER: bench.ios.SharedCoreBench
+      configs:
+        # BenchTests runs Release and reaches the workloads through `@testable import`.
+        Release:
+          ENABLE_TESTABILITY: YES
   SharedCoreBenchTests:
     type: bundle.unit-test
     platform: iOS
@@ -52,6 +56,15 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+  BenchTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [BenchTests]
+    dependencies:
+      - target: SharedCoreBench
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   SharedCoreBench:
     build:
@@ -66,3 +79,11 @@ schemes:
         SharedCoreBenchUITests: [test]
     test:
       targets: [SharedCoreBenchUITests]
+  # Benchmarks only, built Release; `make test` runs the SharedCoreBench scheme, which leaves them out.
+  BenchTests:
+    build:
+      targets:
+        SharedCoreBench: all
+    test:
+      config: Release
+      targets: [BenchTests]

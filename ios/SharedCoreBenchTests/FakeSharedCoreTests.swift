@@ -17,6 +17,14 @@ struct FakeSharedCoreTests {
         #expect(second == .page(items: [canister], nextCursor: nil))
     }
 
+    @Test func aPageWithQueryTextHoldsOnlyProductsWhoseTitleContainsItIgnoringCase() {
+        let core = FakeSharedCore(stored: [mascara, palette, canister])
+
+        let page = core.page(cursor: nil, size: 5, query: Query(text: "MASCARA"))
+
+        #expect(page == .page(items: [mascara], nextCursor: nil))
+    }
+
     @Test func ingestingTheFetchedRequestStoresTheNextRemotePage() {
         let core = FakeSharedCore(stored: [mascara], remotePages: [[palette], [canister]])
 

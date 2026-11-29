@@ -78,7 +78,7 @@ of these traps cost a session several runs:
 
 ## Running the benchmarks
 
-`make bench SUITE=core ANDROID_SERIAL=<serial>` builds the release benchmark APK, runs the
+`make bench PLATFORM=android SUITE=core ANDROID_SERIAL=<serial>` builds the release benchmark APK, runs the
 microbenchmarks on the leased device and prints one table row per workload and N. On an emulator
 it took about 13 minutes (#202), most of it in the two 10 000-row paging benchmarks.
 
