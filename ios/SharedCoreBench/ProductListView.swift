@@ -18,6 +18,7 @@ struct ProductListView: View {
 
     private var list: some View {
         List {
+            FilterControls(model: model)
             ForEach(model.products, id: \.id) { product in
                 Button { model.openDetail(product.id) } label: { ProductCell(product: product) }
             }
@@ -32,6 +33,38 @@ struct ProductListView: View {
             }
         }
         .refreshable { await model.refresh() }
+    }
+}
+
+private struct FilterControls: View {
+    let model: ProductListModel
+
+    var body: some View {
+        HStack {
+            TextField("Min price", text: Bindable(model).minPriceText)
+            TextField("Max price", text: Bindable(model).maxPriceText)
+        }
+        .keyboardType(.numbersAndPunctuation)
+        Menu("Category: \(model.query.category ?? "All")") {
+            ForEach(model.categoryNames(), id: \.self) { name in
+                Button(name) { model.query.category = name }
+            }
+        }
+        Menu("Sort: \(name(of: model.query.sort))") {
+            ForEach(Sort.allCases, id: \.self) { sort in
+                Button(name(of: sort)) { model.query.sort = sort }
+            }
+        }
+        Button("Clear filters") { model.clearFilters() }
+    }
+
+    private func name(of sort: Sort) -> String {
+        switch sort {
+        case .id: "Default"
+        case .priceAsc: "Price: low to high"
+        case .priceDesc: "Price: high to low"
+        case .ratingDesc: "Rating: high to low"
+        }
     }
 }
 

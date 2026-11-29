@@ -7,6 +7,8 @@ import ViewInspector
 struct ProductListViewTests {
     private let mascara = summary(id: 1, title: "Essence Mascara", price: 9.99)
     private let palette = summary(id: 2, title: "Eyeshadow Palette", price: 19.0)
+    private let bed = summary(id: 3, title: "Annibale Colombo Bed", price: 1899.99)
+    private let lipstick = summary(id: 4, title: "Red Lipstick", price: 12.99)
 
     @Test func whileTheFirstPageLoadsTheScreenShowsAProgressIndicator() throws {
         let view = listView(FakeSharedCore(stored: [mascara]))
@@ -97,6 +99,86 @@ struct ProductListViewTests {
         #expect(titlesWhileFetching.contains("Essence Mascara"))
         #expect(try view.inspect().find(text: "Lash Princess Mascara").string() == "Lash Princess Mascara")
         #expect(throws: (any Error).self) { try view.inspect().find(text: "Essence Mascara") }
+    }
+
+    @Test func choosingACategoryShowsOnlyItsProducts() async throws {
+        let core = FakeSharedCore(
+            stored: [mascara, bed], details: [detail(id: 1, category: "beauty"), detail(id: 3, category: "furniture")]
+        )
+        let view = listView(core)
+        try await loadTheNextPage(view)
+
+        try choose("furniture", from: "Category: All", in: view)
+        try await loadTheNextPage(view)
+
+        #expect(try productTitles(view) == ["Annibale Colombo Bed"])
+    }
+
+    @Test func aMinAndMaxPriceShowOnlyProductsInTheRange() async throws {
+        let view = listView(FakeSharedCore(stored: [mascara, palette, bed]))
+        try await loadTheNextPage(view)
+
+        try type("10", into: "Min price", in: view)
+        try type("100", into: "Max price", in: view)
+        try await loadTheNextPage(view)
+
+        #expect(try productTitles(view) == ["Eyeshadow Palette"])
+    }
+
+    @Test func choosingPriceLowToHighReordersTheList() async throws {
+        let view = listView(FakeSharedCore(stored: [bed, lipstick]))
+        try await loadTheNextPage(view)
+
+        try choose("Price: low to high", from: "Sort: Default", in: view)
+        try await loadTheNextPage(view)
+
+        #expect(try productTitles(view) == ["Red Lipstick", "Annibale Colombo Bed"])
+    }
+
+    @Test func clearFiltersShowsEveryProductAndKeepsTheSearchText() async throws {
+        let core = FakeSharedCore(
+            stored: [mascara, bed, lipstick],
+            details: [detail(id: 1, category: "beauty"), detail(id: 3, category: "furniture")]
+        )
+        let view = listView(core)
+        view.model.query.text = "a"
+        try await loadTheNextPage(view)
+        try choose("furniture", from: "Category: All", in: view)
+        try type("10", into: "Min price", in: view)
+        try type("100", into: "Max price", in: view)
+        try choose("Price: high to low", from: "Sort: Default", in: view)
+
+        try view.inspect().find(button: "Clear filters").tap()
+        try await loadTheNextPage(view)
+
+        #expect(try productTitles(view) == ["Essence Mascara", "Annibale Colombo Bed"])
+    }
+
+    @Test func aFailedCategoriesReadLeavesTheMenuEmptyAndTheListOnScreen() async throws {
+        let core = FakeSharedCore(stored: [mascara], details: [detail(id: 1, category: "beauty")])
+        core.categoriesFailing = true
+        let view = listView(core)
+        try await loadTheNextPage(view)
+
+        let menu = try view.inspect().find(ViewType.Menu.self, containing: "Category: All")
+        let options = try menu.findAll(ViewType.Button.self).map { try $0.labelView().text().string() }
+
+        #expect(options == [])
+        #expect(try productTitles(view) == ["Essence Mascara"])
+    }
+
+    private func type(_ text: String, into field: String, in view: ProductListView) throws {
+        try view.inspect().find(ViewType.TextField.self) { try $0.labelView().text().string() == field }.setInput(text)
+    }
+
+    private func choose(_ option: String, from menu: String, in view: ProductListView) throws {
+        try view.inspect().find(ViewType.Menu.self, containing: menu).find(button: option).tap()
+    }
+
+    /// The titles of the products the list shows, top to bottom.
+    private func productTitles(_ view: ProductListView) throws -> [String] {
+        let titles = Set([mascara, palette, bed, lipstick].map(\.title))
+        return try view.inspect().findAll(ViewType.Text.self).map { try $0.string() }.filter(titles.contains)
     }
 
     /// Runs the loading row's task, as SwiftUI does when the row scrolls into view.
