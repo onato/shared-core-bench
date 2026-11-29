@@ -33,6 +33,10 @@ Launched with `-fixtureRecords N` (and optionally `-fixtureSeed S`), the app's f
 products instead of calling dummyjson: `FixtureFetcher`, on a Swift port of Android's `ProductFixtures` pinned
 to the golden pages in `contract/fixtures/` (`contract/README.md` → Fixture pages).
 
+`make test-ios-ui SIM_UDID=…` runs the XCUITests in `SharedCoreBenchUITests` in fixture mode, outside
+`make test` like Android's `test-android-device`. It uninstalls the app first, so no database from an earlier
+launch shows before the fixture pages.
+
 `make lint-ios` runs SwiftLint with warnings as errors. `make coverage-ios SIM_UDID=…` runs the same
 tests with coverage and fails below 100% lines for the app target, naming each file under the gate;
 `coverage-exclusions` lists the files it leaves out.

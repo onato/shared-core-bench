@@ -1,5 +1,5 @@
 .PHONY: help bootstrap test lint coverage test-core test-scripts lint-scripts coverage-scripts \
-	test-kmp lint-kmp coverage-kmp ios-framework test-ios lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
+	test-kmp lint-kmp coverage-kmp ios-framework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
 
 # uv would warn about, then ignore, a VIRTUAL_ENV inherited from another checkout's shell.
 unexport VIRTUAL_ENV
@@ -85,6 +85,19 @@ test-ios: ## iOS app unit tests on SIM_UDID
 	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBench \
 		-destination id=$(SIM_UDID) -resultBundlePath $(IOS_TESTS).xcresult \
 		|| { $(call ios_failures,$(IOS_TESTS).xcresult); exit 1; }
+
+IOS_UI_TESTS := ios/build/ui-tests
+
+# The app keeps its database across launches, so rows from an earlier run would show before the fixture pages.
+test-ios-ui: ## XCUITests in fixture mode on SIM_UDID (not part of make test)
+	@test -n "$(SIM_UDID)" || { echo "test-ios-ui: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
+	$(MAKE) ios-framework
+	cd ios && xcodegen generate --quiet
+	xcrun simctl uninstall $(SIM_UDID) bench.ios.SharedCoreBench
+	rm -rf $(IOS_UI_TESTS).xcresult
+	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBenchUITests \
+		-destination id=$(SIM_UDID) -resultBundlePath $(IOS_UI_TESTS).xcresult \
+		|| { $(call ios_failures,$(IOS_UI_TESTS).xcresult); exit 1; }
 
 IOS_COVERAGE := ios/build/coverage
 
