@@ -12,5 +12,5 @@ custom_rules:
     # The adapter's two files wrap the core: KmpSharedCore calls it, SqliteStoragePort implements its StoragePort.
     excluded: '/SharedCoreBench/Core/(KmpSharedCore|SqliteStoragePort)\.swift$'
     regex: '^\s*(@testable\s+)?import\s+(\w+\s+)?SharedCore(\.\w+)?\s*$'
-    message: "The app knows cores only through SharedCore (the protocol); KMP types stay in the adapter, KmpSharedCore.swift."
+    message: "The app knows cores only through SharedCore (the protocol); KMP types stay in the adapter (`Core/KmpSharedCore.swift`, `Core/SqliteStoragePort.swift`)."
     severity: error
