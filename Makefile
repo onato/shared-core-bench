@@ -109,8 +109,12 @@ lint-android:
 coverage-android:
 	$(ANDROID_GRADLE) :app:koverXmlReportApp :app:koverVerifyApp :app:koverLogApp
 
-BENCH_UNSUPPORTED = $(strip $(filter-out all android,$(PLATFORM)) $(filter-out all kmp,$(CORE)) \
-	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)))
+PLATFORM ?= all
+# BenchTests has the embedded core workloads only; PLATFORM=all runs the rest on Android alone.
+IOS_UNSUPPORTED = $(addprefix ios:,$(filter-out all embedded,$(STORAGE)) $(filter-out all core,$(SUITE)))
+BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp,$(CORE)) \
+	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)) \
+	$(if $(filter ios,$(PLATFORM)),$(IOS_UNSUPPORTED)))
 
 BOUNDARY_BENCHMARK = bench.benchmark.BoundaryBenchmark
 BENCH_SUITE_core = -Pandroid.testInstrumentationRunnerArguments.notClass=$(BOUNDARY_BENCHMARK)
@@ -148,11 +152,39 @@ define BENCH_APP
 
 endef
 
-bench: ## Run benchmarks on ANDROID_SERIAL and print the table (android, kmp; core|boundary, or app alone)
+IOS_BENCH := ios/build/bench
+IOS_DESTINATION = $(or $(IOS_DEVICE),$(SIM_UDID))
+
+# BenchTests tests Release against the Release framework; its BENCH lines show only without -quiet.
+define BENCH_IOS
+	$(MAKE) ios-framework CONFIG=Release
+	cd ios && xcodegen generate --quiet
+	mkdir -p $(dir $(IOS_BENCH))
+	rm -rf $(IOS_BENCH).xcresult
+	xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme BenchTests -destination id=$(IOS_DESTINATION) \
+		-resultBundlePath $(IOS_BENCH).xcresult > $(IOS_BENCH).log \
+		|| { $(call ios_failures,$(IOS_BENCH).xcresult); exit 1; }
+	uv run python scripts/bench_collect.py --platform ios --core kmp --storage embedded --build-type release \
+		--git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) $(IOS_BENCH).log
+
+endef
+
+BENCH_ON_ANDROID = $(filter all android,$(PLATFORM))
+BENCH_ON_IOS = $(if $(IOS_UNSUPPORTED),,$(filter all ios,$(PLATFORM)))
+
+bench: ## Run benchmarks on ANDROID_SERIAL and/or SIM_UDID|IOS_DEVICE and print the table (PLATFORM=android|ios|all)
 	@test -z "$(BENCH_UNSUPPORTED)" || { echo "bench: not implemented: $(BENCH_UNSUPPORTED)" >&2; exit 1; }
+ifneq ($(BENCH_ON_IOS),)
+	@test -n "$(IOS_DESTINATION)" || { echo "bench: set SIM_UDID to a simulator from \`simpool acquire\`, or IOS_DEVICE to a device" >&2; exit 1; }
+endif
+ifneq ($(BENCH_ON_ANDROID),)
 	@test -n "$(ANDROID_SERIAL)" || { echo "bench: set ANDROID_SERIAL to a simpool lease" >&2; exit 1; }
 	@$(DEVICE_CHECK)
 	$(if $(filter app,$(SUITE)),$(BENCH_APP),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_RUN,$(storage))))
+endif
+ifneq ($(BENCH_ON_IOS),)
+	$(BENCH_IOS)
+endif
 
 bench-report: ## Not implemented yet
 	@echo "$@: not implemented" >&2; exit 1
