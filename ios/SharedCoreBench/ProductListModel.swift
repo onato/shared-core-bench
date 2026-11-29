@@ -17,6 +17,9 @@ final class ProductListModel {
     /// `@MainActor` is re-entrant across `await`, so a second call arriving while a fetch is out would read the
     /// same cursor and append the same page again.
     private var isLoading = false
+    /// Set while a refresh has failed: `cursor` already points at the first page while `products` still holds the
+    /// old list, so paging on from it would repeat rows.
+    private var refreshFailed = false
 
     init(core: SharedCore, fetch: @escaping (FetchRequest) async -> FetchResult, pageSize: Int) {
         self.core = core
@@ -28,10 +31,19 @@ final class ProductListModel {
         guard !endReached, !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
-        await load()
+        await load(after: products)
     }
 
-    private func load() async {
+    /// Starts the core's remote walk again and replaces the list with its first page once that page is loaded.
+    func refresh() async {
+        failure = nil
+        core.refresh()
+        cursor = nil
+        await load(after: [])
+        refreshFailed = failure != nil
+    }
+
+    private func load(after shown: [ProductSummary]) async {
         // A non-positive `pageSize` is a caller bug (Android's PagingConfig rejects it), so this is `storageFailed`.
         guard case let .page(items, nextCursor) = core.page(cursor: cursor, size: pageSize, query: Query()) else {
             failure = .storageReadFailed
@@ -42,9 +54,9 @@ final class ProductListModel {
                 failure = .remoteLoadFailed
                 return
             }
-            return await load()
+            return await load(after: shown)
         }
-        products += items
+        products = shown + items
         cursor = nextCursor
         endReached = nextCursor == nil
     }
@@ -58,6 +70,7 @@ final class ProductListModel {
     }
 
     func retry() async {
+        guard !refreshFailed else { return await refresh() }
         failure = nil
         await loadMore()
     }
