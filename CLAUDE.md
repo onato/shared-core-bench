@@ -79,6 +79,8 @@ Two loops, as in *Growing Object-Oriented Software, Guided by Tests*:
 - iOS simulators and Android emulators are leased with `simpool` (the `/sim-pool` skill); never
   pick one by name or because it is booted. Make targets take `SIM_UDID` / `ANDROID_SERIAL` and
   refuse to run without one.
+- `simpool` is `~/.claude/skills/sim-pool/scripts/simpool`. The Bash tool's shell profile drops
+  the PATH entry the loop adds, so on `command not found`, run it by that path rather than searching.
 - An issue's Android emulator: `simpool acquire --android --create scb-<issue#>`, with no `--from`.
   It makes a fresh Pixel 9 emulator on the newest system image the first time and leases the same one
   after that. Release it when you finish. Never boot or `--boot` another issue's emulator: the loop
