@@ -71,12 +71,20 @@ test-android-device: ## Instrumented UI tests in fixture mode on ANDROID_SERIAL 
 ios-framework: ## Build core-kmp's SharedCore.xcframework (CONFIG=Debug|Release, default Debug)
 	$(GRADLE) assembleSharedCore$(or $(CONFIG),Debug)XCFramework
 
+IOS_TESTS := ios/build/tests
+
+# xcodebuild -quiet names a failing test but not why; the result bundle has the message.
+ios_failures = xcrun xcresulttool get test-results summary --path $(1) 2>/dev/null \
+	| uv run python scripts/xcresult_failures.py
+
 test-ios: ## iOS app unit tests on SIM_UDID
 	@test -n "$(SIM_UDID)" || { echo "test-ios: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
 	cd ios && xcodegen generate --quiet
+	rm -rf $(IOS_TESTS).xcresult
 	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBench \
-		-destination id=$(SIM_UDID)
+		-destination id=$(SIM_UDID) -resultBundlePath $(IOS_TESTS).xcresult \
+		|| { $(call ios_failures,$(IOS_TESTS).xcresult); exit 1; }
 
 IOS_COVERAGE := ios/build/coverage
 
@@ -86,7 +94,8 @@ coverage-ios: ## iOS app unit tests on SIM_UDID, failing below 100% lines
 	cd ios && xcodegen generate --quiet
 	rm -rf $(IOS_COVERAGE).xcresult
 	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBench \
-		-destination id=$(SIM_UDID) -enableCodeCoverage YES -resultBundlePath $(IOS_COVERAGE).xcresult
+		-destination id=$(SIM_UDID) -enableCodeCoverage YES -resultBundlePath $(IOS_COVERAGE).xcresult \
+		|| { $(call ios_failures,$(IOS_COVERAGE).xcresult); exit 1; }
 	xcrun xccov view --report --json $(IOS_COVERAGE).xcresult > $(IOS_COVERAGE).json
 	uv run python scripts/coverage_ios.py $(IOS_COVERAGE).json --root $(CURDIR)/ios \
 		--exclusions ios/coverage-exclusions
