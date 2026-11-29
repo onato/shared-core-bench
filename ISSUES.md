@@ -64,10 +64,12 @@ learned.
     against `main` to show them red (#249).
   - **Which owned paths it touches.** When the change must edit a path in
     `.github/CODEOWNERS` (most often `android/app/build.gradle.kts` for a new module,
-    dependency or build type, and `core-kmp/build.gradle.kts` for a target or plugin), split that
-    edit into its own sub-issue, blocking the rest, so its PR, waiting on the owner's approval, is planned rather
-    than found mid-session. In M2, #167, #193, #205, #207 and #229 each found it partway through
-    and stopped with NEEDS_HUMAN.
+    dependency or build type, `core-kmp/build.gradle.kts` for a target or plugin, and the
+    `Makefile` for a new target or a new `PLATFORM`, `SUITE` or `STORAGE` value for `make bench`),
+    split that edit into its own sub-issue, blocking the rest, so its PR, waiting on the owner's
+    approval, is planned rather than found mid-session. In M2, #167, #193, #205, #207 and #229
+    each found it partway through and stopped with NEEDS_HUMAN. In M3, #288 and #289 listed a
+    `make bench PLATFORM=ios …` test and had to split it out (#374, #378) before writing code.
 - Hierarchy uses GitHub sub-issues: one parent issue per milestone, tasks as its sub-issues, and
   GitHub issue dependencies ("blocked by") for order.
 - Board: https://github.com/users/onato/projects/2
