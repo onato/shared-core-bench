@@ -9,16 +9,21 @@ final class CatalogueBenchmark: XCTestCase {
     // Generated titles are "Product <random number>", so this keeps those whose number starts with 1.
     private static let search = Query(text: "Product 1")
 
-    private lazy var workload = CatalogueWorkload(
-        storage: .embedded, dbPath: FileManager.default.temporaryDirectory.appending(path: "catalogue-bench.db").path(),
-        rows: Self.rows, seed: 17, pageSize: Self.pageSize)
+    private func makeWorkload() throws -> CatalogueWorkload {
+        CatalogueWorkload(
+            storage: try BenchRun.storage(),
+            dbPath: FileManager.default.temporaryDirectory.appending(path: "catalogue-bench.db").path(),
+            rows: Self.rows, seed: 17, pageSize: Self.pageSize)
+    }
 
     func testPage10000RowsBy20() throws {
+        let workload = try makeWorkload()
         XCTAssertEqual(workload.pageThrough(Query()).count, Self.rows)
         try benchmark("page10000RowsBy20") { _ = workload.pageThrough(Query()) }
     }
 
     func testPage10000RowsBy20WithSearch() throws {
+        let workload = try makeWorkload()
         let matches = workload.pageThrough(Self.search)
         XCTAssertFalse(matches.isEmpty)
         XCTAssertEqual(Set(matches).count, matches.count)
@@ -26,6 +31,7 @@ final class CatalogueBenchmark: XCTestCase {
     }
 
     func testSearch10000Rows() throws {
+        let workload = try makeWorkload()
         XCTAssertEqual(workload.firstPage(Self.search).count, Self.pageSize)
         try benchmark("search10000Rows") { _ = workload.firstPage(Self.search) }
     }

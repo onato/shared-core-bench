@@ -110,8 +110,8 @@ coverage-android:
 	$(ANDROID_GRADLE) :app:koverXmlReportApp :app:koverVerifyApp :app:koverLogApp
 
 PLATFORM ?= all
-# BenchTests has the embedded core workloads only; PLATFORM=all runs the rest on Android alone.
-IOS_UNSUPPORTED = $(addprefix ios:,$(filter-out all embedded,$(STORAGE)) $(filter-out all core,$(SUITE)))
+# BenchTests has no app suite; PLATFORM=all runs it on Android alone.
+IOS_UNSUPPORTED = $(addprefix ios:,$(filter-out all core,$(SUITE)))
 BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp,$(CORE)) \
 	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)) \
 	$(if $(filter ios,$(PLATFORM)),$(IOS_UNSUPPORTED)))
@@ -155,16 +155,25 @@ endef
 IOS_BENCH := ios/build/bench
 IOS_DESTINATION = $(or $(IOS_DEVICE),$(SIM_UDID))
 
+IOS_BENCH_ONLY_batched = -only-testing:BenchTests/IngestBenchmark -only-testing:BenchTests/CatalogueBenchmark
+IOS_BENCH_ONLY_chatty = $(IOS_BENCH_ONLY_batched)
+
 # BenchTests tests Release against the Release framework; its BENCH lines show only without -quiet.
-define BENCH_IOS
+define BENCH_IOS_BUILD
 	$(MAKE) ios-framework CONFIG=Release
 	cd ios && xcodegen generate --quiet
 	mkdir -p $(dir $(IOS_BENCH))
+
+endef
+
+# xcodebuild hands the test process each TEST_RUNNER_ variable without its prefix.
+define BENCH_IOS
 	rm -rf $(IOS_BENCH).xcresult
-	xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme BenchTests -destination id=$(IOS_DESTINATION) \
+	TEST_RUNNER_BENCH_STORAGE=$(1) xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme BenchTests \
+		-destination id=$(IOS_DESTINATION) $(IOS_BENCH_ONLY_$(1)) \
 		-resultBundlePath $(IOS_BENCH).xcresult > $(IOS_BENCH).log \
 		|| { $(call ios_failures,$(IOS_BENCH).xcresult); exit 1; }
-	uv run python scripts/bench_collect.py --platform ios --core kmp --storage embedded --build-type release \
+	uv run python scripts/bench_collect.py --platform ios --core kmp --storage $(1) --build-type release \
 		--git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) $(IOS_BENCH).log
 
 endef
@@ -183,7 +192,8 @@ ifneq ($(BENCH_ON_ANDROID),)
 	$(if $(filter app,$(SUITE)),$(BENCH_APP),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_RUN,$(storage))))
 endif
 ifneq ($(BENCH_ON_IOS),)
-	$(BENCH_IOS)
+	$(BENCH_IOS_BUILD)
+	$(foreach storage,$(BENCH_STORAGES),$(call BENCH_IOS,$(storage)))
 endif
 
 bench-report: ## Not implemented yet

@@ -38,8 +38,10 @@ Benchmarks live in the `BenchTests` target and scheme, which test Release agains
 `BENCH {json}` line per measurement, which `scripts/bench_collect.py --platform ios <log>` turns into rows.
 `make bench PLATFORM=ios SIM_UDID=…` (or `IOS_DEVICE=<udid>`) builds the Release framework, runs the scheme into
 `ios/build/bench.log` (xcodebuild shows the lines only without `-quiet`), collects it and prints the table;
-`PLATFORM=all` adds the Android run to the same results file. iOS has the embedded core workloads only, so
-`PLATFORM=ios` refuses other `STORAGE` or `SUITE` values and `PLATFORM=all` runs those on Android alone.
+`PLATFORM=all` adds the Android run to the same results file. Each `STORAGE` variant is its own run, named to
+the tests as `TEST_RUNNER_BENCH_STORAGE` (`BENCH_STORAGE` inside them); batched and chatty run only
+`IngestBenchmark` and `CatalogueBenchmark`, and the table gives their overhead over embedded. `PLATFORM=ios`
+refuses `SUITE` values other than `core`, and `PLATFORM=all` runs those on Android alone.
 The core workloads are `DecodeBenchmark`, `IngestBenchmark` and `CatalogueBenchmark` (benchmarks 6–9), Android's
 set: decode calls the KMP `Workloads` object through `Core/KmpDecodeWorkload.swift`, and the others go through
 `SharedCore` on workloads in `SharedCoreBench/Bench/`, whose counts on a tiny input `SharedCoreBenchTests` checks.
