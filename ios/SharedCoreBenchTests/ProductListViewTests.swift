@@ -71,6 +71,15 @@ struct ProductListViewTests {
         #expect(try view.inspect().find(text: "No products").string() == "No products")
     }
 
+    @Test func aSearchWithNoMatchShowsNoProductsMatch() async throws {
+        let view = listView(FakeSharedCore(stored: [mascara, palette]))
+
+        view.model.query.text = "lipstick"
+        try await loadTheNextPage(view)
+
+        #expect(try view.inspect().find(text: "No products match").string() == "No products match")
+    }
+
     @Test func pullingToRefreshKeepsTheListShownUntilTheServersFirstPageReplacesIt() async throws {
         let core = FakeSharedCore(stored: [mascara])
         let fetcher = FakeFetcher()
