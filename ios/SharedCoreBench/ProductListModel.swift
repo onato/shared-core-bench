@@ -12,6 +12,9 @@ final class ProductListModel {
     private let fetch: (FetchRequest) async -> FetchResult
     private let pageSize: Int
     private var cursor: Int64?
+    /// `@MainActor` is re-entrant across `await`, so a second call arriving while a fetch is out would read the
+    /// same cursor and append the same page again.
+    private var isLoading = false
 
     init(core: SharedCore, fetch: @escaping (FetchRequest) async -> FetchResult, pageSize: Int) {
         self.core = core
@@ -20,7 +23,13 @@ final class ProductListModel {
     }
 
     func loadMore() async {
-        guard !endReached else { return }
+        guard !endReached, !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
+        await load()
+    }
+
+    private func load() async {
         // A non-positive `pageSize` is a caller bug (Android's PagingConfig rejects it), so this is `storageFailed`.
         guard case let .page(items, nextCursor) = core.page(cursor: cursor, size: pageSize, query: Query()) else {
             failure = .storageReadFailed
@@ -31,7 +40,7 @@ final class ProductListModel {
                 failure = .remoteLoadFailed
                 return
             }
-            return await loadMore()
+            return await load()
         }
         products += items
         cursor = nextCursor

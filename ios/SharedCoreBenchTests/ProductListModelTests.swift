@@ -86,19 +86,43 @@ struct ProductListModelTests {
         #expect(model.products == [mascara, palette])
     }
 
+    @Test func loadingMoreWhileALoadIsWaitingOnTheRemoteDoesNothing() async {
+        let model = model(FakeSharedCore(stored: [mascara], remotePages: [[palette]]))
+        fetcher.holdsFirstResponse = true
+
+        let first = Task { await model.loadMore() }
+        while fetcher.requestedURLs.isEmpty { await Task.yield() }
+        await model.loadMore()
+        fetcher.releaseHeldResponse()
+        await first.value
+
+        #expect(fetcher.requestedURLs == ["https://fake.test/products?page=1"])
+        #expect(model.products == [mascara, palette])
+    }
+
     private func model(_ core: FakeSharedCore) -> ProductListModel {
         ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2)
     }
 }
 
 /// Answers requests with `results` in turn, then with an empty 200, recording the URLs it was asked for.
+/// While `holdsFirstResponse` is set, the first answer waits for `releaseHeldResponse()`.
 @MainActor
 final class FakeFetcher {
     var results: [FetchResult] = []
+    var holdsFirstResponse = false
     private(set) var requestedURLs: [String] = []
+    private var held: CheckedContinuation<Void, Never>?
 
     func fetch(_ request: FetchRequest) async -> FetchResult {
         requestedURLs.append(request.url)
+        if holdsFirstResponse, requestedURLs.count == 1 {
+            await withCheckedContinuation { held = $0 }
+        }
         return results.isEmpty ? .response(status: 200, body: Data()) : results.removeFirst()
+    }
+
+    func releaseHeldResponse() {
+        held?.resume()
     }
 }
