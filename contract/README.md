@@ -105,3 +105,23 @@ The runner reads `shapes.json` from the directory above the cases.
 |---|---|
 | KMP (JVM) | `core-kmp/contract-runner/src/main/kotlin/bench/contract/ContractRunner.kt`, run over `contract/cases` by `core-kmp/src/jvmTest/kotlin/bench/core/KmpContractTest.kt` |
 | iOS (Swift) | `ios/SharedCoreBenchTests/Contract/ContractRunner.swift`; the test target bundles `contract/cases` as its `cases` folder and `shapes.json` beside it (`ios/project.yml`) |
+
+## Fixture pages
+
+`contract/fixtures/*.json` are golden product pages from Android's `ProductFixtures`
+(`android/fixtures/`), the generator both apps' fixture mode serves, so the iOS port
+(`ios/SharedCoreBench/ProductFixtures.swift`) must reproduce them byte for byte.
+`seed-<S>-records-<N>-skip-<K>.json` is the 20-product page at `skip` K of N records for seed S. They were
+made with the Kotlin compiler Android Studio bundles; regenerate them the same way if the generator changes:
+
+```bash
+kotlinc="/Applications/Android Studio.app/Contents/plugins/Kotlin/kotlinc/bin/kotlinc"
+bash "$kotlinc" android/fixtures/src/main/kotlin/bench/fixtures/ProductFixtures.kt -d /tmp/fixtures
+for skip in 0 20; do
+  bash "$kotlinc" -cp /tmp/fixtures \
+    -e "print(bench.fixtures.ProductFixtures.page(20, 7L, $skip, 100).decodeToString())" \
+    > contract/fixtures/seed-7-records-100-skip-$skip.json
+done
+```
+
+The script is run with `bash` because the bundled `kotlinc` isn't marked executable.
