@@ -6,3 +6,11 @@ custom_rules:
     regex: 'while\b[^{\n]*\{\s*await Task\.yield\(\)\s*\}'
     message: "A while loop that only yields spins forever if its condition never holds; bound it: `for _ in 0..<1_000 where <condition> { await Task.yield() }`"
     severity: error
+  kmp_import_outside_adapter:
+    name: KMP import outside the adapter
+    included: '^.*/SharedCoreBench/'
+    # The adapter's two files wrap the core: KmpSharedCore calls it, SqliteStoragePort implements its StoragePort.
+    excluded: '/SharedCoreBench/Core/(KmpSharedCore|SqliteStoragePort)\.swift$'
+    regex: '^\s*(@testable\s+)?import\s+(\w+\s+)?SharedCore(\.\w+)?\s*$'
+    message: "The app knows cores only through SharedCore (the protocol); KMP types stay in the adapter (`Core/KmpSharedCore.swift`, `Core/SqliteStoragePort.swift`)."
+    severity: error
