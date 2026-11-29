@@ -1,9 +1,10 @@
-"""Turn androidx.benchmark JSON into result rows and print them as a table."""
+"""Turn androidx.benchmark JSON, or BenchTests output on iOS, into result rows and print a table."""
 
 import argparse
 import json
 import math
 import re
+import statistics
 import sys
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from pathlib import Path
 EMULATOR_MARKERS = ("sdk_gphone", "generic", "emulator")
 NS_PER_MS = 1_000_000
 EMBEDDED = "embedded"
+IOS_MARKER = "BENCH "
 
 
 def collect(report: dict, *, core: str, storage: str, build_type: str, git_sha: str) -> list[dict]:
@@ -80,6 +82,33 @@ def _app_timings(benchmark: dict) -> list[dict]:
     return timed + sampled
 
 
+def collect_ios(log: str, *, core: str, storage: str, build_type: str, git_sha: str) -> list[dict]:
+    """Rows from the `BENCH {json}` lines BenchTests prints among xcodebuild's output."""
+    labels = {"core": core, "storage": storage, "build_type": build_type, "git_sha": git_sha}
+    return [
+        _ios_row(json.loads(line.removeprefix(IOS_MARKER)), labels)
+        for line in log.splitlines()
+        if line.startswith(IOS_MARKER)
+    ]
+
+
+def _ios_row(measurement: dict, labels: dict) -> dict:
+    runs = sorted(measurement["runs_ns"])
+    return {
+        "platform": "ios",
+        "device": measurement["device"],
+        "os": measurement["os"],
+        "emulator": measurement["simulator"],
+        **labels,
+        "suite": measurement["suite"],
+        "workload": measurement["workload"],
+        "n": int(re.search(r"\d+", measurement["workload"]).group()),
+        "median_ns": statistics.median(runs),
+        "p95_ns": runs[math.ceil(0.95 * len(runs)) - 1],
+        "runs": len(runs),
+    }
+
+
 def table(rows: list[dict]) -> str:
     """Markdown table: one line per workload, platform and storage, one column per core.
 
@@ -118,16 +147,29 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("--core", "--storage", "--build-type", "--git-sha"):
         parser.add_argument(option, required=True)
+    parser.add_argument("--platform", choices=("android", "ios"), default="android")
     parser.add_argument("--out", type=Path, required=True, help="report/results/<timestamp>")
-    parser.add_argument("output", type=Path, help="directory holding androidx.benchmark JSON")
+    parser.add_argument(
+        "output",
+        type=Path,
+        help="android: directory of androidx.benchmark JSON; ios: xcodebuild log",
+    )
     args = parser.parse_args(argv)
 
-    labels = {"core": args.core, "storage": args.storage, "build_type": args.build_type}
-    rows = [
-        row
-        for source in sorted(args.output.rglob("*benchmarkData.json"))
-        for row in collect(json.loads(source.read_text()), git_sha=args.git_sha, **labels)
-    ]
+    labels = {
+        "core": args.core,
+        "storage": args.storage,
+        "build_type": args.build_type,
+        "git_sha": args.git_sha,
+    }
+    if args.platform == "ios":
+        rows = collect_ios(args.output.read_text(), **labels)
+    else:
+        rows = [
+            row
+            for source in sorted(args.output.rglob("*benchmarkData.json"))
+            for row in collect(json.loads(source.read_text()), **labels)
+        ]
     results = args.out / "results.json"
     # Each storage variant is its own run; they share one results file so the table compares them.
     if results.exists():
