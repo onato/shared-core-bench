@@ -1,0 +1,4 @@
+#!/bin/sh
+# devtool's session_path takes paths as written, with no ~ or $HOME, so the skill's simpool is
+# reached through this shim rather than a path naming one machine's home directory.
+exec "$HOME/.claude/skills/sim-pool/scripts/simpool" "$@"
