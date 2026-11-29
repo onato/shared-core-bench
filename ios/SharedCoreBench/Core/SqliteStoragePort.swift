@@ -25,31 +25,26 @@ final class SqliteStoragePort: NSObject, SharedCore::StoragePort {
     }
 
     func upsert(items: [SharedCore::ProductDetail], generation: Int64) -> any StorageResult {
+        let results = items.lazy.map { self.upsertOne(item: $0, generation: generation) }
+        return results.first { $0 is StorageError } ?? Stored(value: KotlinUnit.shared)
+    }
+
+    func upsertOne(item: SharedCore::ProductDetail, generation: Int64) -> any StorageResult {
         catching {
-            for item in items {
-                try write(item, generation)
+            try run(ProductSql.upsert, [
+                .int(item.id), .text(item.title), .text(item.description_), .text(item.category), .text(item.brand),
+                .real(item.price), .real(item.discountPercentage), .real(item.discountedPrice), .real(item.rating),
+                .int(item.stock), .text(item.thumbnail), .int(generation)
+            ])
+            try run(ProductSql.deleteTagsOf, [.int(item.id)])
+            for (position, tag) in item.tags.enumerated() {
+                try run(ProductSql.insertTag, [.int(item.id), .int(Int64(position)), .text(tag)])
             }
         }
     }
 
-    func upsertOne(item: SharedCore::ProductDetail, generation: Int64) -> any StorageResult {
-        catching { try write(item, generation) }
-    }
-
     func markMissingDeleted(generation: Int64) -> any StorageResult {
         catching { try run(ProductSql.softDeleteUnseenBefore, [.int(generation)]) }
-    }
-
-    private func write(_ item: SharedCore::ProductDetail, _ generation: Int64) throws {
-        try run(ProductSql.upsert, [
-            .int(item.id), .text(item.title), .text(item.description_), .text(item.category), .text(item.brand),
-            .real(item.price), .real(item.discountPercentage), .real(item.discountedPrice), .real(item.rating),
-            .int(item.stock), .text(item.thumbnail), .int(generation)
-        ])
-        try run(ProductSql.deleteTagsOf, [.int(item.id)])
-        for (position, tag) in item.tags.enumerated() {
-            try run(ProductSql.insertTag, [.int(item.id), .int(Int64(position)), .text(tag)])
-        }
     }
 
     func query(query: SharedCore::Query, cursor: KotlinLong?, size: Int32) -> any StorageResult {
