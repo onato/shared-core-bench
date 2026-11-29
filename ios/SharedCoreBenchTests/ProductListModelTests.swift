@@ -110,6 +110,20 @@ struct ProductListModelTests {
         #expect(model.products == [mascara])
     }
 
+    @Test func typingAfterAFailedLoadClearsTheErrorAndLoadsTheNewSearch() async {
+        let core = FakeSharedCore(stored: [mascara, palette])
+        let model = model(core)
+        core.storageFailing = true
+        await model.loadMore()
+        core.storageFailing = false
+
+        model.query.text = "palette"
+        await model.loadMore()
+
+        #expect(model.failure == nil)
+        #expect(model.products == [palette])
+    }
+
     private func model(_ core: FakeSharedCore) -> ProductListModel {
         ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2)
     }

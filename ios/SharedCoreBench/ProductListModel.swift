@@ -57,6 +57,7 @@ final class ProductListModel {
         products = []
         cursor = nil
         endReached = false
+        failure = nil
     }
 
     func openDetail(_ id: Int64) {
