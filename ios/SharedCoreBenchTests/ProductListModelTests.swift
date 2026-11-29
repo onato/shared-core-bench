@@ -100,6 +100,35 @@ struct ProductListModelTests {
         #expect(model.products == [mascara, palette])
     }
 
+    @Test func aRefreshThatSucceedsAfterAFailedLoadClearsTheErrorState() async {
+        let core = FakeSharedCore(stored: [mascara])
+        let model = model(core)
+        core.storageFailing = true
+        await model.loadMore()
+        core.storageFailing = false
+
+        await model.refresh()
+
+        #expect(model.failure == nil)
+        #expect(model.products == [mascara])
+    }
+
+    @Test func retryAfterAFailedRefreshReplacesTheListWithTheServersFirstPage() async {
+        let core = FakeSharedCore(stored: [mascara])
+        let model = model(core)
+        await model.loadMore()
+        let renamed = summary(id: 1, title: "Lash Princess Mascara", price: 9.99)
+        core.remotePages = [[renamed]]
+        fetcher.results = [.networkError(reason: "offline")]
+
+        await model.refresh()
+        let failure = model.failure
+        await model.retry()
+
+        #expect(failure == .remoteLoadFailed)
+        #expect(model.products == [renamed])
+    }
+
     private func model(_ core: FakeSharedCore) -> ProductListModel {
         ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2)
     }

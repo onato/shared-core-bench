@@ -17,6 +17,9 @@ final class ProductListModel {
     /// `@MainActor` is re-entrant across `await`, so a second call arriving while a fetch is out would read the
     /// same cursor and append the same page again.
     private var isLoading = false
+    /// Set while a refresh has failed: `cursor` already points at the first page while `products` still holds the
+    /// old list, so paging on from it would repeat rows.
+    private var refreshFailed = false
 
     init(core: SharedCore, fetch: @escaping (FetchRequest) async -> FetchResult, pageSize: Int) {
         self.core = core
@@ -33,9 +36,11 @@ final class ProductListModel {
 
     /// Starts the core's remote walk again and replaces the list with its first page once that page is loaded.
     func refresh() async {
+        failure = nil
         core.refresh()
         cursor = nil
         await load(after: [])
+        refreshFailed = failure != nil
     }
 
     private func load(after shown: [ProductSummary]) async {
@@ -65,6 +70,7 @@ final class ProductListModel {
     }
 
     func retry() async {
+        guard !refreshFailed else { return await refresh() }
         failure = nil
         await loadMore()
     }
