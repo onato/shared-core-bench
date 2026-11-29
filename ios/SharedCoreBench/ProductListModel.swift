@@ -1,0 +1,58 @@
+import Foundation
+import Observation
+
+/// Pages products out of the core, fetching and ingesting remote pages when local ones run out.
+@MainActor @Observable
+final class ProductListModel {
+    private(set) var products: [ProductSummary] = []
+    /// Set once the last local page is shown and the core has nothing left to fetch.
+    private var endReached = false
+    private(set) var failure: ProductListFailure?
+    private let core: SharedCore
+    private let fetch: (FetchRequest) async -> FetchResult
+    private let pageSize: Int
+    private var cursor: Int64?
+
+    init(core: SharedCore, fetch: @escaping (FetchRequest) async -> FetchResult, pageSize: Int) {
+        self.core = core
+        self.fetch = fetch
+        self.pageSize = pageSize
+    }
+
+    func loadMore() async {
+        guard !endReached else { return }
+        // A non-positive `pageSize` is a caller bug (Android's PagingConfig rejects it), so this is `storageFailed`.
+        guard case let .page(items, nextCursor) = core.page(cursor: cursor, size: pageSize, query: Query()) else {
+            failure = .storageReadFailed
+            return
+        }
+        if nextCursor == nil, let request = core.nextFetch() {
+            guard await fetchAndIngest(request) else {
+                failure = .remoteLoadFailed
+                return
+            }
+            return await loadMore()
+        }
+        products += items
+        cursor = nextCursor
+        endReached = nextCursor == nil
+    }
+
+    func retry() async {
+        failure = nil
+        await loadMore()
+    }
+
+    private func fetchAndIngest(_ request: FetchRequest) async -> Bool {
+        guard case let .response(status, body) = await fetch(request) else { return false }
+        guard case .ingested = core.ingest(requestId: request.requestId, status: status, body: body) else {
+            return false
+        }
+        return true
+    }
+}
+
+enum ProductListFailure: Equatable {
+    case storageReadFailed
+    case remoteLoadFailed
+}
