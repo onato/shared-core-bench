@@ -4,8 +4,14 @@ description: "Use when writing a PR body for this repo."
 ---
 
 PRs are squash-merged with the PR title and body as the commit on `main`, so both are written to
-be read in `git log`: an imperative title under 72 characters, prefixed `Structural:` when the PR
-only rearranges code. Write the body with this template. Skip preambles and keep prose brief.
+be read in `git log`: an imperative title under 72 characters. `policy / pr-shape` fails any title
+that doesn't start with one of these:
+
+- a conventional-commit type and a colon: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`,
+  `test`, `build`, `ci`, `chore` or `revert`, optionally with a scope (`feat(ios): …`)
+- `Structural: `, when the PR only rearranges code
+
+Write the body with this template. Skip preambles and keep prose brief.
 
 Before writing the body, bring `.git-blame-ignore-revs` up to date: list the structural squash
 commits on `main` with `git log origin/main --format='%H %s' | grep ' Structural:'`, and for each
