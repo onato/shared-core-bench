@@ -9,7 +9,8 @@ cd ios && xcodegen generate && open SharedCoreBench.xcodeproj
 ```
 
 Tests run on a simulator leased from the pool, never one picked by name or because it is booted
-(`CLAUDE.md` → Devices):
+(`CLAUDE.md` → Devices). When `simpool` isn't on PATH, run it as
+`~/.claude/skills/sim-pool/scripts/simpool`:
 
 ```bash
 SIM_UDID=$(simpool acquire)
