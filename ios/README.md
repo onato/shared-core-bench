@@ -28,6 +28,10 @@ write KMP types with a module selector: `SharedCore::Query`.
 core-kmp's `Product.sq` copied statement for statement onto the SQLite3 C API, linking the OS's SQLite as
 the KMP native driver does.
 
+Launched with `-fixtureRecords N` (and optionally `-fixtureSeed S`), the app's fetcher serves `N` generated
+products instead of calling dummyjson: `FixtureFetcher`, on a Swift port of Android's `ProductFixtures` pinned
+to the golden pages in `contract/fixtures/` (`contract/README.md` → Fixture pages).
+
 `make lint-ios` runs SwiftLint with warnings as errors. `make coverage-ios SIM_UDID=…` runs the same
 tests with coverage and fails below 100% lines for the app target, naming each file under the gate;
 `coverage-exclusions` lists the files it leaves out.
