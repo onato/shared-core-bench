@@ -11,8 +11,8 @@ an Android app: same demo app, same contract, same benchmarks.
 
 The PR checks, the Claude review and the Ralph loop come from
 [Onato-Limited/dev-tooling](https://github.com/Onato-Limited/dev-tooling) `@v2`:
-`.github/workflows/pr.yml` and `claude.yml` call its workflows, and the loop runs as
-`uvx --from git+https://github.com/Onato-Limited/dev-tooling@v2 devtool ralph --milestone <n>`,
+`.github/workflows/pr.yml`, `approval-rerun.yml` and `claude.yml` call its workflows, and the
+loop runs as `uvx --from git+https://github.com/Onato-Limited/dev-tooling@v2 devtool ralph --milestone <n>`,
 configured by `.ralph/config`.
 
 The `protect-main` ruleset applies to the default branch, with no bypass actors (admins included):
@@ -20,7 +20,9 @@ The `protect-main` ruleset applies to the default branch, with no bypass actors 
 - Changes arrive only through a pull request, squash merge only, so history stays linear.
 - Every review thread must be resolved before merge.
 - A PR touching a path in `.github/CODEOWNERS` needs the owner's approving review, and a push
-  after it dismisses it.
+  of new commits after it dismisses it (a clean update from `main` doesn't). The approval passes
+  `size` and `codeowners` in its own run, and `approval-rerun` re-runs the push's failed run of
+  them, which would otherwise keep blocking the merge.
 - Required checks, run against a branch that is up to date with `main`, are those in
   `.github/required-checks`:
   - `ci` and `ci-ios`: `make lint test coverage` on Linux, and the iOS targets on macOS
