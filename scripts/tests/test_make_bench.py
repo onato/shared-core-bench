@@ -97,7 +97,6 @@ def test_ios_without_a_simulator_or_device_stops_before_building():
     ("variable", "unsupported"),
     [
         ("STORAGE=batched", "ios:batched"),
-        ("SUITE=boundary", "ios:boundary"),
         ("SUITE=app", "ios:app"),
     ],
 )
@@ -113,3 +112,19 @@ def test_ios_refuses_the_variants_bench_tests_does_not_run(variable, unsupported
         2,
         f"bench: not implemented: {unsupported}",
     )
+
+
+def test_ios_boundary_suite_runs_only_the_boundary_benchmark():
+    commands = bench_commands("PLATFORM=ios", "SUITE=boundary", "SIM_UDID=SIM-1234")
+
+    assert re.findall(r"xcodebuild test .*?(-(?:only|skip)-testing:\S+)", commands) == [
+        "-only-testing:BenchTests/BoundaryBenchmark"
+    ]
+
+
+def test_ios_core_suite_skips_the_boundary_benchmark():
+    commands = bench_commands("PLATFORM=ios", "SUITE=core", "SIM_UDID=SIM-1234")
+
+    assert re.findall(r"xcodebuild test .*?(-(?:only|skip)-testing:\S+)", commands) == [
+        "-skip-testing:BenchTests/BoundaryBenchmark"
+    ]

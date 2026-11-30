@@ -110,8 +110,8 @@ coverage-android:
 	$(ANDROID_GRADLE) :app:koverXmlReportApp :app:koverVerifyApp :app:koverLogApp
 
 PLATFORM ?= all
-# BenchTests has the embedded core workloads only; PLATFORM=all runs the rest on Android alone.
-IOS_UNSUPPORTED = $(addprefix ios:,$(filter-out all embedded,$(STORAGE)) $(filter-out all core,$(SUITE)))
+# BenchTests has the embedded core and boundary workloads only; PLATFORM=all runs the rest on Android alone.
+IOS_UNSUPPORTED = $(addprefix ios:,$(filter-out all embedded,$(STORAGE)) $(filter-out all core boundary,$(SUITE)))
 BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp,$(CORE)) \
 	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)) \
 	$(if $(filter ios,$(PLATFORM)),$(IOS_UNSUPPORTED)))
@@ -154,6 +154,8 @@ endef
 
 IOS_BENCH := ios/build/bench
 IOS_DESTINATION = $(or $(IOS_DEVICE),$(SIM_UDID))
+IOS_BENCH_SUITE_core = -skip-testing:BenchTests/BoundaryBenchmark
+IOS_BENCH_SUITE_boundary = -only-testing:BenchTests/BoundaryBenchmark
 
 # BenchTests tests Release against the Release framework; its BENCH lines show only without -quiet.
 define BENCH_IOS
@@ -162,7 +164,7 @@ define BENCH_IOS
 	mkdir -p $(dir $(IOS_BENCH))
 	rm -rf $(IOS_BENCH).xcresult
 	xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme BenchTests -destination id=$(IOS_DESTINATION) \
-		-resultBundlePath $(IOS_BENCH).xcresult > $(IOS_BENCH).log \
+		$(IOS_BENCH_SUITE_$(SUITE)) -resultBundlePath $(IOS_BENCH).xcresult > $(IOS_BENCH).log \
 		|| { $(call ios_failures,$(IOS_BENCH).xcresult); exit 1; }
 	uv run python scripts/bench_collect.py --platform ios --core kmp --storage embedded --build-type release \
 		--git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) $(IOS_BENCH).log
