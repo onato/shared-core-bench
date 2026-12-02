@@ -14,7 +14,7 @@ class AppBenchmark: XCTestCase {
     override class func setUp() {
         super.setUp()
         // XCTest's `measured` lines don't say which device they came from.
-        try? BenchRun.reportContext()
+        try? BenchDevice.reportContext()
     }
 
     func launch(emptyCache: Bool) {
