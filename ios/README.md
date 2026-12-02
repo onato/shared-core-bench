@@ -52,6 +52,16 @@ set: decode calls the KMP `Workloads` object through `Core/KmpDecodeWorkload.swi
 `BoundaryBenchmark` (benchmarks 1–5) calls the KMP `Boundary` object through `Core/KmpBoundaryWorkload.swift`;
 the scheme runs it alongside the core workloads, and `-only-testing:BenchTests/BoundaryBenchmark` runs it alone.
 
+The app-level benchmarks (10–11, `SUITE=app`) are XCUITests in the `BenchUITests` target and scheme, also Release:
+`StartupBenchmark` times cold starts with `XCTApplicationLaunchMetric` and the app's `firstPage` signpost interval
+(subsystem `bench.ios.SharedCoreBench`, category `launch`), which runs from app start until the list shows its first
+page; `ScrollBenchmark` swipes through 1 000 fixture products under `scrollDecelerationMetric`. Test names match
+Android's Macrobenchmark. `-emptyCache YES` opens the core on an empty database, as `pm clear` does on Android. XCTest
+prints a `measured [<metric>, <unit>] … values: […]` line per metric; `bench_collect.py --platform ios` turns those in
+`s` or `ms` into `<workload> <metric>` rows, labelled by the `BENCH-CONTEXT` line the target prints first. A simulator
+reports scroll duration only; hitches need a device. Until #392 wires it into `make bench`, run
+`xcodebuild test -scheme BenchUITests` after `make ios-framework CONFIG=Release`.
+
 `make lint-ios` runs SwiftLint with warnings as errors. `make coverage-ios SIM_UDID=…` runs the same
 tests with coverage and fails below 100% lines for the app target, naming each file under the gate;
 `coverage-exclusions` lists the files it leaves out.

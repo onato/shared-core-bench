@@ -1,12 +1,21 @@
+import os
 import SwiftUI
 
 @main
 struct SharedCoreBenchApp: App {
-    @State private var model = AppModel(
-        settings: AppSettings(defaults: .standard),
-        open: { KmpSharedCore.open($0, dbPath: dbPath, empty: $1) },
-        fetch: fetcher()
-    )
+    @State private var model: AppModel
+
+    /// `BenchUITests` times a cold start to the first page by the `firstPage` interval.
+    init() {
+        let signposter = OSSignposter(subsystem: "bench.ios.SharedCoreBench", category: "launch")
+        let firstPage = signposter.beginInterval("firstPage")
+        model = AppModel(
+            settings: AppSettings(defaults: .standard),
+            open: { KmpSharedCore.open($0, dbPath: dbPath, empty: $1) },
+            fetch: fetcher(),
+            onFirstPage: { signposter.endInterval("firstPage", firstPage) }
+        )
+    }
 
     var body: some Scene {
         WindowGroup {

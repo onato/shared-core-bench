@@ -13,13 +13,16 @@ final class AppModel {
     init(
         settings: AppSettings,
         open: @escaping (StorageVariant, _ empty: Bool) -> SharedCore,
-        fetch: @escaping (FetchRequest) async -> FetchResult
+        fetch: @escaping (FetchRequest) async -> FetchResult,
+        onFirstPage: (() -> Void)? = nil
     ) {
         storage = settings.storage
         self.settings = settings
         self.open = open
         self.fetch = fetch
-        list = ProductListModel(core: open(settings.storage, false), fetch: fetch, pageSize: Self.pageSize)
+        list = ProductListModel(
+            core: open(settings.storage, settings.startsEmpty), fetch: fetch, pageSize: Self.pageSize,
+            onFirstPage: onFirstPage)
     }
 
     /// Reopens the core on `storage`, on an empty database so no variant reads another's rows.
