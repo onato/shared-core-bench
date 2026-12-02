@@ -77,6 +77,8 @@ IOS_TESTS := ios/build/tests
 ios_failures = xcrun xcresulttool get test-results summary --path $(1) 2>/dev/null \
 	| uv run python scripts/xcresult_failures.py
 
+# The SharedCoreBench scheme leaves BenchTests out, so test-ios's build of it is the only check that
+# it compiles; Debug links the framework ios-framework just built instead of a Release one.
 test-ios: ## iOS app unit tests on SIM_UDID
 	@test -n "$(SIM_UDID)" || { echo "test-ios: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
@@ -85,6 +87,8 @@ test-ios: ## iOS app unit tests on SIM_UDID
 	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBench \
 		-destination id=$(SIM_UDID) -resultBundlePath $(IOS_TESTS).xcresult \
 		|| { $(call ios_failures,$(IOS_TESTS).xcresult); exit 1; }
+	xcodebuild build-for-testing -quiet -project ios/SharedCoreBench.xcodeproj -scheme BenchTests \
+		-configuration Debug -destination id=$(SIM_UDID)
 
 IOS_COVERAGE := ios/build/coverage
 
