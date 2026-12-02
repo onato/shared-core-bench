@@ -32,3 +32,17 @@ def test_make_test_on_macos_checks_sim_udid_before_any_other_leg():
     )
 
     assert "SIM_UDID" in run.stdout.splitlines()[0]
+
+
+def test_make_test_ios_builds_the_bench_tests_scheme_on_the_simulator():
+    run = subprocess.run(
+        ["make", "--no-print-directory", "-n", "test-ios", "SIM_UDID=sim-1"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert any(
+        "build-for-testing" in line and "-scheme BenchTests" in line and "id=sim-1" in line
+        for line in run.stdout.replace("\\\n", " ").splitlines()
+    )

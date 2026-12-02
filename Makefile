@@ -1,5 +1,5 @@
 .PHONY: help bootstrap test lint coverage test-core test-scripts lint-scripts coverage-scripts \
-	test-kmp lint-kmp coverage-kmp ios-framework test-ios lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
+	test-kmp lint-kmp coverage-kmp ios-framework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
 
 # uv would warn about, then ignore, a VIRTUAL_ENV inherited from another checkout's shell.
 unexport VIRTUAL_ENV
@@ -77,6 +77,8 @@ IOS_TESTS := ios/build/tests
 ios_failures = xcrun xcresulttool get test-results summary --path $(1) 2>/dev/null \
 	| uv run python scripts/xcresult_failures.py
 
+# The SharedCoreBench scheme leaves BenchTests out, so test-ios's build of it is the only check that
+# it compiles; Debug links the framework ios-framework just built instead of a Release one.
 test-ios: ## iOS app unit tests on SIM_UDID
 	@test -n "$(SIM_UDID)" || { echo "test-ios: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
@@ -85,6 +87,21 @@ test-ios: ## iOS app unit tests on SIM_UDID
 	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBench \
 		-destination id=$(SIM_UDID) -resultBundlePath $(IOS_TESTS).xcresult \
 		|| { $(call ios_failures,$(IOS_TESTS).xcresult); exit 1; }
+	xcodebuild build-for-testing -quiet -project ios/SharedCoreBench.xcodeproj -scheme BenchTests \
+		-configuration Debug -destination id=$(SIM_UDID)
+
+IOS_UI_TESTS := ios/build/ui-tests
+
+# The app keeps its database across launches, so rows from an earlier run would show before the fixture pages.
+test-ios-ui: ## XCUITests in fixture mode on SIM_UDID (not part of make test)
+	@test -n "$(SIM_UDID)" || { echo "test-ios-ui: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
+	$(MAKE) ios-framework
+	cd ios && xcodegen generate --quiet
+	xcrun simctl uninstall $(SIM_UDID) bench.ios.SharedCoreBench
+	rm -rf $(IOS_UI_TESTS).xcresult
+	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBenchUITests \
+		-destination id=$(SIM_UDID) -resultBundlePath $(IOS_UI_TESTS).xcresult \
+		|| { $(call ios_failures,$(IOS_UI_TESTS).xcresult); exit 1; }
 
 IOS_COVERAGE := ios/build/coverage
 
@@ -110,8 +127,8 @@ coverage-android:
 	$(ANDROID_GRADLE) :app:koverXmlReportApp :app:koverVerifyApp :app:koverLogApp
 
 PLATFORM ?= all
-# BenchTests has the embedded core workloads only; PLATFORM=all runs the rest on Android alone.
-IOS_UNSUPPORTED = $(addprefix ios:,$(filter-out all embedded,$(STORAGE)) $(filter-out all core,$(SUITE)))
+# BenchTests has no app suite; PLATFORM=all runs it on Android alone.
+IOS_UNSUPPORTED = $(addprefix ios:,$(filter-out all core,$(SUITE)))
 BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp,$(CORE)) \
 	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)) \
 	$(if $(filter ios,$(PLATFORM)),$(IOS_UNSUPPORTED)))
@@ -155,16 +172,25 @@ endef
 IOS_BENCH := ios/build/bench
 IOS_DESTINATION = $(or $(IOS_DEVICE),$(SIM_UDID))
 
+IOS_BENCH_ONLY_batched = -only-testing:BenchTests/IngestBenchmark -only-testing:BenchTests/CatalogueBenchmark
+IOS_BENCH_ONLY_chatty = $(IOS_BENCH_ONLY_batched)
+
 # BenchTests tests Release against the Release framework; its BENCH lines show only without -quiet.
-define BENCH_IOS
+define BENCH_IOS_BUILD
 	$(MAKE) ios-framework CONFIG=Release
 	cd ios && xcodegen generate --quiet
 	mkdir -p $(dir $(IOS_BENCH))
+
+endef
+
+# xcodebuild hands the test process each TEST_RUNNER_ variable without its prefix.
+define BENCH_IOS
 	rm -rf $(IOS_BENCH).xcresult
-	xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme BenchTests -destination id=$(IOS_DESTINATION) \
+	TEST_RUNNER_BENCH_STORAGE=$(1) xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme BenchTests \
+		-destination id=$(IOS_DESTINATION) $(IOS_BENCH_ONLY_$(1)) \
 		-resultBundlePath $(IOS_BENCH).xcresult > $(IOS_BENCH).log \
 		|| { $(call ios_failures,$(IOS_BENCH).xcresult); exit 1; }
-	uv run python scripts/bench_collect.py --platform ios --core kmp --storage embedded --build-type release \
+	uv run python scripts/bench_collect.py --platform ios --core kmp --storage $(1) --build-type release \
 		--git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) $(IOS_BENCH).log
 
 endef
@@ -183,7 +209,8 @@ ifneq ($(BENCH_ON_ANDROID),)
 	$(if $(filter app,$(SUITE)),$(BENCH_APP),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_RUN,$(storage))))
 endif
 ifneq ($(BENCH_ON_IOS),)
-	$(BENCH_IOS)
+	$(BENCH_IOS_BUILD)
+	$(foreach storage,$(BENCH_STORAGES),$(call BENCH_IOS,$(storage)))
 endif
 
 bench-report: ## Not implemented yet

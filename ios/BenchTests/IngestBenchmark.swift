@@ -19,7 +19,7 @@ final class IngestBenchmark: XCTestCase {
     }
 
     private func benchmark(products: Int) throws {
-        let workload = IngestWorkload(storage: .embedded, dbPath: dbPath, count: products, seed: 17)
+        let workload = IngestWorkload(storage: try BenchRun.storage(), dbPath: dbPath, count: products, seed: 17)
         XCTAssertEqual(workload.ingest(into: workload.freshCore()), .ingested(accepted: products, rejected: 0))
 
         let runs = (0..<BenchRun.repetitions).map { _ in
