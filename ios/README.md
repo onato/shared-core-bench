@@ -63,6 +63,10 @@ reports scroll duration only; hitches need a device. `make bench PLATFORM=ios SU
 `embedded`, and `PLATFORM=all SUITE=app` prints its rows beside Android's Macrobenchmark rows. `make test-ios` builds
 both benchmark schemes for testing, so a change that breaks either fails `make test`.
 
+On a simulator the `SUITE=app` run took about 29 minutes (#392), 27 of them in `ScrollBenchmark`: five iterations of
+about 4.5 minutes each. A background Bash call stops at 10 minutes by default, which kills the run partway, so start
+it with a `timeout` of at least 45 minutes (2 700 000 ms); `PLATFORM=all` adds Android's run on top.
+
 `make lint-ios` runs SwiftLint with warnings as errors. `make coverage-ios SIM_UDID=…` runs the same
 tests with coverage and fails below 100% lines for the app target, naming each file under the gate;
 `coverage-exclusions` lists the files it leaves out.
