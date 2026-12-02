@@ -1,9 +1,18 @@
 import Foundation
+@testable import SharedCoreBench
+import XCTest
 
 /// Times a workload and prints one `BENCH {json}` line per measurement, which `scripts/bench_collect.py
 /// --platform ios` reads from xcodebuild's output.
 enum BenchRun {
     static let repetitions = 30
+
+    /// The variant `make bench` passes the run as `TEST_RUNNER_BENCH_STORAGE`.
+    static func storage() throws -> StorageVariant {
+        let environment = ProcessInfo.processInfo.environment
+        let name = environment["BENCH_STORAGE"] ?? ""
+        return try XCTUnwrap(StorageVariant(benchEnvironment: environment), "unknown BENCH_STORAGE \(name)")
+    }
 
     static func nanoseconds(_ work: () -> Void) -> UInt64 {
         let start = DispatchTime.now().uptimeNanoseconds

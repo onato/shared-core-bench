@@ -55,7 +55,7 @@ def test_an_unreachable_serial_stops_the_run_before_gradle(target, tmp_path):
 
 
 def test_ios_builds_the_release_framework_then_runs_bench_tests_on_the_simulator_and_collects_it():
-    commands = bench_commands("PLATFORM=ios", "SIM_UDID=SIM-1234")
+    commands = bench_commands("PLATFORM=ios", "STORAGE=embedded", "SIM_UDID=SIM-1234")
 
     steps = re.findall(
         r"(ios-framework CONFIG=Release"
@@ -69,6 +69,29 @@ def test_ios_builds_the_release_framework_then_runs_bench_tests_on_the_simulator
         " -scheme BenchTests -destination id=SIM-1234",
         "bench_collect.py --platform ios",
     ]
+
+
+def test_every_ios_storage_runs_its_benchmarks_on_that_variant_and_labels_its_rows_with_it():
+    commands = bench_commands("PLATFORM=ios", "STORAGE=all", "SIM_UDID=SIM-1234")
+
+    runs = [
+        (storage, " ".join(options.split()))
+        for storage, options in re.findall(
+            r"TEST_RUNNER_BENCH_STORAGE=(\w+) xcodebuild test .*-scheme BenchTests (.*?)-result",
+            commands,
+        )
+    ]
+    labels = re.findall(r"bench_collect\.py --platform ios .*?--storage (\w+)", commands)
+    delegated = (
+        "-destination id=SIM-1234"
+        " -only-testing:BenchTests/IngestBenchmark -only-testing:BenchTests/CatalogueBenchmark"
+    )
+    assert runs == [
+        ("embedded", "-destination id=SIM-1234"),
+        ("batched", delegated),
+        ("chatty", delegated),
+    ]
+    assert labels == ["embedded", "batched", "chatty"]
 
 
 def test_ios_without_a_simulator_or_device_stops_before_building():
@@ -96,7 +119,6 @@ def test_ios_without_a_simulator_or_device_stops_before_building():
 @pytest.mark.parametrize(
     ("variable", "unsupported"),
     [
-        ("STORAGE=batched", "ios:batched"),
         ("SUITE=app", "ios:app"),
     ],
 )
@@ -123,7 +145,7 @@ def test_ios_boundary_suite_runs_only_the_boundary_benchmark():
 
 
 def test_ios_core_suite_skips_the_boundary_benchmark():
-    commands = bench_commands("PLATFORM=ios", "SUITE=core", "SIM_UDID=SIM-1234")
+    commands = bench_commands("PLATFORM=ios", "SUITE=core", "STORAGE=embedded", "SIM_UDID=SIM-1234")
 
     assert re.findall(r"xcodebuild test .*?(-(?:only|skip)-testing:\S+)", commands) == [
         "-skip-testing:BenchTests/BoundaryBenchmark"
