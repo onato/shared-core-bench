@@ -45,8 +45,7 @@ Benchmarks live in the `BenchTests` target and scheme, which test Release agains
 `ios/build/bench.log` (xcodebuild shows the lines only without `-quiet`), collects it and prints the table;
 `PLATFORM=all` adds the Android run to the same results file. Each `STORAGE` variant is its own run, named to
 the tests as `TEST_RUNNER_BENCH_STORAGE` (`BENCH_STORAGE` inside them); batched and chatty run only
-`IngestBenchmark` and `CatalogueBenchmark`, and the table gives their overhead over embedded. `PLATFORM=ios`
-refuses `SUITE` values other than `core`, and `PLATFORM=all` runs those on Android alone.
+`IngestBenchmark` and `CatalogueBenchmark`, and the table gives their overhead over embedded.
 The core workloads are `DecodeBenchmark`, `IngestBenchmark` and `CatalogueBenchmark` (benchmarks 6–9), Android's
 set: decode calls the KMP `Workloads` object through `Core/KmpDecodeWorkload.swift`, and the others go through
 `SharedCore` on workloads in `SharedCoreBench/Bench/`, whose counts on a tiny input `SharedCoreBenchTests` checks.
@@ -60,8 +59,9 @@ page; `ScrollBenchmark` swipes through 1 000 fixture products under `scrollDecel
 Android's Macrobenchmark. `-emptyCache YES` opens the core on an empty database, as `pm clear` does on Android. XCTest
 prints a `measured [<metric>, <unit>] … values: […]` line per metric; `bench_collect.py --platform ios` turns those in
 `s` or `ms` into `<workload> <metric>` rows, labelled by the `BENCH-CONTEXT` line the target prints first. A simulator
-reports scroll duration only; hitches need a device. Until #392 wires it into `make bench`, run
-`xcodebuild test -scheme BenchUITests` after `make ios-framework CONFIG=Release`.
+reports scroll duration only; hitches need a device. `make bench PLATFORM=ios SUITE=app` runs the scheme once, as
+`embedded`, and `PLATFORM=all SUITE=app` prints its rows beside Android's Macrobenchmark rows. `make test-ios` builds
+both benchmark schemes for testing, so a change that breaks either fails `make test`.
 
 `make lint-ios` runs SwiftLint with warnings as errors. `make coverage-ios SIM_UDID=…` runs the same
 tests with coverage and fails below 100% lines for the app target, naming each file under the gate;
