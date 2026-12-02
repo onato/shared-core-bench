@@ -68,7 +68,7 @@ targets:
   BenchUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [BenchUITests, BenchTests/BenchRun.swift]
+    sources: [BenchUITests, BenchTests/BenchDevice.swift]
     dependencies:
       - target: SharedCoreBench
     settings:
