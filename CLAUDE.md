@@ -18,8 +18,10 @@ that test pass. Tick an item only when it passes along with every other non-benc
 
 - Next issue: lowest-numbered open issue in the current milestone with status Todo and no open
   blockers. Move it to In progress on the project board when starting.
-- One issue = one branch = one worktree (`swilliams/<issue#>-<slug>` from `origin/main`) = one PR
-  whose body says `Closes #<n>`. Write the PR body with the `pr` skill.
+- One issue = one branch = one worktree = one PR whose body says `Closes #<n>`. Write the PR body
+  with the `pr` skill. A Ralph loop session stays on the branch the loop made
+  (`onato/<issue#>-ralph`) and cuts none of its own: the loop finds the PR by that name when it
+  resumes. Outside the loop, cut `swilliams/<issue#>-<slug>` from `origin/main`.
 - A hook denies any `gh` call that publishes text without the `🤖 … Claude Code` marker line,
   ticking an issue's checklist included, so keep that line in every body you write or edit. A
   denied Bash call runs none of its commands: give each `gh` publish its own call, and write a
