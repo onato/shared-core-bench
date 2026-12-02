@@ -128,7 +128,7 @@ coverage-android:
 
 PLATFORM ?= all
 # BenchTests has no app suite; PLATFORM=all runs it on Android alone.
-IOS_UNSUPPORTED = $(addprefix ios:,$(filter-out all core,$(SUITE)))
+IOS_UNSUPPORTED = $(addprefix ios:,$(filter-out all core boundary,$(SUITE)))
 BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp,$(CORE)) \
 	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)) \
 	$(if $(filter ios,$(PLATFORM)),$(IOS_UNSUPPORTED)))
@@ -171,7 +171,10 @@ endef
 
 IOS_BENCH := ios/build/bench
 IOS_DESTINATION = $(or $(IOS_DEVICE),$(SIM_UDID))
+IOS_BENCH_SUITE_core = -skip-testing:BenchTests/BoundaryBenchmark
+IOS_BENCH_SUITE_boundary = -only-testing:BenchTests/BoundaryBenchmark
 
+IOS_BENCH_ONLY_embedded = $(IOS_BENCH_SUITE_$(SUITE))
 IOS_BENCH_ONLY_batched = -only-testing:BenchTests/IngestBenchmark -only-testing:BenchTests/CatalogueBenchmark
 IOS_BENCH_ONLY_chatty = $(IOS_BENCH_ONLY_batched)
 
