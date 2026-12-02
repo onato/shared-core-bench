@@ -9,6 +9,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.time.LocalTime
 
 // The core the app creates pages remotely 20 products at a time.
 @RunWith(RobolectricTestRunner::class)
@@ -41,5 +42,14 @@ class FixtureModeTest {
             listOf(20L, 40L, 50L).map { StatsResult.Stats(CoreStats(productCount = it, deletedCount = 0)) },
             statsAfterEachPage,
         )
+    }
+
+    @Test
+    fun theFixtureClockReadsASecondLaterEachTime() {
+        val now = fixtureClock(start = LocalTime.of(10, 0, 0))
+
+        val reads = List(3) { now() }
+
+        assertEquals(listOf(LocalTime.of(10, 0, 0), LocalTime.of(10, 0, 1), LocalTime.of(10, 0, 2)), reads)
     }
 }

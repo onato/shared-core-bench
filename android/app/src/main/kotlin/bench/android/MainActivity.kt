@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import bench.android.core.AndroidCores
 import okhttp3.OkHttpClient
+import java.time.LocalTime
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -18,7 +19,8 @@ class MainActivity : ComponentActivity() {
             } else {
                 OkHttpClient()
             }
+        val now = if (fixtureRecords > 0) fixtureClock(start = LocalTime.now()) else LocalTime::now
         val fetcher = OkHttpFetcher(client)
-        setContent { BenchApp(session, fetcher::fetch) }
+        setContent { BenchApp(session, fetcher::fetch, now) }
     }
 }

@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.LocalTime
 
 /** Macrobenchmark's cold start ends at `reportFullyDrawn`, so the app reports it once products are on screen. */
 @RunWith(RobolectricTestRunner::class)
@@ -44,10 +45,16 @@ class StartupReportTest {
         compose.setContent {
             CompositionLocalProvider(LocalFullyDrawnReporterOwner provides owner) {
                 App(
-                    { productPages(core, slowNetwork, pageSize = 20, it, Dispatchers.Main) },
+                    {
+                        query,
+                        loaded,
+                        ->
+                        productPages(core, slowNetwork, pageSize = 20, query, Dispatchers.Main, loaded)
+                    },
                     core::detail,
                     core::refresh,
                     core::categories,
+                    { LocalTime.NOON },
                 )
             }
         }

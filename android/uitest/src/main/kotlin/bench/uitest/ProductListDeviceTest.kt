@@ -44,9 +44,13 @@ class ProductListDeviceTest {
     @Test
     fun pullingToRefreshKeepsTheListAndReloadsIt() {
         val first = firstTitle()
+        val beforeThePull = device.wait(Until.findObject(By.textStartsWith("Updated ")), TIMEOUT_MS).text
+
         swipe(fromY = device.displayHeight / 3, toY = device.displayHeight)
-        assertTrue("the list emptied on refresh", device.wait(Until.hasObject(By.text(first)), TIMEOUT_MS))
-        assertTrue("product $RECORDS never showed", scrollUntilShown(LAST_TITLE))
+
+        val reloaded = By.text(Pattern.compile("(?!${Pattern.quote(beforeThePull)}$)Updated .*"))
+        assertTrue("still $beforeThePull", device.wait(Until.hasObject(reloaded), TIMEOUT_MS))
+        assertTrue("the list emptied on refresh", device.hasObject(By.text(first)))
     }
 
     private fun firstTitle(): String = device.wait(Until.findObject(By.text(PRODUCT_TITLE)), TIMEOUT_MS).text

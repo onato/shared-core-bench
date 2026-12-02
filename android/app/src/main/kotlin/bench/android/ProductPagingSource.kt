@@ -18,6 +18,7 @@ class ProductPagingSource(
     private val fetch: (FetchRequest) -> FetchResult,
     private val query: Query,
     private val background: CoroutineContext = Dispatchers.IO,
+    private val loaded: () -> Unit = {},
 ) : PagingSource<Long, ProductSummary>() {
     override suspend fun load(params: LoadParams<Long>): LoadResult<Long, ProductSummary> =
         withContext(background) { load(params.key, params.loadSize) }
@@ -33,7 +34,7 @@ class ProductPagingSource(
         // Paging rejects a non-positive page size in PagingConfig, so InvalidSize cannot come back.
         val page = result as PageResult.Page
         val request = if (page.nextCursor == null) core.nextFetch() else null
-        if (request == null) return page.toLoadResult()
+        if (request == null) return page.toLoadResult().also { loaded() }
         val failure = fetchAndIngest(request)
         return if (failure != null) LoadResult.Error(failure) else load(cursor, size)
     }

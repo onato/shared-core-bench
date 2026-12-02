@@ -7,6 +7,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import java.time.LocalTime
 
 /** A client that answers every request with generated product pages instead of calling the network. */
 fun fixtureClient(
@@ -17,6 +18,12 @@ fun fixtureClient(
         .Builder()
         .addInterceptor(FixtureInterceptor(records, seed))
         .build()
+
+/** Fixture mode's clock: a second later on every read, so two loads never show the same time however fast they run. */
+fun fixtureClock(start: LocalTime): () -> LocalTime {
+    var next = start
+    return { next.also { next = it.plusSeconds(1) } }
+}
 
 private class FixtureInterceptor(
     private val records: Int,
