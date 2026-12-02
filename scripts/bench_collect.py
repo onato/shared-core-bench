@@ -13,6 +13,15 @@ EMULATOR_MARKERS = ("sdk_gphone", "generic", "emulator")
 NS_PER_MS = 1_000_000
 EMBEDDED = "embedded"
 IOS_MARKER = "BENCH "
+IOS_CONTEXT_MARKER = "BENCH-CONTEXT "
+# XCTest's line for a `measure(metrics:)` block:
+# `-[Bundle.Class testName]' measured [Label, unit] average: ..., values: [1.2, 1.3], ...`.
+XCTEST_MEASURED = re.compile(
+    r"-\[\w+\.\w+ test(?P<test>\w+)\]' measured \[(?P<metric>[^\]]+), (?P<unit>[^,\]]+)\]"
+    r".*? values: \[(?P<values>[^\]]*)\]"
+)
+# Only times become rows; rates such as `ms per s` (hitch time ratio) or `fps` are not times.
+NS_PER_UNIT = {"s": 1_000_000_000, "ms": NS_PER_MS}
 
 
 def collect(report: dict, *, core: str, storage: str, build_type: str, git_sha: str) -> list[dict]:
@@ -83,13 +92,30 @@ def _app_timings(benchmark: dict) -> list[dict]:
 
 
 def collect_ios(log: str, *, core: str, storage: str, build_type: str, git_sha: str) -> list[dict]:
-    """Rows from the `BENCH {json}` lines BenchTests prints among xcodebuild's output."""
+    """Rows from the `BENCH {json}` lines BenchTests prints among xcodebuild's output, and from
+    XCTest's `measured` lines for BenchUITests, labelled by the `BENCH-CONTEXT` line before them."""
     labels = {"core": core, "storage": storage, "build_type": build_type, "git_sha": git_sha}
-    return [
-        _ios_row(json.loads(line.removeprefix(IOS_MARKER)), labels)
-        for line in log.splitlines()
-        if line.startswith(IOS_MARKER)
-    ]
+    rows = []
+    context = {}
+    for line in log.splitlines():
+        if line.startswith(IOS_CONTEXT_MARKER):
+            context = json.loads(line.removeprefix(IOS_CONTEXT_MARKER))
+        elif line.startswith(IOS_MARKER):
+            rows.append(_ios_row(json.loads(line.removeprefix(IOS_MARKER)), labels))
+        elif (measured := XCTEST_MEASURED.search(line)) and measured["unit"] in NS_PER_UNIT:
+            rows.append(_ios_row(_app_measurement(measured, context), labels))
+    return rows
+
+
+def _app_measurement(measured: re.Match, context: dict) -> dict:
+    """A `measured` line in the shape of a `BENCH` line: `<workload> <metric>`, as on Android."""
+    test = measured["test"]
+    per_unit = NS_PER_UNIT[measured["unit"]]
+    return context | {
+        "suite": "app",
+        "workload": f"{test[0].lower()}{test[1:]} {measured['metric']}",
+        "runs_ns": [round(float(value) * per_unit) for value in measured["values"].split(",")],
+    }
 
 
 def _ios_row(measurement: dict, labels: dict) -> dict:

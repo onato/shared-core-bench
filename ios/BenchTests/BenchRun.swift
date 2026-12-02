@@ -28,6 +28,13 @@ enum BenchRun {
         print("BENCH " + (String(bytes: json, encoding: .utf8) ?? ""))
     }
 
+    /// Prints the device as one `BENCH-CONTEXT {json}` line; `bench_collect.py` labels the `measured` lines XCTest
+    /// prints for BenchUITests with it.
+    static func reportContext() throws {
+        let context = BenchContext(device: device, osVersion: osVersion, simulator: isSimulator)
+        print("BENCH-CONTEXT " + (String(bytes: try JSONEncoder().encode(context), encoding: .utf8) ?? ""))
+    }
+
     /// The model identifier, such as `iPhone17,1`; a simulator reports the model it simulates.
     private static var device: String {
         if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return simulated }
@@ -60,5 +67,15 @@ private struct BenchMeasurement: Encodable {
         case suite, workload, device, simulator
         case osVersion = "os"
         case runsNs = "runs_ns"
+    }
+}
+
+private struct BenchContext: Encodable {
+    let device, osVersion: String
+    let simulator: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case device, simulator
+        case osVersion = "os"
     }
 }

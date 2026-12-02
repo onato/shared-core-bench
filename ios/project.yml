@@ -65,6 +65,15 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+  BenchUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [BenchUITests, BenchTests/BenchRun.swift]
+    dependencies:
+      - target: SharedCoreBench
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   SharedCoreBench:
     build:
@@ -87,3 +96,12 @@ schemes:
     test:
       config: Release
       targets: [BenchTests]
+  # App-level benchmarks (SUITE=app): cold start and scrolling, driving the Release app.
+  BenchUITests:
+    build:
+      targets:
+        SharedCoreBench: all
+        BenchUITests: [test]
+    test:
+      config: Release
+      targets: [BenchUITests]

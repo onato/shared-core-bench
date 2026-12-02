@@ -53,6 +53,19 @@ final class SettingsTests {
         #expect(opened.map(\.empty) == [false])
     }
 
+    /// `-emptyCache YES` on the command line lands in the defaults' argument domain.
+    @Test func launchedWithEmptyCacheTheCoreOpensOnAnEmptyDatabase() {
+        defaults.set(true, forKey: "emptyCache")
+        var opened: [Bool] = []
+
+        _ = model { _, empty in
+            opened.append(empty)
+            return FakeSharedCore()
+        }
+
+        #expect(opened == [true])
+    }
+
     private func model(_ open: @escaping (StorageVariant, Bool) -> SharedCore) -> AppModel {
         AppModel(
             settings: AppSettings(defaults: defaults), open: open, fetch: { _ in .networkError(reason: "offline") }

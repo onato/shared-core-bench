@@ -247,3 +247,45 @@ def test_main_on_ios_saves_the_rows_of_every_bench_tests_line_in_the_log_and_pri
         "| bytesIn1024Bytes | ios | embedded | 0.00 |",
         "| ingest1000Products | ios | embedded | 0.00 |",
     ]
+
+
+BENCH_CONTEXT_LINE = 'BENCH-CONTEXT {"device": "iPhone18,1", "os": "iOS 27.2", "simulator": true}'
+# XCTest's own line for a `measure(metrics:)` block, as xcodebuild prints it.
+MEASURED_LINE = (
+    "/ios/BenchUITests/StartupBenchmark.swift:20: Test Case '-[BenchUITests.StartupBenchmark "
+    "testColdStartEmptyCache1000Products]' measured [Duration (firstPage), s] average: 1.063, "
+    "relative standard deviation: 1.663%, values: [1.080441, 1.045103, 1.1], "
+    "performanceMetricID:com.apple.dt.XCTMetric_OSSignpost-firstPage.duration, "
+    'baselineName: "", baselineAverage: , polarity: prefers smaller'
+)
+
+
+def test_an_xctest_measured_line_becomes_an_app_row_named_like_androids_with_its_metric():
+    log = f"{BENCH_CONTEXT_LINE}\n{MEASURED_LINE}\n"
+    labels = {"core": "kmp", "storage": "embedded", "build_type": "release", "git_sha": "abc1234"}
+
+    [row] = bench_collect.collect_ios(log, **labels)
+
+    assert row == {
+        "platform": "ios", "device": "iPhone18,1", "os": "iOS 27.2", "emulator": True,
+        "core": "kmp", "storage": "embedded", "build_type": "release", "git_sha": "abc1234",
+        "suite": "app", "workload": "coldStartEmptyCache1000Products Duration (firstPage)",
+        "n": 1000,
+        "median_ns": 1_080_441_000, "p95_ns": 1_100_000_000, "runs": 3,
+    }  # fmt: skip
+
+
+def test_measured_lines_keep_times_in_ms_and_leave_out_rates_such_as_hitch_time_ratio():
+    scroll = "testScroll1000Products]' measured"
+    hitches = MEASURED_LINE.replace("testColdStartEmptyCache1000Products]' measured", scroll)
+    total = hitches.replace("[Duration (firstPage), s]", "[Hitches Total Duration (Scroll), ms]")
+    ratio = hitches.replace("[Duration (firstPage), s]", "[Hitch Time Ratio (Scroll), ms per s]")
+    frames = hitches.replace("[Duration (firstPage), s]", "[Frame Rate (Scroll), fps]")
+    log = "\n".join([BENCH_CONTEXT_LINE, total, ratio, frames])
+    labels = {"core": "kmp", "storage": "embedded", "build_type": "release", "git_sha": "abc1234"}
+
+    rows = bench_collect.collect_ios(log, **labels)
+
+    assert [(row["workload"], row["median_ns"]) for row in rows] == [
+        ("scroll1000Products Hitches Total Duration (Scroll)", 1_080_441)
+    ]

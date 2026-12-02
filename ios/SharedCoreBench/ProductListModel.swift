@@ -31,11 +31,17 @@ final class ProductListModel {
     /// Set while a refresh has failed: `cursor` already points at the first page while `products` still holds the
     /// old list, so paging on from it would repeat rows.
     private var refreshFailed = false
+    /// Called with the first page this list shows, and never again.
+    private var onFirstPage: (() -> Void)?
 
-    init(core: SharedCore, fetch: @escaping (FetchRequest) async -> FetchResult, pageSize: Int) {
+    init(
+        core: SharedCore, fetch: @escaping (FetchRequest) async -> FetchResult, pageSize: Int,
+        onFirstPage: (() -> Void)? = nil
+    ) {
         self.core = core
         self.fetch = fetch
         self.pageSize = pageSize
+        self.onFirstPage = onFirstPage
     }
 
     func loadMore() async {
@@ -70,6 +76,10 @@ final class ProductListModel {
         products = replacingTheList ? items : products + items
         cursor = nextCursor
         endReached = nextCursor == nil
+        if !products.isEmpty {
+            onFirstPage?()
+            onFirstPage = nil
+        }
     }
 
     private func restart() {
