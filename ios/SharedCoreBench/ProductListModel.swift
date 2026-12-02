@@ -48,7 +48,10 @@ final class ProductListModel {
         guard !endReached, !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
-        await load(replacingTheList: false)
+        // Typing restarts the search, which changes the view's `.task` id, so SwiftUI cancels the task. A fetch
+        // cancelled with it reports a network error; run apart from the caller, it finishes and the load goes on
+        // to the new search.
+        await Task { await load(replacingTheList: false) }.value
     }
 
     /// Starts the core's remote walk again and replaces the list with its first page once that page is loaded.
