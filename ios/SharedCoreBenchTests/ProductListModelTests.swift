@@ -185,8 +185,27 @@ struct ProductListModelTests {
         #expect(model.products == [renamed])
     }
 
+    @Test func eachSuccessfulLoadSetsLastUpdatedFromTheClockAndAFailedOneLeavesIt() async {
+        let core = FakeSharedCore(stored: [mascara])
+        let clock = FakeClock(times: [100, 200, 300])
+        let model = ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2, now: clock.now)
+
+        await model.loadMore()
+        let afterLoad = model.lastUpdated
+        await model.refresh()
+        let afterRefresh = model.lastUpdated
+        core.remotePages = [[palette]]
+        fetcher.results = [.networkError(reason: "offline")]
+        await model.refresh()
+
+        #expect(afterLoad == Date(timeIntervalSince1970: 100))
+        #expect(afterRefresh == Date(timeIntervalSince1970: 200))
+        #expect(model.failure == .remoteLoadFailed)
+        #expect(model.lastUpdated == Date(timeIntervalSince1970: 200))
+    }
+
     private func model(_ core: FakeSharedCore) -> ProductListModel {
-        ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2)
+        ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2, now: Date.init)
     }
 }
 
@@ -211,5 +230,18 @@ final class FakeFetcher {
 
     func releaseHeldResponse() {
         held?.resume()
+    }
+}
+
+/// Answers each read with the next of `times`, as seconds since 1970.
+final class FakeClock {
+    private var times: [TimeInterval]
+
+    init(times: [TimeInterval]) {
+        self.times = times
+    }
+
+    func now() -> Date {
+        Date(timeIntervalSince1970: times.removeFirst())
     }
 }

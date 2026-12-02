@@ -68,7 +68,8 @@ final class SettingsTests {
 
     private func model(_ open: @escaping (StorageVariant, Bool) -> SharedCore) -> AppModel {
         AppModel(
-            settings: AppSettings(defaults: defaults), open: open, fetch: { _ in .networkError(reason: "offline") }
+            settings: AppSettings(defaults: defaults), open: open, fetch: { _ in .networkError(reason: "offline") },
+            now: Date.init
         )
     }
 }

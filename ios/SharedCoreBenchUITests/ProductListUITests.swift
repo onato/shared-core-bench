@@ -23,9 +23,15 @@ final class ProductListUITests: XCTestCase {
 
     func testPullingToRefreshKeepsTheListAndReloadsIt() {
         waitForFirstPage()
+        let lastUpdated = app.staticTexts["lastUpdated"]
+        let beforeThePull = lastUpdated.label
+
         point(height: 0.3).press(forDuration: 0.1, thenDragTo: point(height: 0.9))
-        XCTAssertTrue(title(firstTitle).waitForExistence(timeout: timeout), "the list emptied on refresh")
-        XCTAssertTrue(scrollUntilShown(lastTitle), "product 100 never showed after the refresh")
+
+        let changed = NSPredicate(format: "label != %@", beforeThePull)
+        let reloaded = expectation(for: changed, evaluatedWith: lastUpdated)
+        XCTAssertEqual(XCTWaiter.wait(for: [reloaded], timeout: timeout), .completed, "still \(beforeThePull)")
+        XCTAssertTrue(title(firstTitle).exists, "the list emptied on refresh")
     }
 
     private func waitForFirstPage() {

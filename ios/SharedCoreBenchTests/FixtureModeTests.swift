@@ -18,7 +18,9 @@ final class FixtureModeTests {
         defaults.set(100, forKey: "fixtureRecords")
         defaults.set(7, forKey: "fixtureSeed")
         let fetcher = try #require(FixtureFetcher(launchArguments: defaults))
-        let model = ProductListModel(core: KmpSharedCore.create(dbPath: dbPath), fetch: fetcher.fetch, pageSize: 20)
+        let model = ProductListModel(
+            core: KmpSharedCore.create(dbPath: dbPath), fetch: fetcher.fetch, pageSize: 20, now: Date.init
+        )
 
         for _ in 0..<6 {
             await model.loadMore()
@@ -27,5 +29,13 @@ final class FixtureModeTests {
         #expect(model.failure == nil)
         #expect(model.products.map(\.id) == Array(1...100))
         #expect(model.endReached == true)
+    }
+
+    @Test func theFixtureClockReadsASecondLaterEachTime() {
+        let clock = FixtureClock(startingAt: Date(timeIntervalSince1970: 1_000))
+
+        let reads = [clock.now(), clock.now(), clock.now()]
+
+        #expect(reads == [1_000, 1_001, 1_002].map(Date.init(timeIntervalSince1970:)))
     }
 }
