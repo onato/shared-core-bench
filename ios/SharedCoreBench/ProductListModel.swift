@@ -10,6 +10,8 @@ final class ProductListModel {
     private(set) var failure: ProductListFailure?
     /// The detail of the product the list has opened, if any.
     private(set) var opened: DetailResult?
+    /// When the list last loaded a page, by the clock it was given.
+    private(set) var lastUpdated: Date?
     /// Changing it starts the list again from the first page.
     var query = Query() {
         didSet { restart() }
@@ -24,6 +26,7 @@ final class ProductListModel {
     private let core: SharedCore
     private let fetch: (FetchRequest) async -> FetchResult
     private let pageSize: Int
+    private let now: () -> Date
     private var cursor: Int64?
     /// `@MainActor` is re-entrant across `await`, so a second call arriving while a fetch is out would read the
     /// same cursor and append the same page again.
@@ -36,11 +39,12 @@ final class ProductListModel {
 
     init(
         core: SharedCore, fetch: @escaping (FetchRequest) async -> FetchResult, pageSize: Int,
-        onFirstPage: (() -> Void)? = nil
+        now: @escaping () -> Date, onFirstPage: (() -> Void)? = nil
     ) {
         self.core = core
         self.fetch = fetch
         self.pageSize = pageSize
+        self.now = now
         self.onFirstPage = onFirstPage
     }
 
@@ -48,7 +52,10 @@ final class ProductListModel {
         guard !endReached, !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
-        await load(replacingTheList: false)
+        // Typing restarts the search, which changes the view's `.task` id, so SwiftUI cancels the task. A fetch
+        // cancelled with it reports a network error; run apart from the caller, it finishes and the load goes on
+        // to the new search.
+        await Task { await load(replacingTheList: false) }.value
     }
 
     /// Starts the core's remote walk again and replaces the list with its first page once that page is loaded.
@@ -76,6 +83,7 @@ final class ProductListModel {
         products = replacingTheList ? items : products + items
         cursor = nextCursor
         endReached = nextCursor == nil
+        lastUpdated = now()
         if !products.isEmpty {
             onFirstPage?()
             onFirstPage = nil

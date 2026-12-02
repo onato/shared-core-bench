@@ -18,6 +18,10 @@ struct ProductListView: View {
 
     private var list: some View {
         List {
+            if let lastUpdated = model.lastUpdated {
+                Text("Updated \(lastUpdated, format: .dateTime.hour().minute().second())")
+                    .accessibilityIdentifier("lastUpdated")
+            }
             FilterControls(model: model)
             ForEach(model.products, id: \.id) { product in
                 Button { model.openDetail(product.id) } label: { ProductCell(product: product) }

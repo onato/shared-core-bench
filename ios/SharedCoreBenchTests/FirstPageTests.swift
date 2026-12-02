@@ -13,6 +13,7 @@ struct FirstPageTests {
             settings: AppSettings(defaults: defaults),
             open: { _, _ in FakeSharedCore(stored: [summary(id: 1, title: "Essence Mascara", price: 9.99)]) },
             fetch: { _ in .networkError(reason: "offline") },
+            now: Date.init,
             onFirstPage: { reports += 1 }
         )
 

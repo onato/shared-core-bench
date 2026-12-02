@@ -125,6 +125,23 @@ struct ProductListModelTests {
         #expect(model.products == [palette])
     }
 
+    @Test func aFetchCancelledByASearchRestartLeavesNoErrorAndLoadsTheNewSearch() async {
+        let lipstick = summary(id: 4, title: "Red Lipstick", price: 12.99)
+        let model = model(FakeSharedCore(stored: [mascara, palette, canister], remotePages: [[lipstick]]))
+        await model.loadMore()
+        fetcher.holdsFirstResponse = true
+
+        let second = Task { await model.loadMore() }
+        for _ in 0..<1_000 where fetcher.requestedURLs.isEmpty { await Task.yield() }
+        model.query.text = "lipstick"
+        second.cancel()
+        fetcher.releaseHeldResponse()
+        await second.value
+
+        #expect(model.failure == nil)
+        #expect(model.products == [lipstick])
+    }
+
     @Test func typingAfterAFailedLoadClearsTheErrorAndLoadsTheNewSearch() async {
         let core = FakeSharedCore(stored: [mascara, palette])
         let model = model(core)
@@ -168,13 +185,33 @@ struct ProductListModelTests {
         #expect(model.products == [renamed])
     }
 
+    @Test func eachSuccessfulLoadSetsLastUpdatedFromTheClockAndAFailedOneLeavesIt() async {
+        let core = FakeSharedCore(stored: [mascara])
+        let clock = FakeClock(times: [100, 200, 300])
+        let model = ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2, now: clock.now)
+
+        await model.loadMore()
+        let afterLoad = model.lastUpdated
+        await model.refresh()
+        let afterRefresh = model.lastUpdated
+        core.remotePages = [[palette]]
+        fetcher.results = [.networkError(reason: "offline")]
+        await model.refresh()
+
+        #expect(afterLoad == Date(timeIntervalSince1970: 100))
+        #expect(afterRefresh == Date(timeIntervalSince1970: 200))
+        #expect(model.failure == .remoteLoadFailed)
+        #expect(model.lastUpdated == Date(timeIntervalSince1970: 200))
+    }
+
     private func model(_ core: FakeSharedCore) -> ProductListModel {
-        ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2)
+        ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2, now: Date.init)
     }
 }
 
 /// Answers requests with `results` in turn, then with an empty 200, recording the URLs it was asked for.
-/// While `holdsFirstResponse` is set, the first answer waits for `releaseHeldResponse()`.
+/// While `holdsFirstResponse` is set, the first answer waits for `releaseHeldResponse()`, and a held request whose
+/// task was cancelled meanwhile answers `networkError`, as `URLSession` does.
 @MainActor
 final class FakeFetcher {
     var results: [FetchResult] = []
@@ -186,11 +223,25 @@ final class FakeFetcher {
         requestedURLs.append(request.url)
         if holdsFirstResponse, requestedURLs.count == 1 {
             await withCheckedContinuation { held = $0 }
+            if Task.isCancelled { return .networkError(reason: "cancelled") }
         }
         return results.isEmpty ? .response(status: 200, body: Data()) : results.removeFirst()
     }
 
     func releaseHeldResponse() {
         held?.resume()
+    }
+}
+
+/// Answers each read with the next of `times`, as seconds since 1970.
+final class FakeClock {
+    private var times: [TimeInterval]
+
+    init(times: [TimeInterval]) {
+        self.times = times
+    }
+
+    func now() -> Date {
+        Date(timeIntervalSince1970: times.removeFirst())
     }
 }
