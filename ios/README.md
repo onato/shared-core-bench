@@ -33,6 +33,10 @@ Launched with `-fixtureRecords N` (and optionally `-fixtureSeed S`), the app's f
 products instead of calling dummyjson: `FixtureFetcher`, on a Swift port of Android's `ProductFixtures` pinned
 to the golden pages in `contract/fixtures/` (`contract/README.md` → Fixture pages).
 
+`make test-ios-ui SIM_UDID=…` runs the XCUITests in `SharedCoreBenchUITests` in fixture mode, outside
+`make test` like Android's `test-android-device`. It uninstalls the app first, so no database from an earlier
+launch shows before the fixture pages.
+
 Benchmarks live in the `BenchTests` target and scheme, which test Release against the Release framework
 (`project.yml` picks `XCFrameworks/$(CONFIGURATION:lower)`), so `make test` never runs them. Each prints one
 `BENCH {json}` line per measurement, which `scripts/bench_collect.py --platform ios <log>` turns into rows.
