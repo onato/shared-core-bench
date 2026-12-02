@@ -187,6 +187,6 @@ struct ProductListViewTests {
     }
 
     private func listView(_ core: FakeSharedCore, fetcher: FakeFetcher = FakeFetcher()) -> ProductListView {
-        ProductListView(model: ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2))
+        ProductListView(model: ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2, now: Date.init))
     }
 }

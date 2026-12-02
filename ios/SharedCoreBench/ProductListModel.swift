@@ -10,6 +10,8 @@ final class ProductListModel {
     private(set) var failure: ProductListFailure?
     /// The detail of the product the list has opened, if any.
     private(set) var opened: DetailResult?
+    /// When the list last loaded a page, by the clock it was given.
+    private(set) var lastUpdated: Date?
     /// Changing it starts the list again from the first page.
     var query = Query() {
         didSet { restart() }
@@ -24,6 +26,7 @@ final class ProductListModel {
     private let core: SharedCore
     private let fetch: (FetchRequest) async -> FetchResult
     private let pageSize: Int
+    private let now: () -> Date
     private var cursor: Int64?
     /// `@MainActor` is re-entrant across `await`, so a second call arriving while a fetch is out would read the
     /// same cursor and append the same page again.
@@ -36,11 +39,12 @@ final class ProductListModel {
 
     init(
         core: SharedCore, fetch: @escaping (FetchRequest) async -> FetchResult, pageSize: Int,
-        onFirstPage: (() -> Void)? = nil
+        now: @escaping () -> Date, onFirstPage: (() -> Void)? = nil
     ) {
         self.core = core
         self.fetch = fetch
         self.pageSize = pageSize
+        self.now = now
         self.onFirstPage = onFirstPage
     }
 
@@ -79,6 +83,7 @@ final class ProductListModel {
         products = replacingTheList ? items : products + items
         cursor = nextCursor
         endReached = nextCursor == nil
+        lastUpdated = now()
         if !products.isEmpty {
             onFirstPage?()
             onFirstPage = nil

@@ -79,7 +79,8 @@ struct ProductDetailViewTests {
     }
 
     private func loadedList(_ core: FakeSharedCore) async throws -> ProductListView {
-        let view = ProductListView(model: ProductListModel(core: core, fetch: FakeFetcher().fetch, pageSize: 2))
+        let model = ProductListModel(core: core, fetch: FakeFetcher().fetch, pageSize: 2, now: Date.init)
+        let view = ProductListView(model: model)
         try await view.inspect().find(ViewType.ProgressView.self).callTask(id: 0)
         return view
     }
