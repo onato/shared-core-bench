@@ -20,27 +20,49 @@ def commit(repo, subject, path="file.txt", text=None):
     return git(repo, "rev-parse", "HEAD")
 
 
+class FakeGh:
+    """`gh` as the hook sees it: whether the updated PR is approved, and what it was asked."""
+
+    def __init__(self, approved=False):
+        self.approved = approved
+        self.calls = []
+
+    def __call__(self, *args):
+        self.calls.append(list(args))
+        return str(self.approved).lower() if args[:2] == ("pr", "list") else ""
+
+
 def make_repo(tmp_path):
+    """A checkout whose `origin` is a bare repo, as the loop's update worktree has."""
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
     repo = tmp_path / "repo"
-    repo.mkdir()
-    git(repo, "init", "-q", "-b", "main")
+    git(tmp_path, "clone", "-q", str(origin), str(repo))
     git(repo, "config", "user.email", "bot@example.com")
     git(repo, "config", "user.name", "bot")
-    (repo / IGNORE_REVS).write_text("# Structural commits\n")
+    git(repo, "switch", "-q", "-c", "main")
     commit(repo, "Initial commit", path=IGNORE_REVS, text="# Structural commits\n")
+    git(repo, "push", "-q", "origin", "main")
     return repo
+
+
+def merge_structural_into_pr(repo, subject="Structural: extract a helper (#12)"):
+    """A PR branch, then a structural commit on origin's main, then main merged into the PR."""
+    git(repo, "switch", "-q", "-c", "pr")
+    commit(repo, "The PR's change", path="pr.txt")
+    git(repo, "switch", "-q", "main")
+    structural = commit(repo, subject, path="main.txt")
+    git(repo, "push", "-q", "origin", "main")
+    git(repo, "switch", "-q", "pr")
+    git(repo, "merge", "-q", "--no-edit", "origin/main")
+    return structural
 
 
 def test_after_a_clean_merge_it_commits_mains_new_structural_commits(tmp_path):
     repo = make_repo(tmp_path)
-    git(repo, "switch", "-q", "-c", "pr")
-    commit(repo, "The PR's change", path="pr.txt")
-    git(repo, "switch", "-q", "main")
-    structural = commit(repo, "Structural: extract a helper (#12)", path="main.txt")
-    git(repo, "switch", "-q", "pr")
-    git(repo, "merge", "-q", "--no-edit", "main")
+    structural = merge_structural_into_pr(repo)
 
-    status = blame_ignore_update.main(repo)
+    status = blame_ignore_update.main(repo, FakeGh())
 
     assert status == 0
     assert (
@@ -54,17 +76,46 @@ def test_after_a_clean_merge_it_commits_mains_new_structural_commits(tmp_path):
     )
 
 
+def test_it_opens_a_pr_listing_them_on_main_and_merges_it_when_green(tmp_path):
+    repo = make_repo(tmp_path)
+    structural = merge_structural_into_pr(repo)
+    gh = FakeGh()
+
+    blame_ignore_update.main(repo, gh)
+
+    listing = git(repo, "show", "origin/blame-ignore-12:" + IGNORE_REVS)
+    assert listing == (
+        f"# Structural commits\n\n# Structural: extract a helper (#12)\n{structural}"
+    )
+    assert git(repo, "rev-parse", "origin/blame-ignore-12^") == git(
+        repo, "rev-parse", "origin/main"
+    )
+    create, merge = [call for call in gh.calls if call[:2] != ["pr", "list"]]
+    assert create[:7] == [
+        "pr",
+        "create",
+        "--base",
+        "main",
+        "--head",
+        "blame-ignore-12",
+        "--title",
+    ]
+    assert create[7] == "chore: list #12 in .git-blame-ignore-revs"
+    assert merge == ["pr", "merge", "blame-ignore-12", "--auto", "--squash"]
+
+
 def test_during_a_conflicted_merge_it_only_stages_them_reading_merge_head(tmp_path):
     repo = make_repo(tmp_path)
     git(repo, "switch", "-q", "-c", "pr")
     commit(repo, "The PR's change", path="shared.txt", text="pr")
     git(repo, "switch", "-q", "main")
     structural = commit(repo, "Structural: move a file (#13)", path="shared.txt", text="main")
+    git(repo, "push", "-q", "origin", "main")
     git(repo, "switch", "-q", "pr")
-    subprocess.run(["git", "-C", str(repo), "merge", "-q", "main"], capture_output=True)
+    subprocess.run(["git", "-C", str(repo), "merge", "-q", "origin/main"], capture_output=True)
     head = git(repo, "rev-parse", "HEAD")
 
-    status = blame_ignore_update.main(repo)
+    status = blame_ignore_update.main(repo, FakeGh())
 
     assert status == 0
     assert git(repo, "rev-parse", "HEAD") == head
@@ -77,11 +128,39 @@ def test_it_changes_nothing_when_no_structural_commit_is_missing(tmp_path):
     structural = commit(repo, "Structural: rename (#14)", path="main.txt")
     commit(repo, "List it", path=IGNORE_REVS, text=f"# Structural: rename (#14)\n{structural}\n")
     head = git(repo, "rev-parse", "HEAD")
+    gh = FakeGh()
 
-    status = blame_ignore_update.main(repo)
+    status = blame_ignore_update.main(repo, gh)
 
     assert (status, git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain")) == (
         0,
         head,
         "",
     )
+    assert gh.calls == []
+
+
+def test_a_later_update_opens_no_second_listing_pr(tmp_path):
+    repo = make_repo(tmp_path)
+    merge_structural_into_pr(repo)
+    blame_ignore_update.main(repo, FakeGh())
+    git(repo, "switch", "-q", "-c", "other", "origin/main^")
+    commit(repo, "Another PR's change", path="other.txt")
+    git(repo, "merge", "-q", "--no-edit", "origin/main")
+    gh = FakeGh()
+
+    blame_ignore_update.main(repo, gh)
+
+    assert [call[:2] for call in gh.calls if call[:2] != ["pr", "list"]] == []
+
+
+def test_on_an_approved_pr_it_adds_nothing_so_the_update_keeps_the_approval(tmp_path):
+    repo = make_repo(tmp_path)
+    merge_structural_into_pr(repo)
+    merged = git(repo, "rev-parse", "HEAD")
+    gh = FakeGh(approved=True)
+
+    blame_ignore_update.main(repo, gh)
+
+    assert (git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain")) == (merged, "")
+    assert ["pr", "create"] in [call[:2] for call in gh.calls]
