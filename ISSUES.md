@@ -170,6 +170,42 @@ issue from the start.
    (#290), delegated-storage rows (#291), cold start and scrolling (#292).
 10. **Checkpoint** (#293).
 
+At the end of M3 the iOS app has every feature on the KMP core through SKIE, the Swift storage port
+runs batched and chatty, and each bench suite has run on a simulator. Done: see
+`docs/checkpoints/M3.md`.
+
+---
+
+## M4 — Android + Rust/UniFFI
+
+Parent #411. Drafted at the M3 checkpoint as `draft` sub-issues; `plan-approved` on #411 releases
+them to the loop. Each owned-path edit (the `Makefile`, CI, the app's build file, a coverage
+exclusion) is an issue of its own. The Rust core has no new contract cases: the 45 that exist are
+its outer loop, and `core-rust/contract-pending` lists the ones still to pass.
+
+1. **Retro fixes** — a full disk named before a device run (#412), evidence before a PR opens
+   (#413), a drafting check that each test can fail (#414), the iOS refresh race (#415); the
+   loop's own #406 and #407; the proposals #395, #408, #409, #416 and #417 wait for the owner.
+2. **Rust crate and its gates** (#418, owned paths) and the **Rust contract runner** (#419).
+3. **Rust core** — remote paging (#420), decoding (#421), the store (#422), detail with derived
+   fields (#423), page by id (#424), search, filters and categories (#425), sort (#426), refresh
+   with soft delete (#427).
+4. **Storage port in Rust**, batched and chatty (#428), and its failures as results (#429).
+5. **Boundary probes and the decode workload** (#430), then the **UniFFI export** and Kotlin
+   bindings (#431).
+6. **Android `:rust` module** — cargo-ndk, the generated bindings, JNA (#432, owned paths).
+7. **`RustSharedCore`** — writes (#433), then reads and the contract suite through it (#434).
+8. **Core picker** in Settings (#435), **Rust on the Android storage port** (#436), and the
+   **instrumented UI tests** on either core (#437).
+9. **Benchmarks** — workloads on the module's own interface (#438, structural), boundary (#439),
+   core workloads embedded and delegated (#440), Macrobenchmark (#441), `make bench CORE=rust`
+   (#442, owned path).
+10. **Checkpoint** (#443).
+
+#327, the recorded bench run, waits under #411 for the last combination: the owner ruled that the
+benchmarks run once, on a quiet host, after every OS × core build. Until then a checkpoint's table
+is a smoke run.
+
 ---
 
 ## Retros
@@ -191,7 +227,6 @@ writes `docs/checkpoints/<milestone>.md`.
 
 ## Later milestones (tasks written at each checkpoint)
 
-- **M4 — Android + Rust/UniFFI**: Rust core passing the contract suite, cargo-ndk, Kotlin bindings.
 - **M5 — iOS + Rust/UniFFI**: XCFramework, Swift bindings. UniFFI verdict.
 - **M6 — iOS + Lua**: Lua core, C bridge, Swift wrapper.
 - **M7 — Android + Lua**: JNI bridge.

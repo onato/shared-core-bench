@@ -37,6 +37,7 @@ Both apps show the same text, so their UI work is comparable. Money is US dollar
 
 | Where | Shows |
 |---|---|
+| List | Above the cells, `Updated <time>`, to the second: when the list last loaded a page, so a refresh is visible. |
 | List cell | The title. Below it, `discountedPrice`, then `price` struck through when the two differ. At the trailing edge, `rating` with one decimal (`4.9`). |
 | Detail | The title, description, `Brand: <brand>` (left out when there is none), `Category: <category>`, `<discountedPrice>, was <price>`, `Rating: <bucket>` (`Excellent`, `Good`, `Fair` or `Poor`), the stock label (`In stock`, `Low stock` or `Out of stock`) and `Tags: <tags>` joined by `, `. |
 
@@ -50,7 +51,9 @@ deterministic pages (seeded, configurable record count and payload size, up to e
 from bundled files or a tiny local server, so runs are repeatable and comparable across cores.
 On Android the app's fetcher serves them itself from `ProductFixtures` (`android/fixtures`), when
 launched with the intent extras `fixtureRecords` and `fixtureSeed`; each page is seeded with
-`seed + skip`, so a later page doesn't repeat the first.
+`seed + skip`, so a later page doesn't repeat the first. On iOS the launch arguments
+`-fixtureRecords` and `-fixtureSeed` do the same through a Swift port of the generator, held to
+the golden pages in `contract/fixtures/`.
 
 ### Networking stays native
 
@@ -141,13 +144,20 @@ on the app's `SharedCore`, so each core can mirror them as plain functions.
 
 10. Cold start to first page rendered (from cache), and with an empty cache in fixture mode.
     "Rendered" is the app reporting fully drawn once the list shows a product, so the time is
-    `timeToFullDisplayMs` on Android.
-11. Scroll the full list (frame drops via Android Macrobenchmark / iOS Instruments hitches).
+    `timeToFullDisplayMs` on Android. On iOS it is the app's `firstPage` signpost interval, beside
+    `XCTApplicationLaunchMetric`.
+11. Scroll the full list (frame drops via Android Macrobenchmark / iOS Instruments hitches). On
+    iOS this is `scrollDecelerationMetric`; a simulator reports its duration only, and hitches
+    need a device.
 
 **Static**: added binary size per ABI/arch, peak memory during workload 7, clean and incremental
 build time, lines of hand-written glue.
 
 Results go into a single report with a chart per workload and a short verdict per hypothesis.
+
+The numbers the report uses come from one run of the whole matrix on a quiet host, once every
+platform and core combination is built (the owner's ruling on #327). A table in a checkpoint
+before then is a smoke run: it shows the suite works, not how the cores compare.
 
 ### Side experiment: delegated storage
 
@@ -231,7 +241,9 @@ shared-core-bench/
   core-lua/            # Lua sources + C/JNI/Swift bridge
   fixtures/            # deterministic data generator + local fixture server (M1's generator is
                        #   android/fixtures' ProductFixtures, until another core needs it)
-  ios/                 # SwiftUI app, backend picker, benchmark screen
+  ios/                 # SwiftUI app, backend picker, benchmark screen; the Xcode project is
+                       #   generated from project.yml by XcodeGen. Targets: the app, its unit
+                       #   tests (ViewInspector), SharedCoreBenchUITests, BenchTests, BenchUITests
   android/             # Compose app, backend picker, benchmark screen; its own Gradle build
                        #   modules: app, storage (the storage port), fixtures, benchmark,
                        #   macrobenchmark, uitest
@@ -259,6 +271,7 @@ make bench-report                                  # HTML report from saved resu
 
 - **iOS**: a `BenchTests` XCTest target run with `xcodebuild test` in the Release configuration on
   `IOS_DEVICE` or a leased `SIM_UDID`. The harness emits one JSON line per measurement.
+  `SUITE=app` runs the `BenchUITests` XCUITest target on its own, about 29 minutes on a simulator.
 - **Android**: an `androidx.benchmark` microbenchmark module for the boundary and core suites and a
   Macrobenchmark module for startup and scrolling, run with `connectedReleaseAndroidTest` on
   `ANDROID_SERIAL`. Emulator runs need `androidx.benchmark.suppressErrors=EMULATOR` and are labelled
@@ -282,7 +295,7 @@ previews, each listed with a reason.
 | core-kmp | Kover (`koverVerify`), JVM target — Kotlin/Native has no coverage tool, so `iosMain` stays thin |
 | core-rust | cargo-llvm-cov `--fail-under-lines 100` |
 | core-lua | busted + luacov; llvm-cov for the C bridge |
-| ios | `xcodebuild -enableCodeCoverage YES` + `xccov`, checked by `scripts/coverage-gate` |
+| ios | `xcodebuild -enableCodeCoverage YES` + `xccov`, checked by `scripts/coverage_ios.py`; lines only, xccov reports no branches |
 | android | Kover for unit/Robolectric tests, JaCoCo for instrumented tests, merged |
 
 - **Contract tests**: one suite of contract cases (`contract/cases/`) with expected outputs; each core runs
@@ -331,11 +344,10 @@ Rules for the sequence:
 
 ## Prerequisites on this Mac
 
-Present: Xcode, Android SDK + NDK, Lua 5.4 (Homebrew). The newest Android platform installed is
+Present: Xcode, Android SDK + NDK, Lua 5.4 (Homebrew), `rustup` with the iOS and Android targets,
+`cargo-ndk` and `cargo-llvm-cov`. The default `cargo` is a 2023 nightly, so the Rust crate pins its own toolchain. The newest Android platform installed is
 SDK 36, so Android dependencies must accept `compileSdk` 36.
-Missing: Rust toolchain (`rustup`, plus `aarch64-apple-ios`, `aarch64-apple-ios-sim`,
-`aarch64-linux-android`, `x86_64-linux-android` targets and `cargo-ndk`), and a standalone Kotlin
-toolchain is not needed (Gradle brings it).
+A standalone Kotlin toolchain is not needed (Gradle brings it).
 
 ## Open questions
 
