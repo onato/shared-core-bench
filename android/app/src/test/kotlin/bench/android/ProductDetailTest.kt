@@ -22,6 +22,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.LocalTime
 
 @RunWith(RobolectricTestRunner::class)
 class ProductDetailTest {
@@ -52,18 +53,20 @@ class ProductDetailTest {
     ) {
         compose.setContent {
             App(
-                {
+                { query, loaded ->
                     productPages(
                         core,
                         { request -> error("unexpected fetch of ${request.url}") },
                         pageSize,
-                        it,
+                        query,
                         Dispatchers.Main,
+                        loaded,
                     )
                 },
                 core::detail,
                 core::refresh,
                 core::categories,
+                { LocalTime.NOON },
             )
         }
     }

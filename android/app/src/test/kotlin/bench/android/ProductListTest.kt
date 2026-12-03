@@ -30,6 +30,8 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.LocalTime
 import kotlin.coroutines.CoroutineContext
 
 @RunWith(RobolectricTestRunner::class)
@@ -49,14 +51,16 @@ class ProductListTest {
         core: FakeSharedCore,
         categories: () -> CategoriesResult = core::categories,
         background: CoroutineContext = Dispatchers.Main,
+        now: () -> LocalTime = { LocalTime.NOON },
         fetch: (FetchRequest) -> FetchResult = ::noNetwork,
     ) {
         compose.setContent {
             App(
-                { productPages(core, fetch, pageSize = 2, it, background) },
+                { query, loaded -> productPages(core, fetch, pageSize = 2, query, background, loaded) },
                 core::detail,
                 core::refresh,
                 categories,
+                now,
                 background,
             )
         }
@@ -247,6 +251,23 @@ class ProductListTest {
         awaitText("Network error: offline")
         compose.onNodeWithText("Retry").assertIsDisplayed()
         compose.onNodeWithText("Essence Mascara").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rGB")
+    fun eachSuccessfulLoadShowsWhenItLoadedAndAFailedOneLeavesIt() {
+        val core = FakeSharedCore(stored = listOf(mascara))
+        val times = ArrayDeque(listOf(LocalTime.of(9, 0, 0), LocalTime.of(9, 0, 5)))
+        show(core, now = { times.removeFirst() })
+        awaitText("Updated 09:00:00")
+
+        pullDown()
+        awaitText("Updated 09:00:05")
+
+        core.storageFailing = true
+        pullDown()
+        awaitText("Couldn't load products")
+        awaitText("Updated 09:00:05")
     }
 
     @Test

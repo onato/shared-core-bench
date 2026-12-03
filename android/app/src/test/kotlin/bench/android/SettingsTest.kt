@@ -16,6 +16,7 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.time.LocalTime
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsTest {
@@ -33,7 +34,7 @@ class SettingsTest {
 
     private fun show(cores: CoreFactory = CoreFactory { _, _ -> FakeSharedCore() }) {
         val session = CoreSession(settings, cores)
-        compose.setContent { BenchApp(session, ::noNetwork, Dispatchers.Main) }
+        compose.setContent { BenchApp(session, ::noNetwork, { LocalTime.NOON }, Dispatchers.Main) }
     }
 
     private fun awaitText(text: String) {

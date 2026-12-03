@@ -18,6 +18,7 @@ import bench.android.core.Query
 import bench.android.core.SharedCore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalTime
 import kotlin.coroutines.CoroutineContext
 
 // The root screen gains nothing from skipping, and its generated skip branches are unreachable in tests.
@@ -26,6 +27,7 @@ import kotlin.coroutines.CoroutineContext
 fun BenchApp(
     session: CoreSession,
     fetch: (FetchRequest) -> FetchResult,
+    now: () -> LocalTime,
     background: CoroutineContext = Dispatchers.IO,
 ) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -48,6 +50,7 @@ fun BenchApp(
                     core::detail,
                     core::refresh,
                     core::categories,
+                    now,
                     background,
                 )
             }
@@ -60,6 +63,7 @@ private fun products(
     core: SharedCore,
     fetch: (FetchRequest) -> FetchResult,
     background: CoroutineContext,
-): (Query) -> Flow<PagingData<ProductSummary>> = { productPages(core, fetch, PAGE_SIZE, it, background) }
+): (Query, () -> Unit) -> Flow<PagingData<ProductSummary>> =
+    { query, loaded -> productPages(core, fetch, PAGE_SIZE, query, background, loaded) }
 
 private const val PAGE_SIZE = 20

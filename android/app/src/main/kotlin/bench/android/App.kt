@@ -46,21 +46,29 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 
+// Each parameter is a separate dependency of the pager; grouping them would reshape every caller on main.
+@Suppress("LongParameterList")
 fun productPages(
     core: SharedCore,
     fetch: (FetchRequest) -> FetchResult,
     pageSize: Int,
     query: Query,
     background: CoroutineContext,
+    loaded: () -> Unit,
 ): Flow<PagingData<ProductSummary>> =
     Pager(PagingConfig(pageSize)) {
-        ProductPagingSource(core, fetch, query, background)
+        ProductPagingSource(core, fetch, query, background, loaded)
     }.flow
 
 private fun CombinedLoadStates.firstError() = listOf(refresh, append).filterIsInstance<LoadState.Error>().firstOrNull()
+
+private fun clockTime(time: LocalTime) = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.MEDIUM))
 
 internal fun dollars(amount: Double) = String.format(Locale.US, "$%.2f", amount)
 
@@ -86,19 +94,23 @@ private fun ProductCell(
 }
 
 // The root screen gains nothing from skipping, and its generated skip branches are unreachable in tests.
+// Its parameters are the screen's injected dependencies; grouping them would reshape every caller on main.
+@Suppress("LongParameterList")
 @NonSkippableComposable
 @Composable
 fun App(
-    products: (Query) -> Flow<PagingData<ProductSummary>>,
+    products: (Query, loaded: () -> Unit) -> Flow<PagingData<ProductSummary>>,
     detail: (Long) -> DetailResult,
     refresh: () -> Unit,
     categories: () -> CategoriesResult,
+    now: () -> LocalTime,
     background: CoroutineContext = Dispatchers.IO,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
     val filters = rememberFilters()
+    val lastUpdated = remember { LastUpdated(now) }
     val query = filters.query(text)
-    val items = remember(query) { products(query) }.collectAsLazyPagingItems()
+    val items = remember(query) { products(query, lastUpdated.loaded) }.collectAsLazyPagingItems()
     ReportDrawnWhen { items.itemCount > 0 }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -119,6 +131,7 @@ fun App(
                 ) {
                     LazyColumn(Modifier.fillMaxSize(), state = listState) {
                         item { Text("Products") }
+                        lastUpdated.time?.let { time -> item { Text("Updated ${clockTime(time)}") } }
                         items(items.itemCount) { index ->
                             items[index]?.let { product ->
                                 ProductCell(product, Modifier.clickable { selected = product.id })
