@@ -65,9 +65,12 @@ def open_listing_pr(repo: Path, gh: Callable[..., str]) -> None:
     """A commit on main adding what main's own copy is missing, pushed and opened as a PR."""
     listed = git(repo, "show", f"{MAIN}:{IGNORE_REVS}").stdout
     missing = blame_ignore_revs.missing(git(repo, "log", "--format=%H %s", MAIN).stdout, listed)
+    if not missing:
+        return
     numbers = [re.search(r"#(\d+)\)$", line).group(1) for line in reversed(missing)]
     branch = f"blame-ignore-{numbers[-1]}"
-    if git(repo, "ls-remote", "--exit-code", "origin", branch, check=False).returncode == 0:
+    query = ("pr", "list", "--state", "open", "--head", branch, "--json", "number")
+    if gh(*query, "--jq", "length").strip() != "0":
         return
     blob = git(repo, "hash-object", "-w", "--stdin", input=listed + entries(missing)).stdout.strip()
     with tempfile.TemporaryDirectory() as tmp:
@@ -77,7 +80,8 @@ def open_listing_pr(repo: Path, gh: Callable[..., str]) -> None:
         tree = git(repo, "write-tree", **index).stdout.strip()
     title = f"chore: list {', '.join(f'#{n}' for n in numbers)} in {IGNORE_REVS}"
     listing = git(repo, "commit-tree", tree, "-p", MAIN, "-m", title).stdout.strip()
-    git(repo, "push", "-q", "origin", f"{listing}:refs/heads/{branch}")
+    # Forced: a listing PR closed unmerged leaves its branch behind.
+    git(repo, "push", "-q", "--force", "origin", f"{listing}:refs/heads/{branch}")
     body = LISTING_BODY.format(file=IGNORE_REVS, size=3 * len(missing))
     gh("pr", "create", "--base", "main", "--head", branch, "--title", title, "--body", body)
     gh("pr", "merge", branch, "--auto", "--squash")

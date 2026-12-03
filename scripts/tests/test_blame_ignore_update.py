@@ -26,10 +26,19 @@ class FakeGh:
     def __init__(self, approved=False):
         self.approved = approved
         self.calls = []
+        self.open_heads = set()
 
     def __call__(self, *args):
         self.calls.append(list(args))
-        return str(self.approved).lower() if args[:2] == ("pr", "list") else ""
+        if args[:2] == ("pr", "create"):
+            self.open_heads.add(args[args.index("--head") + 1])
+        if args[:2] != ("pr", "list"):
+            return ""
+        if "--head" in args:
+            answer = "1" if args[args.index("--head") + 1] in self.open_heads else "0"
+        else:
+            answer = str(self.approved).lower()
+        return answer + "\n"  # as gh prints it
 
 
 def make_repo(tmp_path):
@@ -56,6 +65,10 @@ def merge_structural_into_pr(repo, subject="Structural: extract a helper (#12)")
     git(repo, "switch", "-q", "pr")
     git(repo, "merge", "-q", "--no-edit", "origin/main")
     return structural
+
+
+def opened(gh):
+    return [call for call in gh.calls if call[:2] != ["pr", "list"]]
 
 
 def test_after_a_clean_merge_it_commits_mains_new_structural_commits(tmp_path):
@@ -90,7 +103,7 @@ def test_it_opens_a_pr_listing_them_on_main_and_merges_it_when_green(tmp_path):
     assert git(repo, "rev-parse", "origin/blame-ignore-12^") == git(
         repo, "rev-parse", "origin/main"
     )
-    create, merge = [call for call in gh.calls if call[:2] != ["pr", "list"]]
+    create, merge = opened(gh)
     assert create[:7] == [
         "pr",
         "create",
@@ -143,15 +156,44 @@ def test_it_changes_nothing_when_no_structural_commit_is_missing(tmp_path):
 def test_a_later_update_opens_no_second_listing_pr(tmp_path):
     repo = make_repo(tmp_path)
     merge_structural_into_pr(repo)
-    blame_ignore_update.main(repo, FakeGh())
+    gh = FakeGh()
+    blame_ignore_update.main(repo, gh)
     git(repo, "switch", "-q", "-c", "other", "origin/main^")
     commit(repo, "Another PR's change", path="other.txt")
+    git(repo, "merge", "-q", "--no-edit", "origin/main")
+
+    blame_ignore_update.main(repo, gh)
+
+    assert [call[:2] for call in opened(gh)] == [["pr", "create"], ["pr", "merge"]]
+
+
+def test_it_opens_the_listing_pr_again_once_the_first_was_closed_unmerged(tmp_path):
+    repo = make_repo(tmp_path)
+    merge_structural_into_pr(repo)
+    blame_ignore_update.main(repo, FakeGh())
+    git(repo, "reset", "-q", "--hard", "HEAD~2")
     git(repo, "merge", "-q", "--no-edit", "origin/main")
     gh = FakeGh()
 
     blame_ignore_update.main(repo, gh)
 
-    assert [call[:2] for call in gh.calls if call[:2] != ["pr", "list"]] == []
+    assert [call[:2] for call in opened(gh)] == [["pr", "create"], ["pr", "merge"]]
+
+
+def test_once_main_lists_them_it_opens_no_listing_pr_and_lists_them_on_the_branch(tmp_path):
+    repo = make_repo(tmp_path)
+    structural = merge_structural_into_pr(repo)
+    git(repo, "switch", "-q", "main")
+    listing = f"# Structural commits\n\n# Structural: extract a helper (#12)\n{structural}\n"
+    commit(repo, "chore: list #12 in .git-blame-ignore-revs (#13)", path=IGNORE_REVS, text=listing)
+    git(repo, "push", "-q", "origin", "main")
+    git(repo, "switch", "-q", "pr")
+    gh = FakeGh()
+
+    status = blame_ignore_update.main(repo, gh)
+
+    assert (status, opened(gh)) == (0, [])
+    assert structural in (repo / IGNORE_REVS).read_text()
 
 
 def test_on_an_approved_pr_it_adds_nothing_so_the_update_keeps_the_approval(tmp_path):
