@@ -69,6 +69,12 @@ run (see `CLAUDE.md` → TDD): the issue's contract cases failing together befor
 code, and each test from the issue's list failing for the expected reason before its own code. The
 after is all of them green plus the coverage gate. Screenshots for visible UI changes when a device is available.
 
+Every line is a run that has already happened, with its output pasted: no placeholder, no
+"pending", no "next" and no prose standing in for a run. A run that can't happen yet (no device,
+a blocker not merged) means the PR isn't ready: don't open it; stop with NEEDS_HUMAN and name the
+missing run. After merging `main` into the branch, re-read Evidence and Size against the branch
+as it now is before editing the body, and drop any claim the merge made untrue.
+
 ## Merge Danger
 
 A two-way door is cheap to roll back; a one-way door isn't (schema changes that ship, deleted
