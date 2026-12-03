@@ -204,6 +204,22 @@ struct ProductListModelTests {
         #expect(model.lastUpdated == Date(timeIntervalSince1970: 200))
     }
 
+    @Test func aRefreshThatCompletesWhileALoadIsFetchingLeavesOnlyTheRefreshedFirstPage() async {
+        let lipstick = summary(id: 4, title: "Red Lipstick", price: 12.99)
+        let catalogue = [mascara, palette, canister, lipstick]
+        let model = model(FakeSharedCore(stored: [mascara, palette, canister], remotePages: [catalogue]))
+        await model.loadMore()
+        fetcher.holdsFirstResponse = true
+
+        let second = Task { await model.loadMore() }
+        for _ in 0..<1_000 where fetcher.requestedURLs.isEmpty { await Task.yield() }
+        await model.refresh()
+        fetcher.releaseHeldResponse()
+        await second.value
+
+        #expect(model.products == [mascara, palette])
+    }
+
     private func model(_ core: FakeSharedCore) -> ProductListModel {
         ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 2, now: Date.init)
     }

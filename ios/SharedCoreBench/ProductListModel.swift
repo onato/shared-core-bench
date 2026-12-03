@@ -34,6 +34,8 @@ final class ProductListModel {
     /// Set while a refresh has failed: `cursor` already points at the first page while `products` still holds the
     /// old list, so paging on from it would repeat rows.
     private var refreshFailed = false
+    /// Counts refreshes, so a load whose fetch was out when one started can tell its page no longer follows the list.
+    private var refreshes = 0
     /// Called with the first page this list shows, and never again.
     private var onFirstPage: (() -> Void)?
 
@@ -62,6 +64,7 @@ final class ProductListModel {
     func refresh() async {
         failure = nil
         core.refresh()
+        refreshes += 1
         cursor = nil
         await load(replacingTheList: true)
         refreshFailed = failure != nil
@@ -74,7 +77,10 @@ final class ProductListModel {
             return
         }
         if nextCursor == nil, let request = core.nextFetch() {
-            guard await fetchAndIngest(request) else {
+            let refreshesBefore = refreshes
+            let ingested = await fetchAndIngest(request)
+            guard refreshes == refreshesBefore else { return }
+            guard ingested else {
                 failure = .remoteLoadFailed
                 return
             }
