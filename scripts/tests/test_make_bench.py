@@ -116,24 +116,17 @@ def test_ios_without_a_simulator_or_device_stops_before_building():
     )
 
 
-@pytest.mark.parametrize(
-    ("variable", "unsupported"),
-    [
-        ("SUITE=app", "ios:app"),
-    ],
-)
-def test_ios_refuses_the_variants_bench_tests_does_not_run(variable, unsupported):
-    run = subprocess.run(
-        ["make", "--no-print-directory", "bench", "PLATFORM=ios", "SIM_UDID=SIM-1234", variable],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    )
+def test_ios_app_suite_runs_the_bench_ui_tests_scheme_once_and_collects_it():
+    commands = bench_commands("PLATFORM=ios", "SUITE=app", "SIM_UDID=SIM-1234")
 
-    assert (run.returncode, run.stderr.splitlines()[0]) == (
-        2,
-        f"bench: not implemented: {unsupported}",
+    steps = re.findall(
+        r"(xcodebuild test .*?-scheme \w+|bench_collect\.py --platform ios .*?--storage \w+)",
+        commands,
     )
+    assert steps == [
+        "xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme BenchUITests",
+        "bench_collect.py --platform ios --core kmp --storage embedded",
+    ]
 
 
 def test_ios_boundary_suite_runs_only_the_boundary_benchmark():

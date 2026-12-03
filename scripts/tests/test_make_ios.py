@@ -34,7 +34,8 @@ def test_make_test_on_macos_checks_sim_udid_before_any_other_leg():
     assert "SIM_UDID" in run.stdout.splitlines()[0]
 
 
-def test_make_test_ios_builds_the_bench_tests_scheme_on_the_simulator():
+@pytest.mark.parametrize("scheme", ["BenchTests", "BenchUITests"])
+def test_make_test_ios_builds_each_benchmark_scheme_on_the_simulator(scheme):
     run = subprocess.run(
         ["make", "--no-print-directory", "-n", "test-ios", "SIM_UDID=sim-1"],
         cwd=ROOT,
@@ -43,6 +44,6 @@ def test_make_test_ios_builds_the_bench_tests_scheme_on_the_simulator():
     )
 
     assert any(
-        "build-for-testing" in line and "-scheme BenchTests" in line and "id=sim-1" in line
+        "build-for-testing" in line and f"-scheme {scheme} " in line and "id=sim-1" in line
         for line in run.stdout.replace("\\\n", " ").splitlines()
     )

@@ -77,8 +77,8 @@ IOS_TESTS := ios/build/tests
 ios_failures = xcrun xcresulttool get test-results summary --path $(1) 2>/dev/null \
 	| uv run python scripts/xcresult_failures.py
 
-# The SharedCoreBench scheme leaves BenchTests out, so test-ios's build of it is the only check that
-# it compiles; Debug links the framework ios-framework just built instead of a Release one.
+# The SharedCoreBench scheme leaves the benchmark schemes out, so test-ios's builds of them are the only
+# check that they compile; Debug links the framework ios-framework just built instead of a Release one.
 test-ios: ## iOS app unit tests on SIM_UDID
 	@test -n "$(SIM_UDID)" || { echo "test-ios: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
@@ -88,6 +88,8 @@ test-ios: ## iOS app unit tests on SIM_UDID
 		-destination id=$(SIM_UDID) -resultBundlePath $(IOS_TESTS).xcresult \
 		|| { $(call ios_failures,$(IOS_TESTS).xcresult); exit 1; }
 	xcodebuild build-for-testing -quiet -project ios/SharedCoreBench.xcodeproj -scheme BenchTests \
+		-configuration Debug -destination id=$(SIM_UDID)
+	xcodebuild build-for-testing -quiet -project ios/SharedCoreBench.xcodeproj -scheme BenchUITests \
 		-configuration Debug -destination id=$(SIM_UDID)
 
 IOS_UI_TESTS := ios/build/ui-tests
@@ -127,11 +129,8 @@ coverage-android:
 	$(ANDROID_GRADLE) :app:koverXmlReportApp :app:koverVerifyApp :app:koverLogApp
 
 PLATFORM ?= all
-# BenchTests has no app suite; PLATFORM=all runs it on Android alone.
-IOS_UNSUPPORTED = $(addprefix ios:,$(filter-out all core boundary,$(SUITE)))
 BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp,$(CORE)) \
-	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)) \
-	$(if $(filter ios,$(PLATFORM)),$(IOS_UNSUPPORTED)))
+	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)))
 
 BOUNDARY_BENCHMARK = bench.benchmark.BoundaryBenchmark
 BENCH_SUITE_core = -Pandroid.testInstrumentationRunnerArguments.notClass=$(BOUNDARY_BENCHMARK)
@@ -186,10 +185,10 @@ define BENCH_IOS_BUILD
 
 endef
 
-# xcodebuild hands the test process each TEST_RUNNER_ variable without its prefix.
+# $(2) is the scheme. xcodebuild hands the test process each TEST_RUNNER_ variable without its prefix.
 define BENCH_IOS
 	rm -rf $(IOS_BENCH).xcresult
-	TEST_RUNNER_BENCH_STORAGE=$(1) xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme BenchTests \
+	TEST_RUNNER_BENCH_STORAGE=$(1) xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme $(2) \
 		-destination id=$(IOS_DESTINATION) $(IOS_BENCH_ONLY_$(1)) \
 		-resultBundlePath $(IOS_BENCH).xcresult > $(IOS_BENCH).log \
 		|| { $(call ios_failures,$(IOS_BENCH).xcresult); exit 1; }
@@ -199,7 +198,7 @@ define BENCH_IOS
 endef
 
 BENCH_ON_ANDROID = $(filter all android,$(PLATFORM))
-BENCH_ON_IOS = $(if $(IOS_UNSUPPORTED),,$(filter all ios,$(PLATFORM)))
+BENCH_ON_IOS = $(filter all ios,$(PLATFORM))
 
 bench: ## Run benchmarks on ANDROID_SERIAL and/or SIM_UDID|IOS_DEVICE and print the table (PLATFORM=android|ios|all)
 	@test -z "$(BENCH_UNSUPPORTED)" || { echo "bench: not implemented: $(BENCH_UNSUPPORTED)" >&2; exit 1; }
@@ -213,7 +212,7 @@ ifneq ($(BENCH_ON_ANDROID),)
 endif
 ifneq ($(BENCH_ON_IOS),)
 	$(BENCH_IOS_BUILD)
-	$(foreach storage,$(BENCH_STORAGES),$(call BENCH_IOS,$(storage)))
+	$(if $(filter app,$(SUITE)),$(call BENCH_IOS,embedded,BenchUITests),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_IOS,$(storage),BenchTests)))
 endif
 
 bench-report: ## Not implemented yet
