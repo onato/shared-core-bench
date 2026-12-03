@@ -1,5 +1,6 @@
 """`make test-ios`'s and `make coverage-ios`'s guards: they run only on a leased simulator."""
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -34,8 +35,13 @@ def test_make_test_on_macos_checks_sim_udid_before_any_other_leg():
     assert "SIM_UDID" in run.stdout.splitlines()[0]
 
 
-@pytest.mark.parametrize("scheme", ["BenchTests", "BenchUITests"])
-def test_make_test_ios_builds_each_benchmark_scheme_on_the_simulator(scheme):
+def schemes():
+    section = (ROOT / "ios/project.yml").read_text().split("\nschemes:\n")[1]
+    return re.findall(r"^  (\w+):$", section, flags=re.MULTILINE)
+
+
+@pytest.mark.parametrize("scheme", schemes())
+def test_make_test_ios_compiles_every_scheme_in_project_yml_on_the_simulator(scheme):
     run = subprocess.run(
         ["make", "--no-print-directory", "-n", "test-ios", "SIM_UDID=sim-1"],
         cwd=ROOT,
@@ -44,6 +50,8 @@ def test_make_test_ios_builds_each_benchmark_scheme_on_the_simulator(scheme):
     )
 
     assert any(
-        "build-for-testing" in line and f"-scheme {scheme} " in line and "id=sim-1" in line
+        re.search(r"xcodebuild (test|build-for-testing) ", line)
+        and f"-scheme {scheme} " in line
+        and "id=sim-1" in line
         for line in run.stdout.replace("\\\n", " ").splitlines()
     )
