@@ -39,7 +39,7 @@ learned.
 
   Either list may be `none` (say why). Order the tests to write first so each one needs code the
   earlier ones didn't: a test the previous step already satisfies belongs in no list.
-- **Before filing an issue**, check these six things. Each one cost a session time when an issue
+- **Before filing an issue**, check these seven things. Each one cost a session time when an issue
   left it out:
   - **Where the code goes.** Name the module, and check that the module can depend on what the
     code uses. An Android library can't depend on `:app`, so #123 had to be split partway
@@ -71,6 +71,15 @@ learned.
     each found it partway through and stopped with NEEDS_HUMAN. In M3, the sessions on #375 and
     #379 found a `make bench PLATFORM=ios …` test in their issues and split the `Makefile` edit
     out (#374, #378) before writing code.
+  - **What each test observes.** For each test to write first, name what it reads that the
+    missing code changes. If nothing on screen or in a result changes, the issue first needs
+    something observable, as #381 added a "last updated" time. In M3, #393's signpost test and
+    #371's pull-to-refresh test passed with or without the code, and tests on `Dispatchers.IO`
+    (#300, #302) passed because a fast fake always wins the race. Write a behaviour that unfolds
+    over several calls as one test that walks them: #401 listed three cases of one behaviour, and
+    only the first could fail. When an issue is drafted before its blockers merge, its session
+    re-reads the list against `main` first and reports any test already green, rather than
+    rewriting it silently: #386's test already passed because a blocker had shipped the behaviour.
 - Hierarchy uses GitHub sub-issues: one parent issue per milestone, tasks as its sub-issues, and
   GitHub issue dependencies ("blocked by") for order.
 - Board: https://github.com/users/onato/projects/2

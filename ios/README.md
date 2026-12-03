@@ -86,6 +86,11 @@ ViewInspector, which the view tests drive screens with:
 
 SwiftUI already has a `Settings` scene, so the app's types avoid that name (`AppSettings`).
 
+A fetch closure built from two method references, `fixtures?.fetch ?? URLSessionFetcher(…).fetch`, fails to
+compile: the two differ in `@Sendable`. Return it from a function typed `(FetchRequest) async -> FetchResult`, as
+`SharedCoreBenchApp.swift`'s `fetcher(_:)` does. The error shows only when the app target builds, which a run
+limited to one test class may skip, so run the whole `make test-ios` after editing the entry point (#370, #401).
+
 Async models:
 
 - A `@MainActor` model is re-entrant across `await`. A second call can start while the first is
