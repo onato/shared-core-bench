@@ -36,7 +36,8 @@ each time, so the list's "Updated" time changes on every load however fast it is
 
 `make test-ios-ui SIM_UDID=…` runs the XCUITests in `SharedCoreBenchUITests` in fixture mode, outside
 `make test` like Android's `test-android-device`. It uninstalls the app first, so no database from an earlier
-launch shows before the fixture pages.
+launch shows before the fixture pages. `make test-ios` builds that scheme for testing without running it, so a
+UI test that stops compiling fails `make test`.
 
 Benchmarks live in the `BenchTests` target and scheme, which test Release against the Release framework
 (`project.yml` picks `XCFrameworks/$(CONFIGURATION:lower)`), so `make test` never runs them. Each prints one
