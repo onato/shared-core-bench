@@ -6,12 +6,7 @@ detail-of-an-id-it-does-not-store-is-null
 detail-rating-bucket-starts-at-each-threshold
 detail-returns-every-field-of-an-ingested-product
 detail-stock-status-starts-at-each-threshold
-fetch-repeats-the-request-after-a-non-2xx-status
-ingest-rejects-a-request-id-it-did-not-issue
-ingest-rejects-products-with-a-mistyped-detail-field
-ingest-rejects-products-without-an-integer-id-or-a-text-title
 ingest-replaces-the-tags-of-a-product-it-already-stores
-ingest-stores-every-accepted-product
 ingest-updates-a-product-it-already-stores
 page-by-id-starts-after-a-cursor-that-is-not-a-stored-id
 page-filter-category-price-range-and-text-return-their-intersection

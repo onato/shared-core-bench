@@ -1,8 +1,12 @@
 mod ingest;
 mod product;
 mod remote_paging;
+mod storage;
+
+use std::path::Path;
 
 use remote_paging::RemotePaging;
+use storage::EmbeddedStorage;
 
 pub fn core_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
@@ -26,17 +30,33 @@ pub enum IngestResult {
     UnknownRequest,
     InvalidJson,
     NotAProductPage,
+    StorageFailed,
 }
+
+#[derive(Debug, PartialEq)]
+pub enum StatsResult {
+    Stats {
+        product_count: u64,
+        deleted_count: u64,
+    },
+    StorageFailed,
+}
+
+/// The database at the path `Core::open` was given could not be opened.
+#[derive(Debug, PartialEq)]
+pub struct OpenFailed;
 
 pub struct Core {
     paging: RemotePaging,
+    storage: EmbeddedStorage,
 }
 
 impl Core {
-    pub fn new(config: CoreConfig) -> Self {
-        Core {
+    pub fn open(db_path: &Path, config: CoreConfig) -> Result<Self, OpenFailed> {
+        Ok(Core {
             paging: RemotePaging::new(config.base_url, config.page_size),
-        }
+            storage: EmbeddedStorage::open(db_path).map_err(|_| OpenFailed)?,
+        })
     }
 
     pub fn next_fetch(&self) -> Option<FetchRequest> {
@@ -54,10 +74,23 @@ impl Core {
             Ok(page) => page,
             Err(error) => return error,
         };
+        if self.storage.upsert(&page.products).is_err() {
+            return IngestResult::StorageFailed;
+        }
         self.paging.advance(page.total);
         IngestResult::Ingested {
             accepted: page.products.len() as u64,
             rejected: page.rejected,
+        }
+    }
+
+    pub fn stats(&self) -> StatsResult {
+        match self.storage.counts() {
+            Ok((product_count, deleted_count)) => StatsResult::Stats {
+                product_count,
+                deleted_count,
+            },
+            Err(_) => StatsResult::StorageFailed,
         }
     }
 }
