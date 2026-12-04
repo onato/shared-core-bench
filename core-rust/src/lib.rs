@@ -1,4 +1,5 @@
 mod ingest;
+mod product;
 mod remote_paging;
 
 use remote_paging::RemotePaging;
@@ -55,8 +56,8 @@ impl Core {
         };
         self.paging.advance(page.total);
         IngestResult::Ingested {
-            accepted: page.products,
-            rejected: 0,
+            accepted: page.products.len() as u64,
+            rejected: page.rejected,
         }
     }
 }
