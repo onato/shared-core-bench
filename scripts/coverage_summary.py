@@ -9,6 +9,7 @@ from coverage_ios import APP_TARGET, gated_files, read_exclusions
 USAGE = "usage: coverage_summary.py NAME=REPORT.xml ..."
 NO_REPORT = "no report"
 NONE = "none"
+LLVM_COV_EXPORT = "llvm.coverage.json.export"
 
 
 class NoCoverage(Exception):
@@ -22,11 +23,14 @@ def ratio(covered: int, total: int) -> str:
 
 
 def read_report(path: Path, root: Path) -> tuple[str, str]:
-    """Line and branch coverage from a Cobertura (coverage.py) or JaCoCo (Kover) XML report,
-    or line coverage from an xccov JSON report, its files named from root."""
+    """Line and branch coverage from a Cobertura (coverage.py) or JaCoCo (Kover) XML report or
+    an llvm-cov (cargo-llvm-cov) JSON export, or line coverage from an xccov JSON report, its
+    files named from root."""
     try:
         if path.suffix == ".json":
             report = json.loads(path.read_text())
+            if report.get("type") == LLVM_COV_EXPORT:
+                return parse_llvm_cov(report)
             if APP_TARGET not in (target["name"] for target in report["targets"]):
                 raise NoCoverage(f"no {APP_TARGET} target in {path}")
             return parse_xccov(report, root)
@@ -39,6 +43,12 @@ def parse_xccov(report: dict, root: Path) -> tuple[str, str]:
     files = gated_files(report, root, read_exclusions(root / "coverage-exclusions")).values()
     covered = sum(file["coveredLines"] for file in files)
     return ratio(covered, sum(file["executableLines"] for file in files)), NONE
+
+
+def parse_llvm_cov(report: dict) -> tuple[str, str]:
+    (totals,) = (export["totals"] for export in report["data"])
+    lines, branches = totals["lines"], totals["branches"]
+    return ratio(lines["covered"], lines["count"]), ratio(branches["covered"], branches["count"])
 
 
 def parse(root: ET.Element) -> tuple[str, str]:

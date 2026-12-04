@@ -16,10 +16,16 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
+      - name: Install the pinned Rust toolchain
+        working-directory: core-rust
+        run: rustup toolchain install
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
       - run: make lint test coverage
       - name: Coverage summary
         if: ${{ !cancelled() }}
-        run: python3 scripts/coverage_summary.py scripts=coverage.xml kmp=core-kmp/build/reports/kover/report.xml android=android/app/build/reports/kover/reportApp.xml
+        run: python3 scripts/coverage_summary.py scripts=coverage.xml kmp=core-kmp/build/reports/kover/report.xml rust=core-rust/target/llvm-cov.json android=android/app/build/reports/kover/reportApp.xml
   ci-ios:
     runs-on: macos-latest
     timeout-minutes: 60
