@@ -138,3 +138,24 @@ def test_an_xccov_report_without_the_app_target_is_a_warning(tmp_path, capsys):
     assert capsys.readouterr().out.splitlines() == [
         f"::warning title=Coverage ios::no SharedCoreBench.app target in {report}",
     ]
+
+
+# The shape of cargo-llvm-cov's `--json` report (llvm-cov export), trimmed to its totals.
+LLVM_COV = (
+    '{"type": "llvm.coverage.json.export", "version": "2.0.1", "data": [{"files": [],'
+    ' "totals": {"lines": {"count": 4, "covered": 3, "percent": 75.0},'
+    ' "branches": {"count": 0, "covered": 0, "notcovered": 0, "percent": 0}}}]}'
+)
+
+
+def test_a_cargo_llvm_cov_report_gets_the_rust_lines_and_branches(tmp_path, capsys):
+    report = write(tmp_path, "llvm-cov.json", LLVM_COV)
+    summary = tmp_path / "summary.md"
+
+    code = main([f"rust={report}"], summary_path=summary, repo=tmp_path)
+
+    assert code == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "::notice title=Coverage rust::lines 3/4 (75.0%), branches none",
+    ]
+    assert "| rust | 3/4 (75.0%) | none |\n" in summary.read_text()

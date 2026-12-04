@@ -1,5 +1,5 @@
 .PHONY: help bootstrap test lint coverage test-core test-scripts lint-scripts coverage-scripts \
-	test-kmp lint-kmp coverage-kmp ios-framework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
+	test-kmp lint-kmp coverage-kmp test-rust lint-rust coverage-rust ios-framework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
 
 # uv would warn about, then ignore, a VIRTUAL_ENV inherited from another checkout's shell.
 unexport VIRTUAL_ENV
@@ -18,27 +18,29 @@ help: ## List targets
 
 bootstrap: ## Install tools and configure the clone
 	uv sync
+	cd core-rust && rustup toolchain install
+	cd core-rust && cargo install cargo-llvm-cov --locked
 	$(if $(IS_MACOS),brew install xcodegen swiftlint)
 	$(if $(IS_MACOS),cd ios && xcodegen generate --quiet && xcodebuild -resolvePackageDependencies -quiet)
 	git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 # test-ios's guard would otherwise fire only after the other legs have run for minutes.
-test: $(if $(IS_MACOS),sim-udid) test-scripts test-kmp test-android $(if $(IS_MACOS),test-ios) ## All tests except benchmarks; SIM_UDID on macOS
+test: $(if $(IS_MACOS),sim-udid) test-scripts test-kmp test-rust test-android $(if $(IS_MACOS),test-ios) ## All tests except benchmarks; SIM_UDID on macOS
 
 sim-udid:
 	@test -n "$(SIM_UDID)" || { echo "test: set SIM_UDID to a simulator from \`simpool acquire\` (test-ios runs on macOS)" >&2; exit 1; }
 
-lint: lint-scripts lint-kmp lint-android $(if $(IS_MACOS),lint-ios) ## All linters; warnings are errors
+lint: lint-scripts lint-kmp lint-rust lint-android $(if $(IS_MACOS),lint-ios) ## All linters; warnings are errors
 
-coverage: coverage-scripts coverage-kmp coverage-android $(if $(IS_MACOS),coverage-ios) ## Tests with coverage gates
+coverage: coverage-scripts coverage-kmp coverage-rust coverage-android $(if $(IS_MACOS),coverage-ios) ## Tests with coverage gates
 
 fmt: ## Apply ktlint's fixes to core-kmp and android; detekt's findings still need a hand
 	$(GRADLE) ktlintFormat
 	$(ANDROID_GRADLE) ktlintFormat
 	uv run ruff format scripts
 
-test-core: ## One core's tests: CORE=kmp
-	@test -n "$(CORE)" || { echo "test-core: set CORE=kmp" >&2; exit 1; }
+test-core: ## One core's tests: CORE=kmp|rust
+	@test -n "$(CORE)" || { echo "test-core: set CORE=kmp|rust" >&2; exit 1; }
 	$(MAKE) test-$(CORE)
 
 test-scripts:
@@ -59,6 +61,18 @@ lint-kmp:
 
 coverage-kmp:
 	$(GRADLE) koverXmlReport koverVerify koverLog
+
+# Cargo runs from inside the crate: rustup reads rust-toolchain.toml from the working directory, not the manifest's.
+test-rust:
+	cd core-rust && cargo test
+
+lint-rust:
+	cd core-rust && cargo clippy --all-targets -- -D warnings
+	cd core-rust && cargo fmt --check
+
+coverage-rust:
+	cd core-rust && cargo llvm-cov --json --output-path target/llvm-cov.json
+	cd core-rust && cargo llvm-cov report --fail-under-lines 100
 
 test-android: ## Android app unit and Robolectric tests
 	$(ANDROID_GRADLE) :app:testDebugUnitTest :benchmark:testReleaseUnitTest :fixtures:testDebugUnitTest :storage:testDebugUnitTest
