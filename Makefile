@@ -33,8 +33,13 @@ lint: lint-scripts lint-kmp lint-android $(if $(IS_MACOS),lint-ios) ## All linte
 coverage: coverage-scripts coverage-kmp coverage-android $(if $(IS_MACOS),coverage-ios) ## Tests with coverage gates
 
 # Everything the branch changes since it left main, committed or not; CI still runs every leg.
-CHANGED_LEGS = $(shell { git diff --name-only $$(git merge-base origin/main HEAD); \
-	git ls-files --others --exclude-standard; } | uv run python scripts/changed_legs.py)
+BASE_REF ?= origin/main
+# Without a merge-base the diff would be empty and only the scripts leg would run.
+MERGE_BASE = $(or $(shell git merge-base $(BASE_REF) HEAD 2>/dev/null),$(error \
+	check-changed: no merge-base with $(BASE_REF); run `git fetch origin`))
+# Expands on first use only, so targets that never read it don't run git and uv.
+CHANGED_LEGS = $(eval CHANGED_LEGS := $(shell { git diff --name-only $(MERGE_BASE); \
+	git ls-files --others --exclude-standard; } | uv run python scripts/changed_legs.py))$(CHANGED_LEGS)
 CHECKED_LEGS = $(filter-out $(if $(IS_MACOS),,ios),$(CHANGED_LEGS))
 
 CHECK_TARGETS = $(if $(filter ios,$(CHECKED_LEGS)),sim-udid) \
