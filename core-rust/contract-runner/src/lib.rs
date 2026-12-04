@@ -14,61 +14,6 @@ pub trait ContractCore {
     fn categories(&mut self, args: &Value) -> Value;
 }
 
-/// Runs every case in `cases_dir` on a fresh core, checking `detail` products against the
-/// `shapes.json` beside it. A case named in `pending` may fail, but must not pass.
-pub fn run_all<C: ContractCore>(
-    cases_dir: &Path,
-    pending: &Path,
-    mut new_core: impl FnMut() -> C,
-) -> Result<(), String> {
-    let shapes = read_shapes(
-        &cases_dir
-            .parent()
-            .expect("cases sit in a directory")
-            .join("shapes.json"),
-    );
-    let pending = fs::read_to_string(pending).expect("readable contract-pending");
-    let pending: Vec<&str> = pending.lines().collect();
-    let mut cases: Vec<_> = fs::read_dir(cases_dir)
-        .expect("readable cases directory")
-        .map(|entry| entry.expect("readable case entry").path())
-        .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "json")
-        })
-        .collect();
-    cases.sort();
-    let failures: Vec<String> = cases
-        .iter()
-        .filter_map(|path| {
-            let name = path.file_stem().expect("case has a name").to_string_lossy();
-            let result = run_case(path, &mut new_core(), &shapes);
-            match (pending.contains(&name.as_ref()), result) {
-                (false, Err(failure)) => Some(failure),
-                (true, Ok(())) => Some(format!("{name} passes: delete it from contract-pending")),
-                _ => None,
-            }
-        })
-        .collect();
-    if failures.is_empty() {
-        Ok(())
-    } else {
-        Err(failures.join("\n"))
-    }
-}
-
-fn read_shapes(path: &Path) -> Vec<String> {
-    let shapes: Value =
-        serde_json::from_str(&fs::read_to_string(path).expect("readable shapes.json"))
-            .expect("shapes.json is JSON");
-    shapes["detail"]
-        .as_array()
-        .expect("shapes.json lists detail fields")
-        .iter()
-        .map(|field| field.as_str().expect("a field name").to_string())
-        .collect()
-}
-
 /// Sends each step of the case at `path` to `core`, checking `detail` products against `shapes`.
 pub fn run_case(path: &Path, core: &mut dyn ContractCore, shapes: &[String]) -> Result<(), String> {
     let case: Value = serde_json::from_str(&fs::read_to_string(path).expect("readable case"))

@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use contract_runner::{run_all, run_case, ContractCore};
+use contract_runner::{run_case, ContractCore};
 use serde_json::{json, Value};
 use tempfile::TempDir;
 
@@ -233,50 +233,5 @@ actual:
   "status": 500
 }"#
         .to_string())
-    );
-}
-
-#[test]
-fn a_pending_case_that_fails_is_ignored_and_one_that_passes_fails_naming_it() {
-    let cases = Cases::new();
-    fs::write(
-        cases.dir.path().join("shapes.json"),
-        r#"{"detail": ["step", "args"]}"#,
-    )
-    .unwrap();
-    let pending = cases.dir.path().join("contract-pending");
-    let new_core = || FakeCore;
-    fs::write(&pending, "pending-broken\npending-fixed\n").unwrap();
-    cases.case("README.md", "not a case");
-    cases.case(
-        "broken.json",
-        r#"{"steps": [{"step": "nope", "expect": null}]}"#,
-    );
-    cases.case(
-        "fixed.json",
-        r#"{"steps": [{"step": "detail", "args": {"id": 1}, "expect": {"step": "detail", "args": {"id": 1}}}]}"#,
-    );
-    cases.case(
-        "pending-broken.json",
-        r#"{"steps": [{"step": "nope", "expect": null}]}"#,
-    );
-    cases.case(
-        "pending-fixed.json",
-        r#"{"steps": [{"step": "stats", "expect": {"step": "stats", "args": {}}}]}"#,
-    );
-
-    assert_eq!(
-        run_all(&cases.dir.path().join("cases"), &pending, new_core),
-        Err(r#"broken.json step 0: unknown step type "nope"
-pending-fixed passes: delete it from contract-pending"#
-            .to_string())
-    );
-
-    fs::write(&pending, "pending-broken\n").unwrap();
-    fs::remove_file(cases.dir.path().join("cases").join("broken.json")).unwrap();
-
-    assert_eq!(
-        run_all(&cases.dir.path().join("cases"), &pending, new_core),
-        Ok(())
     );
 }
