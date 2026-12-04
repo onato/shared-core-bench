@@ -4,12 +4,14 @@ import sys
 from typing import TextIO
 
 # The scripts leg always runs: its tests read docs such as SPEC.md (#222).
-# android includes core-kmp's build, ios links its framework, and all three read contract/.
-EVERY_BUILD = ("core-kmp/", "contract/", "Makefile")
+# Every core and app reads contract/; android includes core-kmp's build and ios links its framework.
+EVERY_BUILD = ("contract/", "Makefile")
+KMP_BUILD = ("core-kmp/", *EVERY_BUILD)
 REACHED_BY = {
-    "kmp": EVERY_BUILD,
-    "android": ("android/", *EVERY_BUILD),
-    "ios": ("ios/", *EVERY_BUILD),
+    "kmp": KMP_BUILD,
+    "android": ("android/", *KMP_BUILD),
+    "ios": ("ios/", *KMP_BUILD),
+    "rust": ("core-rust/", *EVERY_BUILD),
 }
 
 
