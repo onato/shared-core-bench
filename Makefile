@@ -87,8 +87,8 @@ lint-rust:
 	cd core-rust && cargo fmt --check
 
 coverage-rust:
-	cd core-rust && cargo llvm-cov --json --output-path target/llvm-cov.json
-	cd core-rust && cargo llvm-cov report --fail-under-lines 100
+	cd core-rust && cargo llvm-cov --workspace --json --output-path target/llvm-cov.json
+	cd core-rust && cargo llvm-cov report --workspace --fail-under-lines 100
 
 test-android: ## Android app unit and Robolectric tests
 	$(ANDROID_GRADLE) :app:testDebugUnitTest :benchmark:testReleaseUnitTest :fixtures:testDebugUnitTest :storage:testDebugUnitTest
