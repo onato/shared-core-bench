@@ -36,7 +36,9 @@ What to do:
    instructions and the loop's config) also needs approval: keep it in a PR of its own and say in
    the body why it is needed.
 5. Push, and open the PR with the `pr` skill (body says `Closes #{issue}`). The loop arranges its
-   merge: don't merge it yourself, and never push to `main`.
+   merge: don't merge it yourself, and never push to `main`. When the PR touches an owned path or
+   is over the size limit, request the review and post the `## Needs your approval` comment
+   (step 6) straight after opening it: the Claude review starts at once and reads both.
 6. Wait for CI and the Claude review (`gh pr checks <n> --watch`). Fix what they report with new
    commits, never force pushes. After three failed rounds of either, stop.
    `main` won't merge a PR with an unresolved review thread. For each inline finding you fix, reply
@@ -45,10 +47,10 @@ What to do:
    Two checks pass only on {approver}'s approving review: `size` and `codeowners`. When one fails
    and the change can't avoid it, don't try to make it pass with more commits. Request
    {approver}'s review (`gh pr edit <number> --add-reviewer {approver}`), then post a PR comment
-   headed `## Needs your approval`, so the owner can decide from it: **What changes** (in the
-   owned paths, or why the PR can't be split), **What was considered** (the alternatives, and why
-   this one), and **Risk** (the door, the blast radius, what breaks if it's wrong). End it with
-   anything needed before an approval helps, such as a conflict with `main` or a failing check.
+   headed `## Needs your approval` (unless step 5 already did), so the owner can decide from it:
+   **What changes** (in the owned paths, or why the PR can't be split), **What was considered**
+   (the alternatives, and why this one), and **Risk** (the door, the blast radius, what breaks if
+   it's wrong). End it with anything needed before an approval helps, such as a conflict with `main` or a failing check.
    Keep this out of the PR body: it becomes the commit on `main`. Then stop with NEEDS_HUMAN. Once
    {approver} approves the PR, the loop moves the issue back to Todo, and a resumed session
    finishes the PR. That session re-runs each `pull_request` run whose `size` or `codeowners`
