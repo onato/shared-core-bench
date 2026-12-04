@@ -1,5 +1,5 @@
 .PHONY: help bootstrap test lint coverage test-core test-scripts lint-scripts coverage-scripts \
-	test-kmp lint-kmp coverage-kmp ios-framework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
+	check-changed test-kmp lint-kmp coverage-kmp ios-framework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
 
 # uv would warn about, then ignore, a VIRTUAL_ENV inherited from another checkout's shell.
 unexport VIRTUAL_ENV
@@ -31,6 +31,17 @@ sim-udid:
 lint: lint-scripts lint-kmp lint-android $(if $(IS_MACOS),lint-ios) ## All linters; warnings are errors
 
 coverage: coverage-scripts coverage-kmp coverage-android $(if $(IS_MACOS),coverage-ios) ## Tests with coverage gates
+
+# Everything the branch changes since it left main, committed or not; CI still runs every leg.
+CHANGED_LEGS = $(shell { git diff --name-only $$(git merge-base origin/main HEAD); \
+	git ls-files --others --exclude-standard; } | uv run python scripts/changed_legs.py)
+CHECKED_LEGS = $(filter-out $(if $(IS_MACOS),,ios),$(CHANGED_LEGS))
+
+CHECK_TARGETS = $(if $(filter ios,$(CHECKED_LEGS)),sim-udid) \
+	$(foreach leg,$(CHECKED_LEGS),test-$(leg) lint-$(leg) coverage-$(leg))
+
+check-changed: ## test, lint and coverage for only the legs the branch's changes reach
+	$(MAKE) $(strip $(CHECK_TARGETS))
 
 fmt: ## Apply ktlint's fixes to core-kmp and android; detekt's findings still need a hand
 	$(GRADLE) ktlintFormat

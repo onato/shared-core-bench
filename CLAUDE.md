@@ -74,7 +74,9 @@ Two loops, as in *Growing Object-Oriented Software, Guided by Tests*:
   PR from the updated `main`. The structural PR closes an issue of its own: first open a sub-issue
   of the same parent, titled `Structural: …` and blocking the behavioural issue. Within a branch, commits are free-form; the PR title and description
   become the commit on `main`.
-- Commit only when `make test`, `make lint` and `make coverage` pass with zero warnings.
+- Commit only when `make test`, `make lint` and `make coverage` pass with zero warnings, or
+  `make check-changed`, which runs those three for only the legs the branch's changes reach.
+  CI runs every leg, so a dependency its path map misses costs a CI round, not a bad merge.
 
 # Devices
 
@@ -103,6 +105,7 @@ them; until then they fail with "not implemented".
 | `make lint` | clippy, ktlint/detekt, SwiftLint, luacheck; warnings are errors |
 | `make fmt` | Apply ktlint's and ruff's fixes; run before `make lint` (detekt findings stay manual) |
 | `make coverage` | Run tests with coverage and fail below the gates |
+| `make check-changed` | `make test`, `make lint` and `make coverage` for only the legs the branch's changes reach (`scripts/changed_legs.py`); `SIM_UDID` when it reaches `ios/` |
 | `make bench` | Run the benchmark matrix and print the results table |
 | `make bench-report` | Build the HTML report from saved results |
 
