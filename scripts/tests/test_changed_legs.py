@@ -1,9 +1,11 @@
 """Which of `make`'s legs a branch's changed paths can affect."""
 
 import io
+import re
+from pathlib import Path
 
 import pytest
-from changed_legs import legs, main
+from changed_legs import REACHED_BY, legs, main
 
 
 def test_a_docs_only_change_reaches_only_the_scripts_leg():
@@ -37,3 +39,11 @@ def test_reads_paths_one_per_line_and_prints_the_legs_on_one_line():
     main(io.StringIO("ISSUES.md\nios/project.yml\n"), out)
 
     assert out.getvalue() == "scripts ios\n"
+
+
+def test_every_leg_make_test_runs_is_mapped_so_check_changed_cannot_skip_it():
+    makefile = (Path(__file__).resolve().parents[2] / "Makefile").read_text()
+    test_target = next(line for line in makefile.splitlines() if line.startswith("test:"))
+    make_legs = set(re.findall(r"\btest-([a-z]+)\b", test_target)) - {"scripts"}
+
+    assert make_legs - REACHED_BY.keys() == set()
