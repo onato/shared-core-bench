@@ -6,3 +6,10 @@ publish = false
 
 [lib]
 name = "shared_core"
+
+[dev-dependencies]
+contract-runner = { path = "contract-runner" }
+
+[workspace]
+members = ["contract-runner"]
+default-members = [".", "contract-runner"]
