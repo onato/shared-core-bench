@@ -23,7 +23,8 @@ What to do:
    "Tests to write first" one at a time: write the test, see it fail for the expected reason, write
    only enough code to pass, run every non-benchmark test. Tick each item in the issue body once it
    passes. Never break code on purpose to make a test fail.
-3. Before each commit: `make test`, `make lint` and `make coverage` pass with zero warnings.
+3. Before each commit: `make test`, `make lint` and `make coverage` pass with zero warnings, or
+   `make check-changed` does (`CLAUDE.md` → TDD and Tidy First).
 4. Keep the PR under 400 changed lines, tests included. If the issue won't fit, split it the way
    `CLAUDE.md` describes. Make each part a sub-issue of the issue's parent, with its own contract
    cases and tests to write first (`ISSUES.md` → Issue format), and set `Blocked by` between them.
