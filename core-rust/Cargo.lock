@@ -163,6 +163,7 @@ name = "shared_core"
 version = "0.1.0"
 dependencies = [
  "contract-runner",
+ "serde_json",
 ]
 
 [[package]]

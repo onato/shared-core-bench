@@ -7,6 +7,9 @@ publish = false
 [lib]
 name = "shared_core"
 
+[dependencies]
+serde_json = "1"
+
 [dev-dependencies]
 contract-runner = { path = "contract-runner" }
 
