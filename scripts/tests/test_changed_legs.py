@@ -23,7 +23,14 @@ def test_a_change_under_ios_reaches_scripts_and_ios():
 
 @pytest.mark.parametrize(
     "path",
-    ["scripts/coverage_ios.py", "scripts/xcresult_failures.py", ".github/workflows/ci.yml"],
+    [
+        "scripts/coverage_ios.py",
+        "scripts/xcresult_failures.py",
+        "scripts/coverage_summary.py",
+        "pyproject.toml",
+        "uv.lock",
+        ".github/workflows/ci.yml",
+    ],
 )
 def test_a_change_to_what_only_the_ios_leg_runs_reaches_scripts_and_ios(path):
     assert legs([path]) == ["scripts", "ios"]

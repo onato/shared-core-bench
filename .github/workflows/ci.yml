@@ -40,12 +40,11 @@ jobs:
         env:
           BASE: origin/${{ github.base_ref }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-            reached=true
-          elif python3 scripts/changed_legs.py --base "$BASE" | grep -qw ios; then
-            reached=true
-          else
-            reached=false
+          reached=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # Assigned on its own line so a failing script fails the step instead of reading as no ios.
+            legs=$(python3 scripts/changed_legs.py --base "$BASE")
+            [[ " $legs " == *" ios "* ]] || reached=false
           fi
           echo "reached=$reached" >> "$GITHUB_OUTPUT"
   ci-ios:
