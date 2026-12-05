@@ -21,11 +21,19 @@ def test_a_change_under_ios_reaches_scripts_and_ios():
     assert legs(["ios/project.yml"]) == ["scripts", "ios"]
 
 
+@pytest.mark.parametrize(
+    "path",
+    ["scripts/coverage_ios.py", "scripts/xcresult_failures.py", ".github/workflows/ci.yml"],
+)
+def test_a_change_to_what_only_the_ios_leg_runs_reaches_scripts_and_ios(path):
+    assert legs([path]) == ["scripts", "ios"]
+
+
 def test_a_change_under_core_rust_reaches_scripts_and_rust():
     assert legs(["core-rust/src/lib.rs"]) == ["scripts", "rust"]
 
 
-@pytest.mark.parametrize("path", ["contract/cases/a.json", "Makefile"])
+@pytest.mark.parametrize("path", ["contract/cases/a.json", "Makefile", "gates.mk"])
 def test_a_change_every_build_reads_reaches_every_leg(path):
     assert legs([path]) == ["scripts", "kmp", "android", "ios", "rust"]
 
