@@ -40,8 +40,8 @@ BASE_REF ?= origin/main
 MERGE_BASE = $(or $(shell git merge-base $(BASE_REF) HEAD 2>/dev/null),$(error \
 	check-changed: no merge-base with $(BASE_REF); run `git fetch origin`))
 # Expands on first use only, so targets that never read it don't run git and uv.
-CHANGED_LEGS = $(eval CHANGED_LEGS := $(shell { git diff --name-only $(MERGE_BASE); \
-	git ls-files --others --exclude-standard; } | uv run python scripts/changed_legs.py))$(CHANGED_LEGS)
+CHANGED_LEGS = $(eval CHANGED_LEGS := $(shell \
+	uv run python scripts/changed_legs.py --base $(MERGE_BASE)))$(CHANGED_LEGS)
 CHECKED_LEGS = $(filter-out $(if $(IS_MACOS),,ios),$(CHANGED_LEGS))
 
 CHECK_TARGETS = $(if $(filter ios,$(CHECKED_LEGS)),sim-udid) \
