@@ -39,7 +39,9 @@ What to do:
    merge: don't merge it yourself, and never push to `main`. When the PR touches an owned path or
    is over the size limit, request the review and post the `## Needs your approval` comment
    (step 6) straight after opening it: the Claude review starts at once and reads both.
-6. Wait for CI and the Claude review (`gh pr checks <n> --watch`). Fix what they report with new
+6. Wait for CI and the Claude review (`gh pr checks <n> --watch`). Run the watch with the Bash
+   tool's `run_in_background`: a queued `ci-ios` outlasts the 10-minute foreground limit, and
+   macOS has no `timeout` to wrap it in. Fix what they report with new
    commits, never force pushes. After three failed rounds of either, stop.
    `main` won't merge a PR with an unresolved review thread. For each inline finding you fix, reply
    on its thread saying what changed and where, then resolve it (GraphQL `resolveReviewThread`).
