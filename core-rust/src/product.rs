@@ -1,7 +1,6 @@
 use serde_json::{Map, Value};
 
 /// A product as the store takes it in.
-#[expect(dead_code, reason = "the store reads its fields")]
 pub(crate) struct ProductRow {
     pub(crate) id: i64,
     pub(crate) title: String,

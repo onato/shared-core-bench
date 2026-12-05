@@ -2,7 +2,7 @@ use std::path::Path;
 
 use contract_runner::{run_all, ContractCore};
 use serde_json::{json, Value};
-use shared_core::{Core, CoreConfig, IngestResult};
+use shared_core::{Core, CoreConfig, IngestResult, StatsResult};
 
 /// Maps the contract's JSON onto the Rust core: the twin of core-kmp's `KmpContractCore`.
 struct RustContractCore {
@@ -12,10 +12,14 @@ struct RustContractCore {
 impl RustContractCore {
     fn new() -> Self {
         RustContractCore {
-            core: Core::new(CoreConfig {
-                base_url: "https://dummyjson.com/products".into(),
-                page_size: 20,
-            }),
+            core: Core::open(
+                Path::new(":memory:"),
+                CoreConfig {
+                    base_url: "https://dummyjson.com/products".into(),
+                    page_size: 20,
+                },
+            )
+            .expect("an in-memory database opens"),
         }
     }
 }
@@ -42,6 +46,7 @@ impl ContractCore for RustContractCore {
             IngestResult::UnknownRequest => error_result("unknown-request"),
             IngestResult::InvalidJson => error_result("invalid-json"),
             IngestResult::NotAProductPage => error_result("not-a-product-page"),
+            IngestResult::StorageFailed => error_result("storage-failed"),
         }
     }
     fn page(&mut self, _args: &Value) -> Value {
@@ -57,7 +62,13 @@ impl ContractCore for RustContractCore {
         not_implemented()
     }
     fn stats(&mut self, _args: &Value) -> Value {
-        not_implemented()
+        match self.core.stats() {
+            StatsResult::Stats {
+                product_count,
+                deleted_count,
+            } => json!({ "productCount": product_count, "deletedCount": deleted_count }),
+            StatsResult::StorageFailed => error_result("storage-failed"),
+        }
     }
     fn refresh(&mut self, _args: &Value) -> Value {
         not_implemented()

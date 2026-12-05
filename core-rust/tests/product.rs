@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use serde_json::{json, Value};
 use shared_core::{Core, CoreConfig, IngestResult};
 
@@ -22,10 +24,14 @@ fn ingest_with(field: &str, value: Value) -> IngestResult {
     let mut mistyped = valid_product();
     mistyped[field] = value;
     let page = json!({ "products": [valid_product(), mistyped], "total": 2 });
-    let mut core = Core::new(CoreConfig {
-        base_url: "https://example.com/products".into(),
-        page_size: 10,
-    });
+    let mut core = Core::open(
+        Path::new(":memory:"),
+        CoreConfig {
+            base_url: "https://example.com/products".into(),
+            page_size: 10,
+        },
+    )
+    .expect("an in-memory database opens");
     core.ingest(1, 200, page.to_string().as_bytes())
 }
 

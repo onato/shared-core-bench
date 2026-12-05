@@ -1,12 +1,18 @@
+use std::path::Path;
+
 use shared_core::{Core, CoreConfig, FetchRequest, IngestResult};
 
 const PAGE: &[u8] = br#"{"products": [], "total": 194}"#;
 
 fn core() -> Core {
-    Core::new(CoreConfig {
-        base_url: "https://example.com/products".into(),
-        page_size: 10,
-    })
+    Core::open(
+        Path::new(":memory:"),
+        CoreConfig {
+            base_url: "https://example.com/products".into(),
+            page_size: 10,
+        },
+    )
+    .expect("an in-memory database opens")
 }
 
 fn first_request() -> Option<FetchRequest> {
