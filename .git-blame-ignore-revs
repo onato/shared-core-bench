@@ -56,3 +56,5 @@ e44753dbfaa1f6f37f91481471125f0d0a381caa
 
 # Structural: benchmark workloads run on a BenchCore the module owns (#499)
 7d3bb59d3c0bc3328c80487242b1ce5b3404c7de
+# Structural: move the gates out of the Makefile and the Android app build (#497)
+3936ee79693e18e5c0f68c5d130b62b469fd9e4b
