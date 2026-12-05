@@ -93,3 +93,28 @@ it took about 13 minutes (#202), most of it in the two 10 000-row paging benchma
   land in one results file, and the table adds each delegated row's overhead over embedded.
 - Results land in `report/results/<timestamp>/results.json`, which is gitignored; paste the
   printed table into the PR.
+
+## The Rust core: the `:rust` module
+
+`android/rust` compiles the UniFFI Kotlin bindings for `core-rust` (package `bench.rust`) and
+packages its native library. Three tasks do it, each running cargo from `core-rust/` so the pinned
+toolchain applies:
+
+- `cargoBuildHost` runs `cargo build`, leaving the host library and `uniffi-bindgen` in
+  `core-rust/target/debug`.
+- `uniffiBindings` runs `uniffi-bindgen generate --library` on that host library into
+  `rust/build/generated/uniffi`, the module's generated Kotlin source. detekt reads only `src` and
+  ktlint skips generated sources, so neither checks the bindings. The app's Kover leaves them out
+  through `app/coverage-exclusions`.
+- `cargoNdk` runs `cargo ndk -t arm64-v8a -t x86_64` into the module's generated `jniLibs`. Only
+  the tasks that package native libraries (`assembleDebug`, the benchmark and UI test APKs) depend
+  on it, so `make test`, `make lint` and `make coverage` need no NDK or Android Rust targets. It
+  needs both, from `make bootstrap`; cargo-ndk takes `ANDROID_NDK_HOME`, or else the newest NDK
+  under `$ANDROID_HOME/ndk`.
+
+Devices load the library through JNA's `@aar`, which carries `libjnidispatch.so` for each ABI.
+Unit tests use the plain JNA jar instead, with `jna.library.path` set to `core-rust/target/debug`,
+so a JVM test opens the host build of the same core (`RustCoreTest`).
+
+AGP packages `libshared_core.so` unstripped ("Unable to strip"): the app declares no
+`ndkVersion`, which would make every build need the NDK. cargo builds it `--release`.

@@ -4,6 +4,8 @@
 # uv would warn about, then ignore, a VIRTUAL_ENV inherited from another checkout's shell.
 unexport VIRTUAL_ENV
 
+include gates.mk
+
 GRADLE := core-kmp/gradlew --project-dir core-kmp --console=plain
 ANDROID_GRADLE := android/gradlew --project-dir android --console=plain
 ADB := adb
@@ -19,7 +21,8 @@ help: ## List targets
 bootstrap: ## Install tools and configure the clone
 	uv sync
 	cd core-rust && rustup toolchain install
-	cd core-rust && cargo install cargo-llvm-cov --locked
+	cd core-rust && cargo install cargo-llvm-cov cargo-ndk --locked
+	cd core-rust && rustup target add aarch64-linux-android x86_64-linux-android
 	$(if $(IS_MACOS),brew install xcodegen swiftlint)
 	$(if $(IS_MACOS),cd ios && xcodegen generate --quiet && xcodebuild -resolvePackageDependencies -quiet)
 	git config blame.ignoreRevsFile .git-blame-ignore-revs
@@ -83,15 +86,15 @@ test-rust:
 	cd core-rust && cargo test
 
 lint-rust:
-	cd core-rust && cargo clippy --all-targets -- -D warnings
+	cd core-rust && cargo clippy --all-targets -- $(CLIPPY_FLAGS)
 	cd core-rust && cargo fmt --check
 
 coverage-rust:
 	cd core-rust && cargo llvm-cov --workspace --json --output-path target/llvm-cov.json
-	cd core-rust && cargo llvm-cov report --workspace --fail-under-lines 100
+	cd core-rust && cargo llvm-cov report --workspace $(RUST_COVERAGE_FLAGS)
 
 test-android: ## Android app unit and Robolectric tests
-	$(ANDROID_GRADLE) :app:testDebugUnitTest :benchmark:testReleaseUnitTest :fixtures:testDebugUnitTest :storage:testDebugUnitTest
+	$(ANDROID_GRADLE) :app:testDebugUnitTest :benchmark:testReleaseUnitTest :fixtures:testDebugUnitTest :rust:testDebugUnitTest :storage:testDebugUnitTest
 
 test-android-device: ## Instrumented UI tests in fixture mode on ANDROID_SERIAL (not part of make test)
 	@test -n "$(ANDROID_SERIAL)" || { echo "test-android-device: set ANDROID_SERIAL to a simpool lease" >&2; exit 1; }
@@ -149,10 +152,10 @@ coverage-ios: ## iOS app unit tests on SIM_UDID, failing below 100% lines
 		|| { $(call ios_failures,$(IOS_COVERAGE).xcresult); exit 1; }
 	xcrun xccov view --report --json $(IOS_COVERAGE).xcresult > $(IOS_COVERAGE).json
 	uv run python scripts/coverage_ios.py $(IOS_COVERAGE).json --root $(CURDIR)/ios \
-		--exclusions ios/coverage-exclusions
+		$(IOS_COVERAGE_FLAGS)
 
 lint-ios:
-	cd ios && swiftlint lint --strict --quiet
+	cd ios && swiftlint lint $(SWIFTLINT_FLAGS) --quiet
 
 lint-android:
 	$(ANDROID_GRADLE) ktlintCheck detekt
