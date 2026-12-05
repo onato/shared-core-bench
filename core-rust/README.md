@@ -32,3 +32,23 @@ that isn't a red run. Declare the function first with a `todo!()` body. The case
 fail by panicking. Each run stops at the first case that panics, not after listing all of them
 (#477). A compiler-forced arm whose test is on the issue's list also stays `todo!()` until that
 test has failed (`CLAUDE.md` → TDD).
+
+## What UniFFI asks of the core
+
+`src/ffi.rs` exports the core through UniFFI proc-macros. These only show up once code runs
+(#487, #489, #490):
+
+- **Exported objects are `Send + Sync`.** The core sits in a `Mutex` inside the exported `Core`,
+  so a trait the core holds needs a `Send` bound, as `StoragePort` has. A trait the core takes
+  that isn't `Send + Sync` gets an exported twin in `ffi.rs` rather than a new bound on `main`.
+- **Foreign-implemented traits use `callback_interface`, not `with_foreign`.** `with_foreign`
+  generates a `?` on the attribute's line that only a foreign caller reaches, so the 100% line
+  gate fails, and stable Rust has no `#[coverage(off)]`. `callback_interface` gives Kotlin the
+  same interface and leaves no uncovered line. The rest of the generated scaffolding counts no
+  lines, so it needs no exclusion.
+- **Errors crossing UniFFI are enums.** A struct error can't be declared `#[uniffi::remote]`;
+  give it an enum twin (`Failed { message }`) with conversions both ways.
+- **A port's transaction block calls back into the port.** A Rust test port that guards its
+  connection with a plain `Mutex` deadlocks there; use a `thread_local` connection.
+- **`cargo test` leaves the cdylib in `target/<profile>/deps`.** Only `cargo build` copies it
+  beside the binaries, so a test that runs `uniffi-bindgen` looks for it in `deps`.
