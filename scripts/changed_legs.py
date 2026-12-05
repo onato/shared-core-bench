@@ -1,5 +1,7 @@
 """Print the legs of `make test`, `make lint` and `make coverage` that a branch's changes reach."""
 
+import argparse
+import subprocess
 import sys
 from typing import TextIO
 
@@ -21,9 +23,28 @@ def legs(paths: list[str]) -> list[str]:
     ]
 
 
-def main(stdin: TextIO, stdout: TextIO) -> None:
-    stdout.write(" ".join(legs(stdin.read().splitlines())) + "\n")
+def git_lines(*args: str) -> list[str]:
+    return subprocess.run(
+        ["git", *args], check=True, capture_output=True, text=True
+    ).stdout.splitlines()
+
+
+def changed_paths(base: str) -> list[str]:
+    try:
+        merge_base = git_lines("merge-base", base, "HEAD")[0]
+    except subprocess.CalledProcessError:
+        sys.exit(f"no merge-base with {base}; run `git fetch origin`")
+    return git_lines("diff", "--name-only", merge_base) + git_lines(
+        "ls-files", "--others", "--exclude-standard"
+    )
+
+
+def main(argv: list[str], stdout: TextIO) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", default="origin/main")
+    args = parser.parse_args(argv)
+    stdout.write(" ".join(legs(changed_paths(args.base))) + "\n")
 
 
 if __name__ == "__main__":
-    main(sys.stdin, sys.stdout)
+    main(sys.argv[1:], sys.stdout)
