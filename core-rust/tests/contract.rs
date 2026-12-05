@@ -3,8 +3,8 @@ use std::path::Path;
 use contract_runner::{run_all, ContractCore};
 use serde_json::{json, Value};
 use shared_core::{
-    Core, CoreConfig, DetailResult, IngestResult, PageResult, ProductDetail, ProductSummary, Query,
-    RatingBucket, StatsResult, StockStatus,
+    CategoriesResult, Core, CoreConfig, DetailResult, IngestResult, PageResult, ProductDetail,
+    ProductSummary, Query, RatingBucket, StatsResult, StockStatus,
 };
 
 /// Maps the contract's JSON onto the Rust core: the twin of core-kmp's `KmpContractCore`.
@@ -33,6 +33,18 @@ fn error_result(code: &str) -> Value {
 
 fn not_implemented() -> Value {
     error_result("not-implemented")
+}
+
+/// A page's query; older cases omit it or any of its fields.
+fn query(args: &Value) -> Query {
+    let text = |field: &str| args[field].as_str().map(String::from);
+    Query {
+        text: text("text"),
+        category: text("category"),
+        min_price: args["minPrice"].as_f64(),
+        max_price: args["maxPrice"].as_f64(),
+        ..Query::default()
+    }
 }
 
 fn summary_json(summary: ProductSummary) -> Value {
@@ -95,7 +107,7 @@ impl ContractCore for RustContractCore {
         let cursor = args["cursor"].as_i64();
         let size = args["size"].as_i64().expect("an integer size");
         let size = i32::try_from(size).expect("a size that fits an i32");
-        match self.core.page(&Query::default(), cursor, size) {
+        match self.core.page(&query(&args["query"]), cursor, size) {
             PageResult::Page { items, next_cursor } => json!({
                 "items": items.into_iter().map(summary_json).collect::<Vec<_>>(),
                 "nextCursor": next_cursor,
@@ -131,7 +143,10 @@ impl ContractCore for RustContractCore {
         not_implemented()
     }
     fn categories(&mut self, _args: &Value) -> Value {
-        not_implemented()
+        match self.core.categories() {
+            CategoriesResult::Categories(names) => json!(names),
+            CategoriesResult::StorageFailed => error_result("storage-failed"),
+        }
     }
 }
 
