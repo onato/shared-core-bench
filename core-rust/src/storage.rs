@@ -1,12 +1,13 @@
 use std::path::Path;
 
 use rusqlite::types::Value;
-use rusqlite::{params, Connection, OptionalExtension, Row, Transaction};
+use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::product::{
     discounted_price, ProductDetail, ProductRow, ProductSummary, RatingBucket, StockStatus,
 };
 use crate::query::{Query, Sort};
+use crate::storage_port::{CoreStats, StorageError, StoragePort};
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS product (
@@ -50,37 +51,52 @@ const COUNT: &str = "SELECT count(*) FROM product";
 const DELETED_COUNT: &str = "SELECT count(*) FROM product WHERE deleted = 1";
 
 /// The products in a SQLite database the core opens itself, with the same schema and SQL as core-kmp's `Product.sq`.
-pub(crate) struct EmbeddedStorage {
+pub struct EmbeddedStorage {
     connection: Connection,
 }
 
 impl EmbeddedStorage {
-    pub(crate) fn open(db_path: &Path) -> rusqlite::Result<Self> {
+    pub fn open(db_path: &Path) -> rusqlite::Result<Self> {
         let connection = Connection::open(db_path)?;
         connection.execute_batch(SCHEMA)?;
         Ok(EmbeddedStorage { connection })
     }
+}
 
-    /// Upserts `rows` by id as seen by walk `generation`, replacing their tags. When the page
-    /// `ends_walk`, every product that walk didn't return is soft-deleted in the same transaction.
-    pub(crate) fn upsert(
-        &mut self,
-        rows: &[ProductRow],
-        generation: i64,
-        ends_walk: bool,
-    ) -> rusqlite::Result<()> {
-        let transaction = self.connection.transaction()?;
-        for row in rows {
-            upsert_one(&transaction, row, generation)?;
+impl From<rusqlite::Error> for StorageError {
+    fn from(error: rusqlite::Error) -> Self {
+        StorageError {
+            message: error.to_string(),
         }
-        if ends_walk {
-            transaction.execute(SOFT_DELETE_UNSEEN_BEFORE, [generation])?;
+    }
+}
+
+impl StoragePort for EmbeddedStorage {
+    fn transaction(
+        &self,
+        block: &mut dyn FnMut() -> Result<(), StorageError>,
+    ) -> Result<(), StorageError> {
+        // Dropping the transaction when the block fails rolls back what the block wrote.
+        let transaction = self.connection.unchecked_transaction()?;
+        block()?;
+        Ok(transaction.commit()?)
+    }
+
+    fn upsert(&self, items: &[ProductRow], generation: i64) -> Result<(), StorageError> {
+        for item in items {
+            upsert_one(&self.connection, item, generation)?;
         }
-        transaction.commit()
+        Ok(())
+    }
+
+    fn mark_missing_deleted(&self, generation: i64) -> Result<(), StorageError> {
+        self.connection
+            .execute(SOFT_DELETE_UNSEEN_BEFORE, [generation])?;
+        Ok(())
     }
 
     /// The stored product with `id`, or `None` when there is none or it is soft-deleted.
-    pub(crate) fn detail(&self, id: i64) -> rusqlite::Result<Option<ProductDetail>> {
+    fn get(&self, id: i64) -> Result<Option<ProductDetail>, StorageError> {
         let Some(mut detail) = self
             .connection
             .query_row(BY_ID, [id], read_detail)
@@ -97,12 +113,12 @@ impl EmbeddedStorage {
     }
 
     /// Up to `limit` stored products after the product `cursor` names, in `query`'s order.
-    pub(crate) fn page(
+    fn query(
         &self,
         query: &Query,
         cursor: Option<i64>,
         limit: u32,
-    ) -> rusqlite::Result<Vec<ProductSummary>> {
+    ) -> Result<Vec<ProductSummary>, StorageError> {
         let key = sort_key(&query.sort);
         let cursor_key = match (cursor, &query.sort) {
             (None, _) => None,
@@ -132,28 +148,33 @@ impl EmbeddedStorage {
             query.max_price,
             cursor_key,
         ];
-        self.connection
+        Ok(self
+            .connection
             .prepare(&page_sql(key))?
             .query_map(filters, read_summary)?
-            .collect()
+            .collect::<rusqlite::Result<_>>()?)
     }
 
     /// The distinct categories of the stored products, sorted.
-    pub(crate) fn categories(&self) -> rusqlite::Result<Vec<String>> {
-        self.connection
+    fn categories(&self) -> Result<Vec<String>, StorageError> {
+        Ok(self
+            .connection
             .prepare(CATEGORIES)?
             .query_map([], |row| row.get(0))?
-            .collect()
+            .collect::<rusqlite::Result<_>>()?)
     }
 
     /// How many products are stored, and how many of them are soft-deleted.
-    pub(crate) fn counts(&self) -> rusqlite::Result<(u64, u64)> {
+    fn stats(&self) -> Result<CoreStats, StorageError> {
         let count = |sql| {
             self.connection
                 .query_row(sql, [], |row| row.get::<_, i64>(0))
                 .map(i64::unsigned_abs)
         };
-        Ok((count(COUNT)?, count(DELETED_COUNT)?))
+        Ok(CoreStats {
+            product_count: count(COUNT)?,
+            deleted_count: count(DELETED_COUNT)?,
+        })
     }
 }
 
@@ -223,31 +244,25 @@ fn read_detail(row: &Row) -> rusqlite::Result<ProductDetail> {
     })
 }
 
-fn upsert_one(
-    transaction: &Transaction,
-    row: &ProductRow,
-    generation: i64,
-) -> rusqlite::Result<()> {
-    transaction.execute(
-        UPSERT,
-        params![
-            row.id,
-            row.title,
-            row.description,
-            row.category,
-            row.brand,
-            row.price,
-            row.discount_percentage,
-            discounted_price(row.price, row.discount_percentage),
-            row.rating,
-            row.stock,
-            row.thumbnail,
-            generation,
-        ],
-    )?;
-    transaction.execute(DELETE_TAGS_OF, [row.id])?;
+fn upsert_one(connection: &Connection, row: &ProductRow, generation: i64) -> rusqlite::Result<()> {
+    let product = params![
+        row.id,
+        row.title,
+        row.description,
+        row.category,
+        row.brand,
+        row.price,
+        row.discount_percentage,
+        discounted_price(row.price, row.discount_percentage),
+        row.rating,
+        row.stock,
+        row.thumbnail,
+        generation,
+    ];
+    connection.execute(UPSERT, product)?;
+    connection.execute(DELETE_TAGS_OF, [row.id])?;
     for (position, tag) in (0_i64..).zip(&row.tags) {
-        transaction.execute(INSERT_TAG, params![row.id, position, tag])?;
+        connection.execute(INSERT_TAG, params![row.id, position, tag])?;
     }
     Ok(())
 }
