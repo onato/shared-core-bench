@@ -1,7 +1,6 @@
 mod support;
 
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 use shared_core::{
     Core, CoreConfig, CoreStats, PortCalls, ProductDetail, ProductRow, ProductSummary, Query,
@@ -21,12 +20,15 @@ const THREE_PRODUCTS: &str = r#"{"products": [
 /// The rusqlite test port, logging each `upsert` and `upsert_one`, and where each transaction begins and ends.
 struct CountingPort {
     port: Box<dyn StoragePort>,
-    calls: Rc<RefCell<Vec<&'static str>>>,
+    calls: Arc<Mutex<Vec<&'static str>>>,
 }
 
 impl CountingPort {
     fn log(&self, call: &'static str) {
-        self.calls.borrow_mut().push(call);
+        self.calls
+            .lock()
+            .expect("the log is not poisoned")
+            .push(call);
     }
 }
 
@@ -72,10 +74,10 @@ impl StoragePort for CountingPort {
 
 #[test]
 fn batched_ingest_of_a_three_product_page_makes_one_upsert_inside_one_transaction() {
-    let log = Rc::new(RefCell::new(Vec::new()));
+    let log = Arc::new(Mutex::new(Vec::new()));
     let port = CountingPort {
         port: rusqlite_test_port(),
-        calls: Rc::clone(&log),
+        calls: Arc::clone(&log),
     };
     let config = CoreConfig {
         base_url: "https://example.com/products".into(),
@@ -85,15 +87,18 @@ fn batched_ingest_of_a_three_product_page_makes_one_upsert_inside_one_transactio
 
     core.ingest(1, 200, THREE_PRODUCTS.as_bytes());
 
-    assert_eq!(log.take(), vec!["begin", "upsert", "end"]);
+    assert_eq!(
+        log.lock().expect("the log is not poisoned").split_off(0),
+        vec!["begin", "upsert", "end"]
+    );
 }
 
 #[test]
 fn chatty_ingest_of_a_three_product_page_makes_three_upsert_ones_inside_one_transaction() {
-    let log = Rc::new(RefCell::new(Vec::new()));
+    let log = Arc::new(Mutex::new(Vec::new()));
     let port = CountingPort {
         port: rusqlite_test_port(),
-        calls: Rc::clone(&log),
+        calls: Arc::clone(&log),
     };
     let config = CoreConfig {
         base_url: "https://example.com/products".into(),
@@ -104,7 +109,7 @@ fn chatty_ingest_of_a_three_product_page_makes_three_upsert_ones_inside_one_tran
     core.ingest(1, 200, THREE_PRODUCTS.as_bytes());
 
     assert_eq!(
-        log.take(),
+        log.lock().expect("the log is not poisoned").split_off(0),
         vec!["begin", "upsert_one", "upsert_one", "upsert_one", "end"]
     );
 }
