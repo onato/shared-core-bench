@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kover)
+    id("coverage-gate")
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
 }
@@ -88,30 +89,6 @@ kover {
     currentProject {
         createVariant("app") {
             add("debug")
-        }
-    }
-    reports {
-        filters {
-            excludes {
-                classes(
-                    file("coverage-exclusions")
-                        .readLines()
-                        .map { it.substringBefore("#").trim() }
-                        .filter { it.isNotEmpty() },
-                )
-            }
-        }
-        verify {
-            rule {
-                bound {
-                    coverageUnits = kotlinx.kover.gradle.plugin.dsl.CoverageUnit.LINE
-                    minValue = 100
-                }
-                bound {
-                    coverageUnits = kotlinx.kover.gradle.plugin.dsl.CoverageUnit.BRANCH
-                    minValue = 95
-                }
-            }
         }
     }
 }
