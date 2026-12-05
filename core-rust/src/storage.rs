@@ -2,7 +2,10 @@ use std::path::Path;
 
 use rusqlite::{params, Connection, OptionalExtension, Row, Transaction};
 
-use crate::product::{discounted_price, ProductDetail, ProductRow, RatingBucket, StockStatus};
+use crate::product::{
+    discounted_price, ProductDetail, ProductRow, ProductSummary, RatingBucket, StockStatus,
+};
+use crate::query::{Query, Sort};
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS product (
@@ -38,6 +41,9 @@ const INSERT_TAG: &str = "INSERT INTO product_tag (product_id, position, tag) VA
 const BY_ID: &str = "
 SELECT id, title, description, category, brand, price, discount_percentage, discounted_price, rating, stock, thumbnail
 FROM product WHERE id = ? AND deleted = 0";
+const PAGE_BY_ID: &str = "
+SELECT id, title, price, discounted_price, rating, thumbnail
+FROM product WHERE deleted = 0 AND (?1 IS NULL OR id > ?1) ORDER BY id LIMIT ?2";
 const TAGS_OF: &str = "SELECT tag FROM product_tag WHERE product_id = ? ORDER BY position";
 const COUNT: &str = "SELECT count(*) FROM product";
 const DELETED_COUNT: &str = "SELECT count(*) FROM product WHERE deleted = 1";
@@ -80,6 +86,22 @@ impl EmbeddedStorage {
         Ok(Some(detail))
     }
 
+    /// Up to `limit` stored products after the product `cursor` names, in `query`'s order.
+    pub(crate) fn page(
+        &self,
+        query: &Query,
+        cursor: Option<i64>,
+        limit: u32,
+    ) -> rusqlite::Result<Vec<ProductSummary>> {
+        let sql = match query.sort {
+            Sort::Id => PAGE_BY_ID,
+        };
+        self.connection
+            .prepare(sql)?
+            .query_map(params![cursor, limit], read_summary)?
+            .collect()
+    }
+
     /// How many products are stored, and how many of them are soft-deleted.
     pub(crate) fn counts(&self) -> rusqlite::Result<(u64, u64)> {
         let count = |sql| {
@@ -89,6 +111,17 @@ impl EmbeddedStorage {
         };
         Ok((count(COUNT)?, count(DELETED_COUNT)?))
     }
+}
+
+fn read_summary(row: &Row) -> rusqlite::Result<ProductSummary> {
+    Ok(ProductSummary {
+        id: row.get("id")?,
+        title: row.get("title")?,
+        price: row.get("price")?,
+        discounted_price: row.get("discounted_price")?,
+        rating: row.get("rating")?,
+        thumbnail: row.get("thumbnail")?,
+    })
 }
 
 fn read_detail(row: &Row) -> rusqlite::Result<ProductDetail> {

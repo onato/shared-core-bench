@@ -3,8 +3,8 @@ use std::path::Path;
 use contract_runner::{run_all, ContractCore};
 use serde_json::{json, Value};
 use shared_core::{
-    Core, CoreConfig, DetailResult, IngestResult, ProductDetail, RatingBucket, StatsResult,
-    StockStatus,
+    Core, CoreConfig, DetailResult, IngestResult, PageResult, ProductDetail, ProductSummary, Query,
+    RatingBucket, StatsResult, StockStatus,
 };
 
 /// Maps the contract's JSON onto the Rust core: the twin of core-kmp's `KmpContractCore`.
@@ -33,6 +33,17 @@ fn error_result(code: &str) -> Value {
 
 fn not_implemented() -> Value {
     error_result("not-implemented")
+}
+
+fn summary_json(summary: ProductSummary) -> Value {
+    json!({
+        "id": summary.id,
+        "title": summary.title,
+        "price": summary.price,
+        "discountedPrice": summary.discounted_price,
+        "rating": summary.rating,
+        "thumbnail": summary.thumbnail,
+    })
 }
 
 fn detail_json(detail: ProductDetail) -> Value {
@@ -80,8 +91,18 @@ impl ContractCore for RustContractCore {
             IngestResult::StorageFailed => error_result("storage-failed"),
         }
     }
-    fn page(&mut self, _args: &Value) -> Value {
-        not_implemented()
+    fn page(&mut self, args: &Value) -> Value {
+        let cursor = args["cursor"].as_i64();
+        let size = args["size"].as_i64().expect("an integer size");
+        let size = i32::try_from(size).expect("a size that fits an i32");
+        match self.core.page(&Query::default(), cursor, size) {
+            PageResult::Page { items, next_cursor } => json!({
+                "items": items.into_iter().map(summary_json).collect::<Vec<_>>(),
+                "nextCursor": next_cursor,
+            }),
+            PageResult::InvalidSize => error_result("invalid-page-size"),
+            PageResult::StorageFailed => error_result("storage-failed"),
+        }
     }
     fn next_fetch(&mut self, _args: &Value) -> Value {
         match self.core.next_fetch() {
