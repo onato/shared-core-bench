@@ -1,7 +1,14 @@
-/// Which products a page holds, and in what order.
+/// Which products a page holds, and in what order. A `None` filter lets every product through.
 #[derive(Debug, Default, PartialEq)]
 pub struct Query {
     pub sort: Sort,
+    /// Matched against `title` or `brand` as a substring, ignoring ASCII case.
+    pub text: Option<String>,
+    pub category: Option<String>,
+    /// Inclusive lower bound on the discounted price.
+    pub min_price: Option<f64>,
+    /// Inclusive upper bound on the discounted price.
+    pub max_price: Option<f64>,
 }
 
 /// The order a page lists products in.

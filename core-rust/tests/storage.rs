@@ -2,7 +2,8 @@ use std::path::Path;
 
 use rusqlite::Connection;
 use shared_core::{
-    Core, CoreConfig, DetailResult, FetchRequest, IngestResult, PageResult, Query, StatsResult,
+    CategoriesResult, Core, CoreConfig, DetailResult, FetchRequest, IngestResult, PageResult,
+    Query, StatsResult,
 };
 
 const TWO_PRODUCTS: &str = r#"{"products": [
@@ -117,4 +118,16 @@ fn page_on_a_database_that_cannot_be_read_returns_storage_failed() {
         core.page(&Query::default(), None, 20),
         PageResult::StorageFailed
     );
+}
+
+#[test]
+fn categories_on_a_database_that_cannot_be_read_returns_storage_failed() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let db_path = dir.path().join("products.db");
+    let core = open(&db_path);
+    Connection::open(&db_path)
+        .and_then(|other| other.execute_batch("DROP TABLE product"))
+        .expect("another connection drops the product table");
+
+    assert_eq!(core.categories(), CategoriesResult::StorageFailed);
 }

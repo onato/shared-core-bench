@@ -43,7 +43,14 @@ SELECT id, title, description, category, brand, price, discount_percentage, disc
 FROM product WHERE id = ? AND deleted = 0";
 const PAGE_BY_ID: &str = "
 SELECT id, title, price, discounted_price, rating, thumbnail
-FROM product WHERE deleted = 0 AND (?1 IS NULL OR id > ?1) ORDER BY id LIMIT ?2";
+FROM product WHERE deleted = 0 AND (?1 IS NULL OR id > ?1)
+  AND (?3 IS NULL OR title LIKE ?3 ESCAPE '\\' OR brand LIKE ?3 ESCAPE '\\')
+  AND (?4 IS NULL OR category = ?4)
+  AND (?5 IS NULL OR discounted_price >= ?5)
+  AND (?6 IS NULL OR discounted_price <= ?6)
+ORDER BY id LIMIT ?2";
+const CATEGORIES: &str =
+    "SELECT DISTINCT category FROM product WHERE deleted = 0 ORDER BY category";
 const TAGS_OF: &str = "SELECT tag FROM product_tag WHERE product_id = ? ORDER BY position";
 const COUNT: &str = "SELECT count(*) FROM product";
 const DELETED_COUNT: &str = "SELECT count(*) FROM product WHERE deleted = 1";
@@ -96,9 +103,25 @@ impl EmbeddedStorage {
         let sql = match query.sort {
             Sort::Id => PAGE_BY_ID,
         };
+        let filters = params![
+            cursor,
+            limit,
+            query.text.as_deref().map(like_pattern),
+            query.category,
+            query.min_price,
+            query.max_price,
+        ];
         self.connection
             .prepare(sql)?
-            .query_map(params![cursor, limit], read_summary)?
+            .query_map(filters, read_summary)?
+            .collect()
+    }
+
+    /// The distinct categories of the stored products, sorted.
+    pub(crate) fn categories(&self) -> rusqlite::Result<Vec<String>> {
+        self.connection
+            .prepare(CATEGORIES)?
+            .query_map([], |row| row.get(0))?
             .collect()
     }
 
@@ -111,6 +134,16 @@ impl EmbeddedStorage {
         };
         Ok((count(COUNT)?, count(DELETED_COUNT)?))
     }
+}
+
+/// A `LIKE` pattern matching `text` anywhere, with its wildcards taken literally.
+fn like_pattern(text: &str) -> String {
+    format!(
+        "%{}%",
+        text.replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_")
+    )
 }
 
 fn read_summary(row: &Row) -> rusqlite::Result<ProductSummary> {

@@ -64,6 +64,12 @@ pub enum DetailResult {
     StorageFailed,
 }
 
+#[derive(Debug, PartialEq)]
+pub enum CategoriesResult {
+    Categories(Vec<String>),
+    StorageFailed,
+}
+
 /// The database at the path `Core::open` was given could not be opened.
 #[derive(Debug, PartialEq)]
 pub struct OpenFailed;
@@ -138,6 +144,14 @@ impl Core {
             Ok(Some(detail)) => DetailResult::Found(detail),
             Ok(None) => DetailResult::NotFound,
             Err(_) => DetailResult::StorageFailed,
+        }
+    }
+
+    /// The categories of the stored products, sorted and distinct.
+    pub fn categories(&self) -> CategoriesResult {
+        match self.storage.categories() {
+            Ok(names) => CategoriesResult::Categories(names),
+            Err(_) => CategoriesResult::StorageFailed,
         }
     }
 }
