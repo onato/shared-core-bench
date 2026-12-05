@@ -1,6 +1,7 @@
 pub mod boundary;
 mod ingest;
 mod product;
+mod query;
 mod remote_paging;
 mod storage;
 pub mod workloads;
@@ -8,6 +9,7 @@ pub mod workloads;
 use std::path::Path;
 
 pub use product::{ProductDetail, ProductSummary, RatingBucket, StockStatus};
+pub use query::{Query, Sort};
 use remote_paging::RemotePaging;
 use storage::EmbeddedStorage;
 
@@ -42,6 +44,16 @@ pub enum StatsResult {
         product_count: u64,
         deleted_count: u64,
     },
+    StorageFailed,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum PageResult {
+    Page {
+        items: Vec<ProductSummary>,
+        next_cursor: Option<i64>,
+    },
+    InvalidSize,
     StorageFailed,
 }
 
@@ -101,6 +113,23 @@ impl Core {
                 deleted_count,
             },
             Err(_) => StatsResult::StorageFailed,
+        }
+    }
+
+    /// Up to `size` products after `cursor` in `query`'s order; `next_cursor` is set only when more follow.
+    pub fn page(&self, query: &Query, cursor: Option<i64>, size: i32) -> PageResult {
+        let Ok(limit @ 1..) = u32::try_from(size) else {
+            return PageResult::InvalidSize;
+        };
+        // One row past the page tells whether another page follows.
+        match self.storage.page(query, cursor, limit + 1) {
+            Ok(mut items) => {
+                let more = items.len() > limit as usize;
+                items.truncate(limit as usize);
+                let next_cursor = items.last().filter(|_| more).map(|item| item.id);
+                PageResult::Page { items, next_cursor }
+            }
+            Err(_) => PageResult::StorageFailed,
         }
     }
 
