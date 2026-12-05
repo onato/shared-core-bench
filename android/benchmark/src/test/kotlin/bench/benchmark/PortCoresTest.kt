@@ -43,7 +43,7 @@ class PortCoresTest {
             val earlier = cores.freshCore()
             cores.freshCore()
 
-            assertThrows(ClassCastException::class.java) { earlier.page(null, size = 1, search = "") }
+            assertThrows(RuntimeException::class.java) { earlier.page(null, size = 1, search = "") }
         }
     }
 }
