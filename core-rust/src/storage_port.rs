@@ -13,6 +13,14 @@ pub struct CoreStats {
     pub deleted_count: u64,
 }
 
+/// How the core hands an ingested page to a `StoragePort`.
+pub enum PortCalls {
+    /// One `upsert(items)` per page.
+    Batched,
+    /// One `upsert_one(item)` per product.
+    Chatty,
+}
+
 /// Storage the app owns, over the embedded schema and SQL. The core keeps every decision and only
 /// asks the port to run statements. Every method fails by returning a `StorageError`, never by
 /// panicking; `transaction` rolls back everything the block wrote and returns the error when the
@@ -26,6 +34,9 @@ pub trait StoragePort {
 
     /// Writes `items` in one call, each marked as seen by the walk of `generation`.
     fn upsert(&self, items: &[ProductRow], generation: i64) -> Result<(), StorageError>;
+
+    /// Writes `item` alone, marked as seen by the walk of `generation`.
+    fn upsert_one(&self, item: &ProductRow, generation: i64) -> Result<(), StorageError>;
 
     /// Soft-deletes every product the walk of `generation` didn't see.
     fn mark_missing_deleted(&self, generation: i64) -> Result<(), StorageError>;

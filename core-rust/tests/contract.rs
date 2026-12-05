@@ -5,8 +5,8 @@ use std::path::Path;
 use contract_runner::{run_all, ContractCore};
 use serde_json::{json, Value};
 use shared_core::{
-    CategoriesResult, Core, CoreConfig, DetailResult, IngestResult, PageResult, ProductDetail,
-    ProductSummary, Query, RatingBucket, Sort, StatsResult, StockStatus,
+    CategoriesResult, Core, CoreConfig, DetailResult, IngestResult, PageResult, PortCalls,
+    ProductDetail, ProductSummary, Query, RatingBucket, Sort, StatsResult, StockStatus,
 };
 use support::rusqlite_test_port;
 
@@ -29,9 +29,9 @@ impl RustContractCore {
         }
     }
 
-    fn on_port() -> Self {
+    fn on_port(calls: PortCalls) -> Self {
         RustContractCore {
-            core: Core::with_port(config(), rusqlite_test_port()),
+            core: Core::with_port(config(), rusqlite_test_port(), calls),
         }
     }
 }
@@ -180,5 +180,10 @@ fn every_contract_case_passes_but_the_pending_ones() {
 
 #[test]
 fn every_contract_case_passes_on_the_batched_storage_port() {
-    assert_cases_pass(RustContractCore::on_port);
+    assert_cases_pass(|| RustContractCore::on_port(PortCalls::Batched));
+}
+
+#[test]
+fn every_contract_case_passes_on_the_chatty_storage_port() {
+    assert_cases_pass(|| RustContractCore::on_port(PortCalls::Chatty));
 }

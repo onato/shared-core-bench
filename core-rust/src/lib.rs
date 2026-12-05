@@ -13,7 +13,7 @@ pub use product::{ProductDetail, ProductRow, ProductSummary, RatingBucket, Stock
 pub use query::{Query, Sort};
 use remote_paging::RemotePaging;
 pub use storage::EmbeddedStorage;
-pub use storage_port::{CoreStats, StorageError, StoragePort};
+pub use storage_port::{CoreStats, PortCalls, StorageError, StoragePort};
 
 pub fn core_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
@@ -79,19 +79,26 @@ pub struct OpenFailed;
 pub struct Core {
     paging: RemotePaging,
     storage: Box<dyn StoragePort>,
+    calls: PortCalls,
 }
 
 impl Core {
     pub fn open(db_path: &Path, config: CoreConfig) -> Result<Self, OpenFailed> {
         let storage = EmbeddedStorage::open(db_path).map_err(|_| OpenFailed)?;
-        Ok(Core::with_port(config, Box::new(storage)))
+        Ok(Core::with_port(
+            config,
+            Box::new(storage),
+            PortCalls::Batched,
+        ))
     }
 
-    /// A core that sends its statements to `port` instead of a database of its own.
-    pub fn with_port(config: CoreConfig, port: Box<dyn StoragePort>) -> Self {
+    /// A core that sends its statements to `port` instead of a database of its own, writing each
+    /// ingested page the way `calls` says.
+    pub fn with_port(config: CoreConfig, port: Box<dyn StoragePort>, calls: PortCalls) -> Self {
         Core {
             paging: RemotePaging::new(config.base_url, config.page_size),
             storage: port,
+            calls,
         }
     }
 
@@ -177,7 +184,14 @@ impl Core {
         let generation = self.paging.generation();
         let ends_walk = self.paging.is_last_page(total);
         self.storage.transaction(&mut || {
-            self.storage.upsert(rows, generation)?;
+            match self.calls {
+                PortCalls::Batched => self.storage.upsert(rows, generation)?,
+                PortCalls::Chatty => {
+                    for row in rows {
+                        self.storage.upsert_one(row, generation)?;
+                    }
+                }
+            }
             if ends_walk {
                 self.storage.mark_missing_deleted(generation)?;
             }

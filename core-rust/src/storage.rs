@@ -89,6 +89,10 @@ impl StoragePort for EmbeddedStorage {
         Ok(())
     }
 
+    fn upsert_one(&self, item: &ProductRow, generation: i64) -> Result<(), StorageError> {
+        Ok(upsert_one(&self.connection, item, generation)?)
+    }
+
     fn mark_missing_deleted(&self, generation: i64) -> Result<(), StorageError> {
         self.connection
             .execute(SOFT_DELETE_UNSEEN_BEFORE, [generation])?;
