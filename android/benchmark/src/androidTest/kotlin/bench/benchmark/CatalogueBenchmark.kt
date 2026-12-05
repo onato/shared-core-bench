@@ -3,7 +3,6 @@ package bench.benchmark
 import androidx.benchmark.junit4.BenchmarkRule
 import androidx.benchmark.junit4.measureRepeated
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import bench.core.Query
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -24,8 +23,8 @@ class CatalogueBenchmark {
 
     @Test
     fun page10000RowsBy20() {
-        assertEquals(ROWS, workload.pageThrough(Query()).size)
-        benchmark.measureRepeated { workload.pageThrough(Query()) }
+        assertEquals(ROWS, workload.pageThrough(ALL).size)
+        benchmark.measureRepeated { workload.pageThrough(ALL) }
     }
 
     @Test
@@ -46,7 +45,9 @@ class CatalogueBenchmark {
         const val PAGE_SIZE = 20
         const val SEED = 17L
 
+        const val ALL = ""
+
         // Generated titles are "Product <random number>", so this keeps those whose number starts with 1.
-        val SEARCH = Query(text = "Product 1")
+        const val SEARCH = "Product 1"
     }
 }
