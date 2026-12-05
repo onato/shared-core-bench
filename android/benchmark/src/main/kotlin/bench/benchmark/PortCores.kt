@@ -14,10 +14,10 @@ class PortCores(
     // Core has no close(), so this keeps the port to stop connections piling up across iterations.
     private var port: SqliteStoragePort? = null
 
-    override fun freshCore(): Core {
+    override fun freshCore(): BenchCore {
         close()
         SQLITE_FILES.forEach { File(path + it).delete() }
-        return Core.create(CoreConfig(path), SqliteStoragePort.open(path).also { port = it }, calls)
+        return KmpBenchCore(Core.create(CoreConfig(path), SqliteStoragePort.open(path).also { port = it }, calls))
     }
 
     override fun close() {

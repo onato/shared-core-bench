@@ -21,7 +21,8 @@ help: ## List targets
 bootstrap: ## Install tools and configure the clone
 	uv sync
 	cd core-rust && rustup toolchain install
-	cd core-rust && cargo install cargo-llvm-cov --locked
+	cd core-rust && cargo install cargo-llvm-cov cargo-ndk --locked
+	cd core-rust && rustup target add aarch64-linux-android x86_64-linux-android
 	$(if $(IS_MACOS),brew install xcodegen swiftlint)
 	$(if $(IS_MACOS),cd ios && xcodegen generate --quiet && xcodebuild -resolvePackageDependencies -quiet)
 	git config blame.ignoreRevsFile .git-blame-ignore-revs
@@ -93,7 +94,7 @@ coverage-rust:
 	cd core-rust && cargo llvm-cov report --workspace $(RUST_COVERAGE_FLAGS)
 
 test-android: ## Android app unit and Robolectric tests
-	$(ANDROID_GRADLE) :app:testDebugUnitTest :benchmark:testReleaseUnitTest :fixtures:testDebugUnitTest :storage:testDebugUnitTest
+	$(ANDROID_GRADLE) :app:testDebugUnitTest :benchmark:testReleaseUnitTest :fixtures:testDebugUnitTest :rust:testDebugUnitTest :storage:testDebugUnitTest
 
 test-android-device: ## Instrumented UI tests in fixture mode on ANDROID_SERIAL (not part of make test)
 	@test -n "$(ANDROID_SERIAL)" || { echo "test-android-device: set ANDROID_SERIAL to a simpool lease" >&2; exit 1; }

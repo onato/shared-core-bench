@@ -15,13 +15,13 @@ class EmbeddedCores(
     private var driver: SqlDriver? = null
     private val drivers: DriverFactory = AndroidDrivers(context)
 
-    override fun freshCore(): Core {
+    override fun freshCore(): BenchCore {
         close()
         context.deleteDatabase(DB_NAME)
         val core = Core.create(CoreConfig(dbPath = DB_NAME)) { path -> drivers.open(path).also { driver = it } }
         // The driver opens lazily; reading once creates the schema before any timed ingest.
         core.stats()
-        return core
+        return KmpBenchCore(core)
     }
 
     override fun close() {
