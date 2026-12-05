@@ -53,3 +53,5 @@ e44753dbfaa1f6f37f91481471125f0d0a381caa
 
 # Structural: BenchUITests compiles BenchRun's device context alone (#402)
 7f46e01629a8ba8519123655bbad97ddc60f3d3b
+# Structural: benchmark workloads run on a BenchCore the module owns (#499)
+7d3bb59d3c0bc3328c80487242b1ce5b3404c7de
