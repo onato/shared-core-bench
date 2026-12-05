@@ -1,12 +1,14 @@
 //! What UniFFI exports: the core's own types, declared again as `remote` so the bindings need no
-//! conversions, and a `Core` object that a foreign thread can share.
+//! conversions, a `Core` object that a foreign thread can share, and the `StoragePort` an app
+//! implements to keep the core's data in a database of its own.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::{
-    CategoriesResult, CoreConfig, DetailResult, FetchRequest, IngestResult, PageResult,
-    ProductDetail, ProductSummary, Query, RatingBucket, Sort, StatsResult, StockStatus,
+    CategoriesResult, CoreConfig, CoreStats, DetailResult, FetchRequest, IngestResult, PageResult,
+    PortCalls, ProductDetail, ProductRow, ProductSummary, Query, RatingBucket, Sort, StatsResult,
+    StockStatus,
 };
 
 #[uniffi::remote(Record)]
@@ -151,6 +153,17 @@ impl Core {
 
 #[uniffi::export]
 impl Core {
+    /// A core that sends its statements to the app's `port`, writing each page the way `calls` says.
+    #[uniffi::constructor]
+    pub fn with_port(
+        config: CoreConfig,
+        port: Box<dyn StoragePort>,
+        calls: PortCalls,
+    ) -> Arc<Self> {
+        let core = crate::Core::with_port(config, Box::new(ForeignPort(port)), calls);
+        Arc::new(Core(Mutex::new(core)))
+    }
+
     pub fn next_fetch(&self) -> Option<FetchRequest> {
         self.core().next_fetch()
     }
@@ -177,5 +190,160 @@ impl Core {
 
     pub fn refresh(&self) {
         self.core().refresh()
+    }
+}
+
+#[uniffi::remote(Record)]
+pub struct ProductRow {
+    pub id: i64,
+    pub title: String,
+    pub description: String,
+    pub category: String,
+    pub brand: Option<String>,
+    pub price: f64,
+    pub discount_percentage: f64,
+    pub rating: f64,
+    pub stock: i64,
+    pub thumbnail: String,
+    pub tags: Vec<String>,
+}
+
+#[uniffi::remote(Record)]
+pub struct CoreStats {
+    pub product_count: u64,
+    pub deleted_count: u64,
+}
+
+#[uniffi::remote(Enum)]
+pub enum PortCalls {
+    Batched,
+    Chatty,
+}
+
+/// `crate::StorageError` as UniFFI carries it: an error crosses only as an enum.
+#[derive(Debug, PartialEq, uniffi::Error)]
+pub enum StorageError {
+    Failed { message: String },
+}
+
+impl std::fmt::Display for StorageError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let StorageError::Failed { message } = self;
+        f.write_str(message)
+    }
+}
+
+impl From<StorageError> for crate::StorageError {
+    fn from(StorageError::Failed { message }: StorageError) -> Self {
+        crate::StorageError { message }
+    }
+}
+
+impl From<crate::StorageError> for StorageError {
+    fn from(crate::StorageError { message }: crate::StorageError) -> Self {
+        StorageError::Failed { message }
+    }
+}
+
+impl From<uniffi::UnexpectedUniFFICallbackError> for StorageError {
+    fn from(error: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        StorageError::Failed {
+            message: error.reason,
+        }
+    }
+}
+
+/// Storage the app owns, implemented in the app's language; `crate::StoragePort` says what each
+/// method does.
+#[uniffi::export(callback_interface)]
+pub trait StoragePort: Send + Sync {
+    /// Runs `block` inside a transaction, by calling its `run` once before committing.
+    fn transaction(&self, block: Arc<TransactionBlock>) -> Result<(), StorageError>;
+    fn upsert(&self, items: Vec<ProductRow>, generation: i64) -> Result<(), StorageError>;
+    fn upsert_one(&self, item: ProductRow, generation: i64) -> Result<(), StorageError>;
+    fn mark_missing_deleted(&self, generation: i64) -> Result<(), StorageError>;
+    fn query(
+        &self,
+        query: Query,
+        cursor: Option<i64>,
+        limit: u32,
+    ) -> Result<Vec<ProductSummary>, StorageError>;
+    fn get(&self, id: i64) -> Result<Option<ProductDetail>, StorageError>;
+    fn categories(&self) -> Result<Vec<String>, StorageError>;
+    fn stats(&self) -> Result<CoreStats, StorageError>;
+}
+
+type Block<'a> = dyn FnMut() -> Result<(), crate::StorageError> + 'a;
+
+/// A block borrowed from the core for the length of one `transaction` call, with its lifetime erased
+/// so a foreign object can hold it.
+struct BorrowedBlock(*mut Block<'static>);
+
+// SAFETY: the pointer is dereferenced only under `TransactionBlock`'s mutex, while the core's thread
+// is blocked inside the `transaction` call that lent it.
+unsafe impl Send for BorrowedBlock {}
+
+/// The writes one `ingest` makes, lent to the foreign port's `transaction`. UniFFI objects outlive
+/// any borrow, so the block is lent as a pointer that `ForeignPort::transaction` takes back before
+/// it returns; a `run` after that fails instead of reaching a dangling block.
+#[derive(uniffi::Object)]
+pub struct TransactionBlock(Mutex<Option<BorrowedBlock>>);
+
+impl TransactionBlock {
+    fn slot(&self) -> MutexGuard<'_, Option<BorrowedBlock>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[uniffi::export]
+impl TransactionBlock {
+    pub fn run(&self) -> Result<(), StorageError> {
+        match self.slot().as_mut() {
+            // SAFETY: a block in the slot is still borrowed by the `transaction` call that lent it.
+            Some(block) => unsafe { (*block.0)() }.map_err(StorageError::from),
+            None => Err(StorageError::Failed {
+                message: "the transaction this block belongs to is over".into(),
+            }),
+        }
+    }
+}
+
+/// The core's `StoragePort` over the app's.
+struct ForeignPort(Box<dyn StoragePort>);
+
+impl crate::StoragePort for ForeignPort {
+    fn transaction(&self, block: &mut Block<'_>) -> Result<(), crate::StorageError> {
+        // SAFETY: only the lifetime changes, and the pointer is taken back below, before the borrow ends.
+        let erased = unsafe { std::mem::transmute::<&mut Block<'_>, *mut Block<'static>>(block) };
+        let lent = Arc::new(TransactionBlock(Mutex::new(Some(BorrowedBlock(erased)))));
+        let result = self.0.transaction(Arc::clone(&lent));
+        lent.slot().take();
+        result.map_err(Into::into)
+    }
+    fn upsert(&self, items: &[ProductRow], generation: i64) -> Result<(), crate::StorageError> {
+        Ok(self.0.upsert(items.to_vec(), generation)?)
+    }
+    fn upsert_one(&self, item: &ProductRow, generation: i64) -> Result<(), crate::StorageError> {
+        Ok(self.0.upsert_one(item.clone(), generation)?)
+    }
+    fn mark_missing_deleted(&self, generation: i64) -> Result<(), crate::StorageError> {
+        Ok(self.0.mark_missing_deleted(generation)?)
+    }
+    fn query(
+        &self,
+        query: &Query,
+        cursor: Option<i64>,
+        limit: u32,
+    ) -> Result<Vec<ProductSummary>, crate::StorageError> {
+        Ok(self.0.query(query.clone(), cursor, limit)?)
+    }
+    fn get(&self, id: i64) -> Result<Option<ProductDetail>, crate::StorageError> {
+        Ok(self.0.get(id)?)
+    }
+    fn categories(&self) -> Result<Vec<String>, crate::StorageError> {
+        Ok(self.0.categories()?)
+    }
+    fn stats(&self) -> Result<CoreStats, crate::StorageError> {
+        Ok(self.0.stats()?)
     }
 }
