@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension, Row, Transaction};
 
 use crate::product::{
@@ -41,14 +42,6 @@ const INSERT_TAG: &str = "INSERT INTO product_tag (product_id, position, tag) VA
 const BY_ID: &str = "
 SELECT id, title, description, category, brand, price, discount_percentage, discounted_price, rating, stock, thumbnail
 FROM product WHERE id = ? AND deleted = 0";
-const PAGE_BY_ID: &str = "
-SELECT id, title, price, discounted_price, rating, thumbnail
-FROM product WHERE deleted = 0 AND (?1 IS NULL OR id > ?1)
-  AND (?3 IS NULL OR title LIKE ?3 ESCAPE '\\' OR brand LIKE ?3 ESCAPE '\\')
-  AND (?4 IS NULL OR category = ?4)
-  AND (?5 IS NULL OR discounted_price >= ?5)
-  AND (?6 IS NULL OR discounted_price <= ?6)
-ORDER BY id LIMIT ?2";
 const CATEGORIES: &str =
     "SELECT DISTINCT category FROM product WHERE deleted = 0 ORDER BY category";
 const TAGS_OF: &str = "SELECT tag FROM product_tag WHERE product_id = ? ORDER BY position";
@@ -100,8 +93,25 @@ impl EmbeddedStorage {
         cursor: Option<i64>,
         limit: u32,
     ) -> rusqlite::Result<Vec<ProductSummary>> {
-        let sql = match query.sort {
-            Sort::Id => PAGE_BY_ID,
+        let key = sort_key(&query.sort);
+        let cursor_key = match (cursor, &query.sort) {
+            (None, _) => None,
+            (Some(id), Sort::Id) => Some(Value::Integer(id)),
+            (Some(id), _) => {
+                let Some(stored) = self
+                    .connection
+                    .query_row(
+                        &format!("SELECT {key} FROM product WHERE id = ?"),
+                        [id],
+                        |row| row.get(0),
+                    )
+                    .optional()?
+                else {
+                    // Only a stored product's id places a cursor in a key sort.
+                    return Ok(Vec::new());
+                };
+                Some(stored)
+            }
         };
         let filters = params![
             cursor,
@@ -110,9 +120,10 @@ impl EmbeddedStorage {
             query.category,
             query.min_price,
             query.max_price,
+            cursor_key,
         ];
         self.connection
-            .prepare(sql)?
+            .prepare(&page_sql(key))?
             .query_map(filters, read_summary)?
             .collect()
     }
@@ -134,6 +145,30 @@ impl EmbeddedStorage {
         };
         Ok((count(COUNT)?, count(DELETED_COUNT)?))
     }
+}
+
+/// The SQL expression `sort` orders by, ascending; ties order by id.
+fn sort_key(sort: &Sort) -> &'static str {
+    match sort {
+        Sort::Id => "id",
+        Sort::PriceAsc => "discounted_price",
+        Sort::PriceDesc => "-discounted_price",
+        Sort::RatingDesc => "-rating",
+    }
+}
+
+/// A page ordered by `sort_key` then id, starting after the row whose key and id are `?7` and `?1`.
+fn page_sql(sort_key: &str) -> String {
+    format!(
+        "
+SELECT id, title, price, discounted_price, rating, thumbnail
+FROM product WHERE deleted = 0 AND (?1 IS NULL OR ({sort_key}, id) > (?7, ?1))
+  AND (?3 IS NULL OR title LIKE ?3 ESCAPE '\\' OR brand LIKE ?3 ESCAPE '\\')
+  AND (?4 IS NULL OR category = ?4)
+  AND (?5 IS NULL OR discounted_price >= ?5)
+  AND (?6 IS NULL OR discounted_price <= ?6)
+ORDER BY {sort_key}, id LIMIT ?2"
+    )
 }
 
 /// A `LIKE` pattern matching `text` anywhere, with its wildcards taken literally.

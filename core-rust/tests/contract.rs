@@ -4,7 +4,7 @@ use contract_runner::{run_all, ContractCore};
 use serde_json::{json, Value};
 use shared_core::{
     CategoriesResult, Core, CoreConfig, DetailResult, IngestResult, PageResult, ProductDetail,
-    ProductSummary, Query, RatingBucket, StatsResult, StockStatus,
+    ProductSummary, Query, RatingBucket, Sort, StatsResult, StockStatus,
 };
 
 /// Maps the contract's JSON onto the Rust core: the twin of core-kmp's `KmpContractCore`.
@@ -43,7 +43,12 @@ fn query(args: &Value) -> Query {
         category: text("category"),
         min_price: args["minPrice"].as_f64(),
         max_price: args["maxPrice"].as_f64(),
-        ..Query::default()
+        sort: match args["sort"].as_str() {
+            Some("price-asc") => Sort::PriceAsc,
+            Some("price-desc") => Sort::PriceDesc,
+            Some("rating-desc") => Sort::RatingDesc,
+            _ => Sort::Id,
+        },
     }
 }
 

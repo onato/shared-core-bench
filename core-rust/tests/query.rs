@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use shared_core::{Core, CoreConfig, IngestResult, PageResult, Query};
+use shared_core::{Core, CoreConfig, IngestResult, PageResult, Query, Sort};
 
 fn core_holding(titles: &[&str]) -> Core {
     let mut core = Core::open(
@@ -55,4 +55,21 @@ fn a_backslash_in_the_search_text_matches_only_a_literal_backslash() {
     let core = core_holding(&[r"a\b", "ab"]);
 
     assert_eq!(titles_matching(&core, r"a\b"), vec![r"a\b"]);
+}
+
+#[test]
+fn a_price_sorted_page_after_a_cursor_that_is_not_a_stored_id_is_empty() {
+    let core = core_holding(&["Red Lipstick", "Red Nail Polish"]);
+    let query = Query {
+        sort: Sort::PriceAsc,
+        ..Query::default()
+    };
+
+    assert_eq!(
+        core.page(&query, Some(99), 20),
+        PageResult::Page {
+            items: vec![],
+            next_cursor: None
+        }
+    );
 }

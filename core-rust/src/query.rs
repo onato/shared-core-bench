@@ -11,9 +11,14 @@ pub struct Query {
     pub max_price: Option<f64>,
 }
 
-/// The order a page lists products in.
+/// The order a page lists products in; ties order by ascending id.
 #[derive(Debug, Default, PartialEq)]
 pub enum Sort {
     #[default]
     Id,
+    /// By discounted price, lowest first.
+    PriceAsc,
+    /// By discounted price, highest first.
+    PriceDesc,
+    RatingDesc,
 }
