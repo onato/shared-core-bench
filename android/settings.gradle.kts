@@ -22,4 +22,4 @@ includeBuild("../core-kmp") {
     }
 }
 
-include(":app", ":benchmark", ":fixtures", ":macrobenchmark", ":storage", ":uitest")
+include(":app", ":benchmark", ":fixtures", ":macrobenchmark", ":rust", ":storage", ":uitest")

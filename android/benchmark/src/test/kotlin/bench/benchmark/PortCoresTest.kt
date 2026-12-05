@@ -1,10 +1,8 @@
 package bench.benchmark
 
-import bench.core.CoreStats
-import bench.core.IngestResult
 import bench.core.PortCalls
-import bench.core.StatsResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
@@ -16,14 +14,14 @@ class PortCoresTest {
     @Test
     fun ingestOnTheBatchedPortAcceptsEveryGeneratedProduct() {
         IngestWorkload(PortCores(path, PortCalls.BATCHED), count = 3, seed = 1).use { workload ->
-            assertEquals(IngestResult.Decoded(accepted = 3, rejected = 0), workload.ingestInto(workload.freshCore()))
+            assertEquals(3, workload.ingestInto(workload.freshCore()))
         }
     }
 
     @Test
     fun ingestOnTheChattyPortAcceptsEveryGeneratedProduct() {
         IngestWorkload(PortCores(path, PortCalls.CHATTY), count = 3, seed = 1).use { workload ->
-            assertEquals(IngestResult.Decoded(accepted = 3, rejected = 0), workload.ingestInto(workload.freshCore()))
+            assertEquals(3, workload.ingestInto(workload.freshCore()))
         }
     }
 
@@ -32,7 +30,10 @@ class PortCoresTest {
         IngestWorkload(PortCores(path, PortCalls.BATCHED), count = 3, seed = 1).use { workload ->
             workload.ingestInto(workload.freshCore())
 
-            assertEquals(StatsResult.Stats(CoreStats(productCount = 0, deletedCount = 0)), workload.freshCore().stats())
+            assertEquals(
+                BenchPage(ids = emptyList(), nextCursor = null),
+                workload.freshCore().page(null, size = 1, search = ""),
+            )
         }
     }
 
@@ -42,7 +43,7 @@ class PortCoresTest {
             val earlier = cores.freshCore()
             cores.freshCore()
 
-            assertEquals(StatsResult.StorageFailed, earlier.stats())
+            assertThrows(RuntimeException::class.java) { earlier.page(null, size = 1, search = "") }
         }
     }
 }
