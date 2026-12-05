@@ -1,4 +1,5 @@
 pub mod boundary;
+pub mod ffi;
 mod ingest;
 mod product;
 mod query;
@@ -199,3 +200,5 @@ impl Core {
         })
     }
 }
+
+uniffi::setup_scaffolding!();

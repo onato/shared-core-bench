@@ -25,7 +25,7 @@ pub enum PortCalls {
 /// asks the port to run statements. Every method fails by returning a `StorageError`, never by
 /// panicking; `transaction` rolls back everything the block wrote and returns the error when the
 /// block returns one or the commit fails.
-pub trait StoragePort {
+pub trait StoragePort: Send {
     /// `block` is a `dyn FnMut` rather than a generic closure so a UniFFI callback interface can carry it.
     fn transaction(
         &self,
