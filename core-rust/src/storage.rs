@@ -37,6 +37,7 @@ INSERT OR REPLACE INTO product (
     id, title, description, category, brand, price, discount_percentage, discounted_price, rating, stock, thumbnail,
     seen_generation, deleted
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)";
+const SOFT_DELETE_UNSEEN_BEFORE: &str = "UPDATE product SET deleted = 1 WHERE seen_generation < ?";
 const DELETE_TAGS_OF: &str = "DELETE FROM product_tag WHERE product_id = ?";
 const INSERT_TAG: &str = "INSERT INTO product_tag (product_id, position, tag) VALUES (?, ?, ?)";
 const BY_ID: &str = "
@@ -60,11 +61,20 @@ impl EmbeddedStorage {
         Ok(EmbeddedStorage { connection })
     }
 
-    /// Upserts `rows` by id in one transaction, replacing their tags.
-    pub(crate) fn upsert(&mut self, rows: &[ProductRow]) -> rusqlite::Result<()> {
+    /// Upserts `rows` by id as seen by walk `generation`, replacing their tags. When the page
+    /// `ends_walk`, every product that walk didn't return is soft-deleted in the same transaction.
+    pub(crate) fn upsert(
+        &mut self,
+        rows: &[ProductRow],
+        generation: i64,
+        ends_walk: bool,
+    ) -> rusqlite::Result<()> {
         let transaction = self.connection.transaction()?;
         for row in rows {
-            upsert_one(&transaction, row)?;
+            upsert_one(&transaction, row, generation)?;
+        }
+        if ends_walk {
+            transaction.execute(SOFT_DELETE_UNSEEN_BEFORE, [generation])?;
         }
         transaction.commit()
     }
@@ -213,7 +223,11 @@ fn read_detail(row: &Row) -> rusqlite::Result<ProductDetail> {
     })
 }
 
-fn upsert_one(transaction: &Transaction, row: &ProductRow) -> rusqlite::Result<()> {
+fn upsert_one(
+    transaction: &Transaction,
+    row: &ProductRow,
+    generation: i64,
+) -> rusqlite::Result<()> {
     transaction.execute(
         UPSERT,
         params![
@@ -228,7 +242,7 @@ fn upsert_one(transaction: &Transaction, row: &ProductRow) -> rusqlite::Result<(
             row.rating,
             row.stock,
             row.thumbnail,
-            0,
+            generation,
         ],
     )?;
     transaction.execute(DELETE_TAGS_OF, [row.id])?;
