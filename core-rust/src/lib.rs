@@ -1,11 +1,13 @@
+pub mod boundary;
 mod ingest;
 mod product;
 mod remote_paging;
 mod storage;
+pub mod workloads;
 
 use std::path::Path;
 
-pub use product::{ProductDetail, RatingBucket, StockStatus};
+pub use product::{ProductDetail, ProductSummary, RatingBucket, StockStatus};
 use remote_paging::RemotePaging;
 use storage::EmbeddedStorage;
 

@@ -45,6 +45,17 @@ fn strings(field: &Value) -> Option<Vec<String>> {
         .collect()
 }
 
+/// A product as a list shows it.
+#[derive(Debug, PartialEq)]
+pub struct ProductSummary {
+    pub id: i64,
+    pub title: String,
+    pub price: f64,
+    pub discounted_price: f64,
+    pub rating: f64,
+    pub thumbnail: String,
+}
+
 /// A stored product with the fields `detail` derives from it.
 #[derive(Debug, PartialEq)]
 pub struct ProductDetail {
