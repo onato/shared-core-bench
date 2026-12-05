@@ -1,18 +1,18 @@
 use serde_json::{Map, Value};
 
 /// A product as the store takes it in.
-pub(crate) struct ProductRow {
-    pub(crate) id: i64,
-    pub(crate) title: String,
-    pub(crate) description: String,
-    pub(crate) category: String,
-    pub(crate) brand: Option<String>,
-    pub(crate) price: f64,
-    pub(crate) discount_percentage: f64,
-    pub(crate) rating: f64,
-    pub(crate) stock: i64,
-    pub(crate) thumbnail: String,
-    pub(crate) tags: Vec<String>,
+pub struct ProductRow {
+    pub id: i64,
+    pub title: String,
+    pub description: String,
+    pub category: String,
+    pub brand: Option<String>,
+    pub price: f64,
+    pub discount_percentage: f64,
+    pub rating: f64,
+    pub stock: i64,
+    pub thumbnail: String,
+    pub tags: Vec<String>,
 }
 
 /// The product `item` holds, or `None` when it breaks a rule `ingest` validates by.

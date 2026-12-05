@@ -1,28 +1,37 @@
+mod support;
+
 use std::path::Path;
 
 use contract_runner::{run_all, ContractCore};
 use serde_json::{json, Value};
 use shared_core::{
-    Core, CoreConfig, DetailResult, IngestResult, ProductDetail, RatingBucket, StatsResult,
-    StockStatus,
+    CategoriesResult, Core, CoreConfig, DetailResult, IngestResult, PageResult, PortCalls,
+    ProductDetail, ProductSummary, Query, RatingBucket, Sort, StatsResult, StockStatus,
 };
+use support::rusqlite_test_port;
 
 /// Maps the contract's JSON onto the Rust core: the twin of core-kmp's `KmpContractCore`.
 struct RustContractCore {
     core: Core,
 }
 
+fn config() -> CoreConfig {
+    CoreConfig {
+        base_url: "https://dummyjson.com/products".into(),
+        page_size: 20,
+    }
+}
+
 impl RustContractCore {
-    fn new() -> Self {
+    fn embedded() -> Self {
         RustContractCore {
-            core: Core::open(
-                Path::new(":memory:"),
-                CoreConfig {
-                    base_url: "https://dummyjson.com/products".into(),
-                    page_size: 20,
-                },
-            )
-            .expect("an in-memory database opens"),
+            core: Core::open(Path::new(":memory:"), config()).expect("an in-memory database opens"),
+        }
+    }
+
+    fn on_port(calls: PortCalls) -> Self {
+        RustContractCore {
+            core: Core::with_port(config(), rusqlite_test_port(), calls),
         }
     }
 }
@@ -31,8 +40,32 @@ fn error_result(code: &str) -> Value {
     json!({ "error": code })
 }
 
-fn not_implemented() -> Value {
-    error_result("not-implemented")
+/// A page's query; older cases omit it or any of its fields.
+fn query(args: &Value) -> Query {
+    let text = |field: &str| args[field].as_str().map(String::from);
+    Query {
+        text: text("text"),
+        category: text("category"),
+        min_price: args["minPrice"].as_f64(),
+        max_price: args["maxPrice"].as_f64(),
+        sort: match args["sort"].as_str() {
+            Some("price-asc") => Sort::PriceAsc,
+            Some("price-desc") => Sort::PriceDesc,
+            Some("rating-desc") => Sort::RatingDesc,
+            _ => Sort::Id,
+        },
+    }
+}
+
+fn summary_json(summary: ProductSummary) -> Value {
+    json!({
+        "id": summary.id,
+        "title": summary.title,
+        "price": summary.price,
+        "discountedPrice": summary.discounted_price,
+        "rating": summary.rating,
+        "thumbnail": summary.thumbnail,
+    })
 }
 
 fn detail_json(detail: ProductDetail) -> Value {
@@ -80,8 +113,18 @@ impl ContractCore for RustContractCore {
             IngestResult::StorageFailed => error_result("storage-failed"),
         }
     }
-    fn page(&mut self, _args: &Value) -> Value {
-        not_implemented()
+    fn page(&mut self, args: &Value) -> Value {
+        let cursor = args["cursor"].as_i64();
+        let size = args["size"].as_i64().expect("an integer size");
+        let size = i32::try_from(size).expect("a size that fits an i32");
+        match self.core.page(&query(&args["query"]), cursor, size) {
+            PageResult::Page { items, next_cursor } => json!({
+                "items": items.into_iter().map(summary_json).collect::<Vec<_>>(),
+                "nextCursor": next_cursor,
+            }),
+            PageResult::InvalidSize => error_result("invalid-page-size"),
+            PageResult::StorageFailed => error_result("storage-failed"),
+        }
     }
     fn next_fetch(&mut self, _args: &Value) -> Value {
         match self.core.next_fetch() {
@@ -107,22 +150,40 @@ impl ContractCore for RustContractCore {
         }
     }
     fn refresh(&mut self, _args: &Value) -> Value {
-        not_implemented()
+        self.core.refresh();
+        Value::Null
     }
     fn categories(&mut self, _args: &Value) -> Value {
-        not_implemented()
+        match self.core.categories() {
+            CategoriesResult::Categories(names) => json!(names),
+            CategoriesResult::StorageFailed => error_result("storage-failed"),
+        }
+    }
+}
+
+fn assert_cases_pass(new_core: impl FnMut() -> RustContractCore) {
+    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let result = run_all(
+        &crate_dir.join("../contract/cases"),
+        &crate_dir.join("contract-pending"),
+        new_core,
+    );
+    if let Err(failures) = result {
+        panic!("{failures}");
     }
 }
 
 #[test]
 fn every_contract_case_passes_but_the_pending_ones() {
-    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let result = run_all(
-        &crate_dir.join("../contract/cases"),
-        &crate_dir.join("contract-pending"),
-        RustContractCore::new,
-    );
-    if let Err(failures) = result {
-        panic!("{failures}");
-    }
+    assert_cases_pass(RustContractCore::embedded);
+}
+
+#[test]
+fn every_contract_case_passes_on_the_batched_storage_port() {
+    assert_cases_pass(|| RustContractCore::on_port(PortCalls::Batched));
+}
+
+#[test]
+fn every_contract_case_passes_on_the_chatty_storage_port() {
+    assert_cases_pass(|| RustContractCore::on_port(PortCalls::Chatty));
 }
