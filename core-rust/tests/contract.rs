@@ -2,7 +2,10 @@ use std::path::Path;
 
 use contract_runner::{run_all, ContractCore};
 use serde_json::{json, Value};
-use shared_core::{Core, CoreConfig, IngestResult, StatsResult};
+use shared_core::{
+    Core, CoreConfig, DetailResult, IngestResult, ProductDetail, RatingBucket, StatsResult,
+    StockStatus,
+};
 
 /// Maps the contract's JSON onto the Rust core: the twin of core-kmp's `KmpContractCore`.
 struct RustContractCore {
@@ -32,6 +35,34 @@ fn not_implemented() -> Value {
     error_result("not-implemented")
 }
 
+fn detail_json(detail: ProductDetail) -> Value {
+    json!({
+        "id": detail.id,
+        "title": detail.title,
+        "description": detail.description,
+        "category": detail.category,
+        "brand": detail.brand,
+        "price": detail.price,
+        "discountPercentage": detail.discount_percentage,
+        "discountedPrice": detail.discounted_price,
+        "rating": detail.rating,
+        "ratingBucket": match detail.rating_bucket {
+            RatingBucket::Excellent => "excellent",
+            RatingBucket::Good => "good",
+            RatingBucket::Fair => "fair",
+            RatingBucket::Poor => "poor",
+        },
+        "stock": detail.stock,
+        "stockStatus": match detail.stock_status {
+            StockStatus::InStock => "in-stock",
+            StockStatus::LowStock => "low-stock",
+            StockStatus::OutOfStock => "out-of-stock",
+        },
+        "thumbnail": detail.thumbnail,
+        "tags": detail.tags,
+    })
+}
+
 impl ContractCore for RustContractCore {
     fn ingest(&mut self, args: &Value) -> Value {
         let request_id = args["requestId"].as_u64().expect("an integer requestId");
@@ -58,8 +89,13 @@ impl ContractCore for RustContractCore {
             None => Value::Null,
         }
     }
-    fn detail(&mut self, _args: &Value) -> Value {
-        not_implemented()
+    fn detail(&mut self, args: &Value) -> Value {
+        let id = args["id"].as_i64().expect("an integer id");
+        match self.core.detail(id) {
+            DetailResult::Found(detail) => detail_json(detail),
+            DetailResult::NotFound => Value::Null,
+            DetailResult::StorageFailed => error_result("storage-failed"),
+        }
     }
     fn stats(&mut self, _args: &Value) -> Value {
         match self.core.stats() {

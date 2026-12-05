@@ -5,6 +5,7 @@ mod storage;
 
 use std::path::Path;
 
+pub use product::{ProductDetail, RatingBucket, StockStatus};
 use remote_paging::RemotePaging;
 use storage::EmbeddedStorage;
 
@@ -39,6 +40,13 @@ pub enum StatsResult {
         product_count: u64,
         deleted_count: u64,
     },
+    StorageFailed,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum DetailResult {
+    Found(ProductDetail),
+    NotFound,
     StorageFailed,
 }
 
@@ -91,6 +99,14 @@ impl Core {
                 deleted_count,
             },
             Err(_) => StatsResult::StorageFailed,
+        }
+    }
+
+    pub fn detail(&self, id: i64) -> DetailResult {
+        match self.storage.detail(id) {
+            Ok(Some(detail)) => DetailResult::Found(detail),
+            Ok(None) => DetailResult::NotFound,
+            Err(_) => DetailResult::StorageFailed,
         }
     }
 }

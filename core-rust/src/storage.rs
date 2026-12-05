@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use rusqlite::{params, Connection, Transaction};
+use rusqlite::{params, Connection, OptionalExtension, Row, Transaction};
 
-use crate::product::ProductRow;
+use crate::product::{discounted_price, ProductDetail, ProductRow, RatingBucket, StockStatus};
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS product (
@@ -35,6 +35,10 @@ INSERT OR REPLACE INTO product (
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)";
 const DELETE_TAGS_OF: &str = "DELETE FROM product_tag WHERE product_id = ?";
 const INSERT_TAG: &str = "INSERT INTO product_tag (product_id, position, tag) VALUES (?, ?, ?)";
+const BY_ID: &str = "
+SELECT id, title, description, category, brand, price, discount_percentage, discounted_price, rating, stock, thumbnail
+FROM product WHERE id = ? AND deleted = 0";
+const TAGS_OF: &str = "SELECT tag FROM product_tag WHERE product_id = ? ORDER BY position";
 const COUNT: &str = "SELECT count(*) FROM product";
 const DELETED_COUNT: &str = "SELECT count(*) FROM product WHERE deleted = 1";
 
@@ -59,6 +63,23 @@ impl EmbeddedStorage {
         transaction.commit()
     }
 
+    /// The stored product with `id`, or `None` when there is none or it is soft-deleted.
+    pub(crate) fn detail(&self, id: i64) -> rusqlite::Result<Option<ProductDetail>> {
+        let Some(mut detail) = self
+            .connection
+            .query_row(BY_ID, [id], read_detail)
+            .optional()?
+        else {
+            return Ok(None);
+        };
+        detail.tags = self
+            .connection
+            .prepare(TAGS_OF)?
+            .query_map([id], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(Some(detail))
+    }
+
     /// How many products are stored, and how many of them are soft-deleted.
     pub(crate) fn counts(&self) -> rusqlite::Result<(u64, u64)> {
         let count = |sql| {
@@ -68,6 +89,27 @@ impl EmbeddedStorage {
         };
         Ok((count(COUNT)?, count(DELETED_COUNT)?))
     }
+}
+
+fn read_detail(row: &Row) -> rusqlite::Result<ProductDetail> {
+    let rating = row.get("rating")?;
+    let stock = row.get("stock")?;
+    Ok(ProductDetail {
+        id: row.get("id")?,
+        title: row.get("title")?,
+        description: row.get("description")?,
+        category: row.get("category")?,
+        brand: row.get("brand")?,
+        price: row.get("price")?,
+        discount_percentage: row.get("discount_percentage")?,
+        discounted_price: row.get("discounted_price")?,
+        rating,
+        rating_bucket: RatingBucket::of(rating),
+        stock,
+        stock_status: StockStatus::of(stock),
+        thumbnail: row.get("thumbnail")?,
+        tags: Vec::new(),
+    })
 }
 
 fn upsert_one(transaction: &Transaction, row: &ProductRow) -> rusqlite::Result<()> {
@@ -81,8 +123,7 @@ fn upsert_one(transaction: &Transaction, row: &ProductRow) -> rusqlite::Result<(
             row.brand,
             row.price,
             row.discount_percentage,
-            // The discounted price until #423 derives it.
-            row.price,
+            discounted_price(row.price, row.discount_percentage),
             row.rating,
             row.stock,
             row.thumbnail,
