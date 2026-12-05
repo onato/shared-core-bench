@@ -22,3 +22,11 @@ Standards findings.
 
 A new `coverage-exclusions` entry must fit a category `CODING_STANDARDS.md` → Coverage allows,
 and be named in the PR body. Otherwise it is a **hard** finding.
+
+## Gates
+
+What passing lint and coverage means lives in the gate files, which the owner approves:
+`gates.mk` and `android/build-logic/src/main/kotlin/coverage-gate.gradle.kts`. The `Makefile`
+and the build files only wire them in. A lint flag, a coverage threshold or a coverage filter
+set or loosened anywhere else, such as a `--fail-under` or `-A` in a `Makefile` recipe or a
+`kover { verify { … } }` block in a module's build file, is a **hard** finding.
