@@ -3,7 +3,6 @@ package bench.benchmark
 import androidx.benchmark.junit4.BenchmarkRule
 import androidx.benchmark.junit4.measureRepeated
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import bench.core.IngestResult
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +27,7 @@ class IngestBenchmark {
 
     private fun measure(products: Int) =
         IngestWorkload(cores, products, SEED).use { workload ->
-            assertEquals(IngestResult.Decoded(products, rejected = 0), workload.ingestInto(workload.freshCore()))
+            assertEquals(products, workload.ingestInto(workload.freshCore()))
             benchmark.measureRepeated {
                 val core = runWithMeasurementDisabled { workload.freshCore() }
                 workload.ingestInto(core)

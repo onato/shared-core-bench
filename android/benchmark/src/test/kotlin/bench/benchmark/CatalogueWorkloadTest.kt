@@ -1,6 +1,5 @@
 package bench.benchmark
 
-import bench.core.Query
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -18,11 +17,11 @@ class CatalogueWorkloadTest {
 
     @Test
     fun pagingWithoutAFilterVisitsEveryRowOnceInIdOrder() {
-        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), workload.pageThrough(Query()))
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), workload.pageThrough(search = ""))
     }
 
     @Test
     fun aSearchReadsOnlyTheFirstPage() {
-        assertEquals(listOf(1L, 2L), workload.firstPage(Query(text = "Product")))
+        assertEquals(listOf(1L, 2L), workload.firstPage(search = "Product"))
     }
 }
