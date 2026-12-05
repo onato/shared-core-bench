@@ -2,6 +2,7 @@
 
 import io
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -33,12 +34,37 @@ def test_a_change_under_core_kmp_reaches_every_leg_but_rust():
     assert legs(["core-kmp/src/commonMain/sq.kt"]) == ["scripts", "kmp", "android", "ios"]
 
 
-def test_reads_paths_one_per_line_and_prints_the_legs_on_one_line():
+def git(*args):
+    subprocess.run(["git", *args], check=True, capture_output=True)
+
+
+def commit(path):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(path)
+    git("add", path)
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", path)
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    git("init", "-q")
+    return tmp_path
+
+
+def test_prints_the_legs_of_committed_and_untracked_changes_since_the_base(repo):
+    base = commit("ISSUES.md")
+    commit("ios/project.yml")
+    Path("core-rust").mkdir()
+    Path("core-rust/lib.rs").write_text("")
     out = io.StringIO()
 
-    main(io.StringIO("ISSUES.md\nios/project.yml\n"), out)
+    main(["--base", base], out)
 
-    assert out.getvalue() == "scripts ios\n"
+    assert out.getvalue() == "scripts ios rust\n"
 
 
 def test_every_leg_make_test_runs_is_mapped_so_check_changed_cannot_skip_it():
@@ -47,3 +73,14 @@ def test_every_leg_make_test_runs_is_mapped_so_check_changed_cannot_skip_it():
     make_legs = set(re.findall(r"\btest-([a-z]+)\b", test_target)) - {"scripts"}
 
     assert make_legs - REACHED_BY.keys() == set()
+
+
+def test_without_a_merge_base_stops_and_names_git_fetch_instead_of_checking_only_scripts(repo):
+    git("checkout", "-q", "--orphan", "unrelated")
+    unrelated = commit("SPEC.md")
+    git("checkout", "-q", "--orphan", "branch")
+    git("rm", "-rqf", ".")
+    commit("ISSUES.md")
+
+    with pytest.raises(SystemExit, match=f"no merge-base with {unrelated}; run `git fetch origin`"):
+        main(["--base", unrelated], io.StringIO())
