@@ -1,7 +1,4 @@
 categories-leaves-out-a-category-whose-products-are-all-soft-deleted
-page-sort-paging-across-equal-sort-keys-has-no-overlap-or-gap
-page-sort-price-asc-orders-by-discounted-price-then-id
-page-sort-price-desc-and-rating-desc-order-downwards-ties-by-ascending-id
 refresh-a-deleted-product-the-api-returns-again-reappears
 refresh-restarts-the-remote-walk-at-skip-zero
 refresh-soft-deletes-products-a-completed-walk-did-not-see
