@@ -1,6 +1,7 @@
 rootProject.name = "android"
 
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         google()
         mavenCentral()
