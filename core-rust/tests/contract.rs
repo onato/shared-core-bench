@@ -1,3 +1,5 @@
+mod support;
+
 use std::path::Path;
 
 use contract_runner::{run_all, ContractCore};
@@ -6,23 +8,30 @@ use shared_core::{
     CategoriesResult, Core, CoreConfig, DetailResult, IngestResult, PageResult, ProductDetail,
     ProductSummary, Query, RatingBucket, Sort, StatsResult, StockStatus,
 };
+use support::rusqlite_test_port;
 
 /// Maps the contract's JSON onto the Rust core: the twin of core-kmp's `KmpContractCore`.
 struct RustContractCore {
     core: Core,
 }
 
+fn config() -> CoreConfig {
+    CoreConfig {
+        base_url: "https://dummyjson.com/products".into(),
+        page_size: 20,
+    }
+}
+
 impl RustContractCore {
-    fn new() -> Self {
+    fn embedded() -> Self {
         RustContractCore {
-            core: Core::open(
-                Path::new(":memory:"),
-                CoreConfig {
-                    base_url: "https://dummyjson.com/products".into(),
-                    page_size: 20,
-                },
-            )
-            .expect("an in-memory database opens"),
+            core: Core::open(Path::new(":memory:"), config()).expect("an in-memory database opens"),
+        }
+    }
+
+    fn on_port() -> Self {
+        RustContractCore {
+            core: Core::with_port(config(), rusqlite_test_port()),
         }
     }
 }
@@ -152,15 +161,24 @@ impl ContractCore for RustContractCore {
     }
 }
 
-#[test]
-fn every_contract_case_passes_but_the_pending_ones() {
+fn assert_cases_pass(new_core: impl FnMut() -> RustContractCore) {
     let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let result = run_all(
         &crate_dir.join("../contract/cases"),
         &crate_dir.join("contract-pending"),
-        RustContractCore::new,
+        new_core,
     );
     if let Err(failures) = result {
         panic!("{failures}");
     }
+}
+
+#[test]
+fn every_contract_case_passes_but_the_pending_ones() {
+    assert_cases_pass(RustContractCore::embedded);
+}
+
+#[test]
+fn every_contract_case_passes_on_the_batched_storage_port() {
+    assert_cases_pass(RustContractCore::on_port);
 }

@@ -4,14 +4,16 @@ mod product;
 mod query;
 mod remote_paging;
 mod storage;
+mod storage_port;
 pub mod workloads;
 
 use std::path::Path;
 
-pub use product::{ProductDetail, ProductSummary, RatingBucket, StockStatus};
+pub use product::{ProductDetail, ProductRow, ProductSummary, RatingBucket, StockStatus};
 pub use query::{Query, Sort};
 use remote_paging::RemotePaging;
-use storage::EmbeddedStorage;
+pub use storage::EmbeddedStorage;
+pub use storage_port::{CoreStats, StorageError, StoragePort};
 
 pub fn core_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
@@ -76,15 +78,21 @@ pub struct OpenFailed;
 
 pub struct Core {
     paging: RemotePaging,
-    storage: EmbeddedStorage,
+    storage: Box<dyn StoragePort>,
 }
 
 impl Core {
     pub fn open(db_path: &Path, config: CoreConfig) -> Result<Self, OpenFailed> {
-        Ok(Core {
+        let storage = EmbeddedStorage::open(db_path).map_err(|_| OpenFailed)?;
+        Ok(Core::with_port(config, Box::new(storage)))
+    }
+
+    /// A core that sends its statements to `port` instead of a database of its own.
+    pub fn with_port(config: CoreConfig, port: Box<dyn StoragePort>) -> Self {
+        Core {
             paging: RemotePaging::new(config.base_url, config.page_size),
-            storage: EmbeddedStorage::open(db_path).map_err(|_| OpenFailed)?,
-        })
+            storage: port,
+        }
     }
 
     pub fn next_fetch(&self) -> Option<FetchRequest> {
@@ -107,12 +115,7 @@ impl Core {
             Ok(page) => page,
             Err(error) => return error,
         };
-        let ends_walk = self.paging.is_last_page(page.total);
-        if self
-            .storage
-            .upsert(&page.products, self.paging.generation(), ends_walk)
-            .is_err()
-        {
+        if self.store(&page.products, page.total).is_err() {
             return IngestResult::StorageFailed;
         }
         self.paging.advance(page.total);
@@ -123,8 +126,11 @@ impl Core {
     }
 
     pub fn stats(&self) -> StatsResult {
-        match self.storage.counts() {
-            Ok((product_count, deleted_count)) => StatsResult::Stats {
+        match self.storage.stats() {
+            Ok(CoreStats {
+                product_count,
+                deleted_count,
+            }) => StatsResult::Stats {
                 product_count,
                 deleted_count,
             },
@@ -138,7 +144,7 @@ impl Core {
             return PageResult::InvalidSize;
         };
         // One row past the page tells whether another page follows.
-        match self.storage.page(query, cursor, limit + 1) {
+        match self.storage.query(query, cursor, limit + 1) {
             Ok(mut items) => {
                 let more = items.len() > limit as usize;
                 items.truncate(limit as usize);
@@ -150,7 +156,7 @@ impl Core {
     }
 
     pub fn detail(&self, id: i64) -> DetailResult {
-        match self.storage.detail(id) {
+        match self.storage.get(id) {
             Ok(Some(detail)) => DetailResult::Found(detail),
             Ok(None) => DetailResult::NotFound,
             Err(_) => DetailResult::StorageFailed,
@@ -163,5 +169,19 @@ impl Core {
             Ok(names) => CategoriesResult::Categories(names),
             Err(_) => CategoriesResult::StorageFailed,
         }
+    }
+
+    /// Writes `rows` as seen by the current walk in one transaction; the page that ends the walk
+    /// also soft-deletes every product the walk didn't see.
+    fn store(&self, rows: &[ProductRow], total: Option<u64>) -> Result<(), StorageError> {
+        let generation = self.paging.generation();
+        let ends_walk = self.paging.is_last_page(total);
+        self.storage.transaction(&mut || {
+            self.storage.upsert(rows, generation)?;
+            if ends_walk {
+                self.storage.mark_missing_deleted(generation)?;
+            }
+            Ok(())
+        })
     }
 }
