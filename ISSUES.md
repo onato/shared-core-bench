@@ -63,9 +63,9 @@ learned.
     fix first, its screen tests then passed on their first run, and the session had to rerun them
     against `main` to show them red (#249).
   - **Which owned paths it touches.** When the change must edit a path in
-    `.github/CODEOWNERS` (most often `android/app/build.gradle.kts` for a new module,
-    dependency or build type, `core-kmp/build.gradle.kts` for a target or plugin, and the
-    `Makefile` for a new target or a new `PLATFORM`, `SUITE` or `STORAGE` value for `make bench`),
+    `.github/CODEOWNERS` (most often `core-kmp/build.gradle.kts` for a target or plugin, a gate
+    file, `gates.mk` or `coverage-gate.gradle.kts`, for a new lint or coverage rule, and a
+    `coverage-exclusions` entry),
     split that edit into its own sub-issue, blocking the rest, so its PR, waiting on the owner's
     approval, is planned rather than found mid-session. In M2, #167, #193, #205, #207 and #229
     each found it partway through and stopped with NEEDS_HUMAN. In M3, the sessions on #375 and
@@ -188,8 +188,8 @@ runs batched and chatty, and each bench suite has run on a simulator. Done: see
 ## M4 — Android + Rust/UniFFI
 
 Parent #411. Drafted at the M3 checkpoint as `draft` sub-issues; `plan-approved` on #411 releases
-them to the loop. Each owned-path edit (the `Makefile`, CI, the app's build file, a coverage
-exclusion) is an issue of its own. The Rust core has no new contract cases: the 45 that exist are
+them to the loop. Each owned-path edit (CI, a gate file, a coverage exclusion) is an issue of its
+own. The Rust core has no new contract cases: the 45 that exist are
 its outer loop, and `core-rust/contract-pending` lists the ones still to pass.
 
 1. **Retro fixes** — a full disk named before a device run (#412), evidence before a PR opens

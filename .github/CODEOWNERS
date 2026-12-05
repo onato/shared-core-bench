@@ -18,10 +18,11 @@
 /scripts/blame_ignore_revs.py @onato
 /scripts/notify.sh @onato
 
-# Coverage gates and exclusions, and the Makefile whose targets `ci` runs them through
-/Makefile @onato
+# The gates: what passing lint and coverage means, and the exclusions from coverage. The Makefile
+# and the app's build file only wire these in, so they are not owned.
+/gates.mk @onato
+/android/build-logic/src/main/kotlin/coverage-gate.gradle.kts @onato
 coverage-exclusions @onato
 /pyproject.toml @onato
 /core-kmp/build.gradle.kts @onato
-/android/app/build.gradle.kts @onato
 /scripts/coverage_ios.py @onato
