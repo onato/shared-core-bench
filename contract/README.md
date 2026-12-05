@@ -104,6 +104,7 @@ The runner reads `shapes.json` from the directory above the cases.
 | Core | Runner |
 |---|---|
 | KMP (JVM) | `core-kmp/contract-runner/src/main/kotlin/bench/contract/ContractRunner.kt`, run over `contract/cases` by `core-kmp/src/jvmTest/kotlin/bench/core/KmpContractTest.kt` |
+| Rust | `core-rust/contract-runner/src/lib.rs`, run over `contract/cases` by `core-rust/tests/contract.rs`; cases the core doesn't pass yet are listed in `core-rust/contract-pending` |
 | iOS (Swift) | `ios/SharedCoreBenchTests/Contract/ContractRunner.swift`; the test target bundles `contract/cases` as its `cases` folder and `shapes.json` beside it (`ios/project.yml`) |
 
 ## Fixture pages

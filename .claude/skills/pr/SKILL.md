@@ -40,6 +40,8 @@ Closes #<issue>
 
 <optional: what could break>
 
+**Owned paths:** <each path in `.github/CODEOWNERS` the PR touches, and why it must change — or "none">
+
 ## Size
 
 <changed lines counted by the size check> / 400
@@ -80,3 +82,6 @@ as it now is before editing the body, and drop any claim the merge made untrue.
 A two-way door is cheap to roll back; a one-way door isn't (schema changes that ship, deleted
 data, public contract changes other cores must follow). The blast radius is the scope of impact:
 one core, every core (contract), one app, CI.
+
+The Claude review starts when the PR opens and checks that a PR touching owned paths names them and
+says why. Fill **Owned paths** in the body you open the PR with, not in a later edit.
