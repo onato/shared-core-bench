@@ -91,6 +91,11 @@ impl Core {
         self.paging.next()
     }
 
+    /// Starts a new walk of the remote API from its first page.
+    pub fn refresh(&mut self) {
+        self.paging.restart();
+    }
+
     pub fn ingest(&mut self, request_id: u64, status: u16, body: &[u8]) -> IngestResult {
         if !self.paging.is_pending(request_id) {
             return IngestResult::UnknownRequest;
@@ -102,7 +107,12 @@ impl Core {
             Ok(page) => page,
             Err(error) => return error,
         };
-        if self.storage.upsert(&page.products).is_err() {
+        let ends_walk = self.paging.is_last_page(page.total);
+        if self
+            .storage
+            .upsert(&page.products, self.paging.generation(), ends_walk)
+            .is_err()
+        {
             return IngestResult::StorageFailed;
         }
         self.paging.advance(page.total);

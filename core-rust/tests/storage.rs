@@ -15,6 +15,12 @@ const TWO_PRODUCTS: &str = r#"{"products": [
      "thumbnail": "https://cdn.dummyjson.com/2.png", "tags": ["beauty"]}
 ], "total": 194}"#;
 
+const PRODUCT_3_ENDING_THE_WALK: &str = r#"{"products": [
+    {"id": 3, "title": "Powder Canister", "description": "Powder", "category": "beauty",
+     "price": 14.99, "discountPercentage": 10, "rating": 3.8, "stock": 0,
+     "thumbnail": "https://cdn.dummyjson.com/3.png", "tags": []}
+], "total": 1}"#;
+
 fn open(db_path: &Path) -> Core {
     Core::open(
         db_path,
@@ -78,6 +84,43 @@ fn an_ingest_whose_write_fails_stores_none_of_the_page_and_leaves_the_request_pe
             request_id: 1,
             url: "https://example.com/products?limit=10&skip=0".into()
         })
+    );
+}
+
+#[test]
+fn an_ingest_whose_soft_delete_fails_returns_storage_failed_and_stores_none_of_its_page() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let db_path = dir.path().join("products.db");
+    let mut core = open(&db_path);
+    let two_products_ending_the_walk = TWO_PRODUCTS.replace("194", "2");
+    assert_eq!(
+        core.ingest(1, 200, two_products_ending_the_walk.as_bytes()),
+        IngestResult::Ingested {
+            accepted: 2,
+            rejected: 0
+        }
+    );
+    core.refresh();
+    // The upsert replaces rows, so only the soft delete updates one.
+    Connection::open(&db_path)
+        .and_then(|other| {
+            other.execute_batch(
+                "CREATE TRIGGER no_updates BEFORE UPDATE ON product BEGIN SELECT RAISE(ABORT, 'no updates'); END",
+            )
+        })
+        .expect("another connection forbids updates");
+
+    assert_eq!(
+        core.ingest(3, 200, PRODUCT_3_ENDING_THE_WALK.as_bytes()),
+        IngestResult::StorageFailed
+    );
+    assert_eq!(core.detail(3), DetailResult::NotFound);
+    assert_eq!(
+        core.stats(),
+        StatsResult::Stats {
+            product_count: 2,
+            deleted_count: 0
+        }
     );
 }
 

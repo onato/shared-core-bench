@@ -31,10 +31,6 @@ fn error_result(code: &str) -> Value {
     json!({ "error": code })
 }
 
-fn not_implemented() -> Value {
-    error_result("not-implemented")
-}
-
 /// A page's query; older cases omit it or any of its fields.
 fn query(args: &Value) -> Query {
     let text = |field: &str| args[field].as_str().map(String::from);
@@ -145,7 +141,8 @@ impl ContractCore for RustContractCore {
         }
     }
     fn refresh(&mut self, _args: &Value) -> Value {
-        not_implemented()
+        self.core.refresh();
+        Value::Null
     }
     fn categories(&mut self, _args: &Value) -> Value {
         match self.core.categories() {

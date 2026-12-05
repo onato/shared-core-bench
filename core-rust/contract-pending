@@ -1,5 +1,0 @@
-categories-leaves-out-a-category-whose-products-are-all-soft-deleted
-refresh-a-deleted-product-the-api-returns-again-reappears
-refresh-restarts-the-remote-walk-at-skip-zero
-refresh-soft-deletes-products-a-completed-walk-did-not-see
-refresh-walk-that-has-not-reached-the-end-deletes-nothing
