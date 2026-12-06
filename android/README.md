@@ -83,6 +83,8 @@ of these traps cost a session several runs:
 and leaves Settings as it was; an unknown or missing extra keeps the stored core. The extra comes
 from the instrumentation argument `core`, `kmp` by default, which `make test-android-device CORE=rust`
 passes as `-Pandroid.testInstrumentationRunnerArguments.core=rust`.
+The Macrobenchmarks (`StartupBenchmark`, `ScrollBenchmark`) read the same `core` argument through
+`fixtureIntent`, with no default: without it the app opens the core Settings hold, so pass it.
 
 Android 15+ draws apps edge to edge, and Robolectric doesn't: a control under the status bar passes
 every Robolectric test while UiAutomator can't find it. The app has no action bar
