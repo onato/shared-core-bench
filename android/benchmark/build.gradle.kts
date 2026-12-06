@@ -34,6 +34,12 @@ android {
                     .get()
                     .asFile.path,
             )
+            // The Rust workload's tests open the host build of core-rust through the plain JNA jar.
+            test.dependsOn(":rust:cargoBuildHost")
+            test.systemProperty(
+                "jna.library.path",
+                rootDir.resolve("../core-rust/target/debug").canonicalPath,
+            )
         }
     }
 }
@@ -47,7 +53,9 @@ kotlin {
 dependencies {
     implementation("bench:core-kmp")
     implementation(project(":fixtures"))
+    implementation(project(":rust"))
     implementation(project(":storage"))
+    testImplementation(libs.jna)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     androidTestImplementation(libs.benchmark.junit4)
