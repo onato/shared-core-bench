@@ -64,3 +64,10 @@ Parts of the agent instructions are adapted from MIT-licensed work. The notices 
   categories of environment fixes and the rule that mechanical mistakes get checks, not
   standards. Our version adds the loop's sources and the split between tightening fixes and
   `retro-proposal` issues.
+- **`.claude/skills/swiftui-expert-skill`, `swift-concurrency`, `swift-testing-expert`:** vendored
+  unchanged from Antoine van der Lee's agent skills (AvdLee/SwiftUI-Agent-Skill 5.3.0,
+  Swift-Concurrency-Agent-Skill 2.3.1, Swift-Testing-Agent-Skill 1.2.0).
+- **`.claude/skills/rust-skills`:** vendored unchanged from Leonardo Maldonado's
+  [rust-skills](https://github.com/leonardomso/rust-skills) (commit 0e94a9e, v1.7.0).
+
+Each vendored folder's `SOURCE.md` names its upstream and how to update it.
