@@ -53,6 +53,17 @@ class SettingsTest {
     }
 
     @Test
+    fun theSettingsScreenListsKmpAndRustWithKmpSelectedOnFirstLaunch() {
+        show()
+
+        compose.onNodeWithText("Settings").performClick()
+
+        awaitText("KMP")
+        awaitText("Rust (UniFFI)")
+        awaitText("Core: KMP")
+    }
+
+    @Test
     fun choosingDelegatedChattyReopensTheCoreWithThatVariantAndTheListStillLoads() {
         val opened = mutableListOf<Pair<CoreChoice, Boolean>>()
         show { choice, empty ->
