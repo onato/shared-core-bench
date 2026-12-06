@@ -1,7 +1,11 @@
 package bench.android.core
 
+import bench.core.CoreConfig
 import bench.rust.Core
+import bench.rust.OpenResult
+import bench.rust.openCore
 import bench.rust.CategoriesResult as RustCategoriesResult
+import bench.rust.CoreConfig as RustCoreConfig
 import bench.rust.DetailResult as RustDetailResult
 import bench.rust.IngestResult as RustIngestResult
 import bench.rust.PageResult as RustPageResult
@@ -68,6 +72,14 @@ class RustSharedCore(
         }
 
     override fun refresh() = core.refresh()
+
+    companion object {
+        /** Opens the Rust core on the database at [dbPath], fetching from where the KMP core does. */
+        fun open(dbPath: String): RustSharedCore {
+            val config = with(CoreConfig(dbPath)) { RustCoreConfig(baseUrl, pageSize.toULong()) }
+            return RustSharedCore((openCore(dbPath, config) as OpenResult.Opened).core)
+        }
+    }
 }
 
 private fun rustQuery(query: Query) = with(query) { RustQuery(rustSort(sort), text, category, minPrice, maxPrice) }
