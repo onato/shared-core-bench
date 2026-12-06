@@ -1,6 +1,6 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use shared_core::ffi::{open_core, Core, OpenResult};
+use shared_core::ffi::{self, open_core, Core, OpenResult};
 use shared_core::{
     CategoriesResult, CoreConfig, DetailResult, IngestResult, PageResult, ProductDetail,
     ProductSummary, Query, RatingBucket, StatsResult, StockStatus,
@@ -133,5 +133,48 @@ fn refresh_restarts_the_walk_at_the_first_page() {
     assert_eq!(
         core.next_fetch().map(|request| request.url).as_deref(),
         Some(first_page_url)
+    );
+}
+
+#[test]
+fn the_boundary_probes_cross_the_ffi_and_return_what_they_were_given() {
+    ffi::no_op();
+
+    assert_eq!(ffi::echo("héllo".into()), "héllo");
+    assert_eq!(ffi::bytes_in(vec![1, 2, 3, 4, 5]), 5);
+    assert_eq!(
+        ffi::records(3)
+            .iter()
+            .map(|record| record.id)
+            .collect::<Vec<_>>(),
+        vec![1, 2, 3]
+    );
+}
+
+struct Recorder(Arc<Mutex<Vec<i32>>>);
+
+impl ffi::BoundaryCallback for Recorder {
+    fn on_call(&self, index: i32) {
+        self.0.lock().expect("an unpoisoned lock").push(index);
+    }
+}
+
+#[test]
+fn callback_calls_a_rust_boundary_callback_once_per_index() {
+    let calls = Arc::new(Mutex::new(Vec::new()));
+
+    ffi::callback(3, Box::new(Recorder(Arc::clone(&calls))));
+
+    assert_eq!(*calls.lock().expect("an unpoisoned lock"), vec![0, 1, 2]);
+}
+
+#[test]
+fn decode_of_a_two_product_page_accepts_both() {
+    assert_eq!(
+        ffi::decode(TWO_PRODUCTS.as_bytes().to_vec()),
+        IngestResult::Ingested {
+            accepted: 2,
+            rejected: 0
+        }
     );
 }

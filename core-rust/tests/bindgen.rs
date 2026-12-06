@@ -4,7 +4,7 @@ use std::path::Path;
 use std::process::Command;
 
 #[test]
-fn bindgen_writes_kotlin_bindings_naming_the_core_object() {
+fn bindgen_writes_kotlin_bindings_naming_the_core_object_and_the_boundary_callback() {
     let bindgen = Path::new(env!("CARGO_BIN_EXE_uniffi-bindgen"));
     // `cargo test` leaves the cdylib in `deps`; only `cargo build` copies it beside the binaries.
     let library = bindgen
@@ -29,5 +29,13 @@ fn bindgen_writes_kotlin_bindings_naming_the_core_object() {
     assert_eq!(
         core_class,
         Some("open class Core: Disposable, AutoCloseable, CoreInterface")
+    );
+    let callback_interface = kotlin
+        .lines()
+        .find(|line| line.contains("interface BoundaryCallback"))
+        .map(str::trim_end);
+    assert_eq!(
+        callback_interface,
+        Some("public interface BoundaryCallback {")
     );
 }
