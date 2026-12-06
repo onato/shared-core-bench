@@ -30,3 +30,10 @@ What passing lint and coverage means lives in the gate files, which the owner ap
 and the build files only wire them in. A lint flag, a coverage threshold or a coverage filter
 set or loosened anywhere else, such as a `--fail-under` or `-A` in a `Makefile` recipe or a
 `kover { verify { … } }` block in a module's build file, is a **hard** finding.
+
+## Vendored files
+
+The vendored folders listed in `.github/pr-size-exclude` (the agent skills under `.claude/skills/`)
+are copied unchanged from upstream. Don't review their content. Check only that each such folder
+has the upstream `LICENSE` and a `SOURCE.md` naming the repo and the tag or commit it came from,
+and that `THIRD_PARTY_NOTICES.md` names its authors. A missing one is a **hard** finding.

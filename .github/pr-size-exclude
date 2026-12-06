@@ -5,3 +5,9 @@ gradlew
 gradlew.bat
 gradle/wrapper/
 **/generated/**
+# Agent skills vendored unchanged from upstream; each folder's SOURCE.md names where from.
+# Listed by name, so changes to our own skills still count.
+.claude/skills/swiftui-expert-skill/
+.claude/skills/swift-concurrency/
+.claude/skills/swift-testing-expert/
+.claude/skills/rust-skills/
