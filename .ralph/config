@@ -12,5 +12,3 @@ session_path=~/.claude/skills/sim-pool/scripts
 # Issue emulators (simpool's scb-<n>): deleted once their issue closes.
 cleanup_list=python3 scripts/emulators.py list
 cleanup_prune=python3 scripts/emulators.py prune
-# After main is merged into a PR's branch: list main's new Structural: commits for git blame.
-update_hook=python3 scripts/blame_ignore_update.py
