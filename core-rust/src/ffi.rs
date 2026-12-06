@@ -240,12 +240,6 @@ impl From<StorageError> for crate::StorageError {
     }
 }
 
-impl From<crate::StorageError> for StorageError {
-    fn from(crate::StorageError { message }: crate::StorageError) -> Self {
-        StorageError::Failed { message }
-    }
-}
-
 impl From<uniffi::UnexpectedUniFFICallbackError> for StorageError {
     fn from(error: uniffi::UnexpectedUniFFICallbackError) -> Self {
         StorageError::Failed {

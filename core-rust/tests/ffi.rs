@@ -173,6 +173,10 @@ impl RustPort {
     }
 }
 
+fn failed(shared_core::StorageError { message }: shared_core::StorageError) -> ffi::StorageError {
+    ffi::StorageError::Failed { message }
+}
+
 impl ffi::StoragePort for RustPort {
     fn begin(&self) -> Result<(), ffi::StorageError> {
         self.log("begin")
@@ -189,15 +193,15 @@ impl ffi::StoragePort for RustPort {
             return Err(ffi::StorageError::Failed { message });
         }
         self.on_port(|port| port.upsert(&items, generation))
-            .map_err(Into::into)
+            .map_err(failed)
     }
     fn upsert_one(&self, item: ProductRow, generation: i64) -> Result<(), ffi::StorageError> {
         self.on_port(|port| port.upsert_one(&item, generation))
-            .map_err(Into::into)
+            .map_err(failed)
     }
     fn mark_missing_deleted(&self, generation: i64) -> Result<(), ffi::StorageError> {
         self.on_port(|port| port.mark_missing_deleted(generation))
-            .map_err(Into::into)
+            .map_err(failed)
     }
     fn query(
         &self,
@@ -206,16 +210,16 @@ impl ffi::StoragePort for RustPort {
         limit: u32,
     ) -> Result<Vec<ProductSummary>, ffi::StorageError> {
         self.on_port(|port| port.query(&query, cursor, limit))
-            .map_err(Into::into)
+            .map_err(failed)
     }
     fn get(&self, id: i64) -> Result<Option<ProductDetail>, ffi::StorageError> {
-        self.on_port(|port| port.get(id)).map_err(Into::into)
+        self.on_port(|port| port.get(id)).map_err(failed)
     }
     fn categories(&self) -> Result<Vec<String>, ffi::StorageError> {
-        self.on_port(|port| port.categories()).map_err(Into::into)
+        self.on_port(|port| port.categories()).map_err(failed)
     }
     fn stats(&self) -> Result<CoreStats, ffi::StorageError> {
-        self.on_port(|port| port.stats()).map_err(Into::into)
+        self.on_port(|port| port.stats()).map_err(failed)
     }
 }
 
