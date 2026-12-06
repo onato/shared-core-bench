@@ -52,7 +52,11 @@ class BoundaryBenchmark {
         size: Int,
         run: (BoundaryWorkload) -> Int,
     ) {
-        val workload = KmpBoundaryWorkload(size)
+        val workload =
+            when (benchCore()) {
+                CoreName.KMP -> KmpBoundaryWorkload(size)
+                CoreName.RUST -> RustBoundaryWorkload(size)
+            }
         assertEquals(size, run(workload))
         benchmark.measureRepeated { run(workload) }
     }

@@ -15,3 +15,11 @@ fun benchCores(): FreshCores {
         else -> error("unknown storage variant: $storage")
     }
 }
+
+/** A core the benchmarks can run on, by the name `make bench` passes as the `core` instrumentation argument. */
+enum class CoreName { KMP, RUST }
+
+fun benchCore(): CoreName {
+    val name = InstrumentationRegistry.getArguments().getString("core", "kmp")
+    return CoreName.entries.find { it.name.lowercase() == name } ?: error("unknown core: $name")
+}
