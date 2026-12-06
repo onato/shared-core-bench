@@ -3,6 +3,7 @@ package bench.android.core
 import android.content.Context
 import bench.android.CoreChoice
 import bench.android.CoreFactory
+import bench.android.CoreKind
 import bench.android.Storage
 import bench.core.AndroidDrivers
 import bench.core.Core
@@ -129,7 +130,10 @@ private fun stockStatus(status: CoreStockStatus) =
 private fun summary(summary: CoreProductSummary) =
     with(summary) { ProductSummary(id, title, price, discountedPrice, rating, thumbnail) }
 
-/** Opens the KMP core on the database at [path], embedded on [drivers] or on the app's [SqliteStoragePort]. */
+/**
+ * Opens the chosen core on its own database beside [path]: KMP embedded on [drivers] or on the app's
+ * [SqliteStoragePort], Rust embedded.
+ */
 class AndroidCores(
     private val path: String,
     private val drivers: DriverFactory,
@@ -138,7 +142,8 @@ class AndroidCores(
         choice: CoreChoice,
         empty: Boolean,
     ): SharedCore {
-        if (empty) SQLITE_FILES.forEach { File(path + it).delete() }
+        if (empty) SQLITE_FILES.forEach { File(pathOf(choice.core) + it).delete() }
+        if (choice.core == CoreKind.Rust) return rust(choice.storage)
         val config = CoreConfig(path)
         return KmpSharedCore(
             when (choice.storage) {
@@ -148,6 +153,20 @@ class AndroidCores(
             },
         )
     }
+
+    private fun rust(storage: Storage): SharedCore {
+        if (storage != Storage.Embedded) TODO("The Rust core on the storage port is #436")
+        return RustSharedCore.open(rustPath)
+    }
+
+    // Each core keeps its own file, so a switch never opens the other core's schema.
+    private val rustPath = File(path).resolveSibling("rust-${File(path).name}").path
+
+    private fun pathOf(core: CoreKind) =
+        when (core) {
+            CoreKind.Kmp -> path
+            CoreKind.Rust -> rustPath
+        }
 
     companion object {
         fun create(context: Context) =

@@ -35,6 +35,9 @@ fun BenchApp(
         BackHandler { showSettings = false }
         Column {
             Text("Core: ${session.choice.core.label}")
+            session.chooseCore.forEach { (core, choose) ->
+                Button(onClick = choose) { Text(core.label) }
+            }
             Text("Storage: ${session.choice.storage.label}")
             session.chooseStorage.forEach { (storage, choose) ->
                 Button(onClick = choose) { Text(storage.label) }
