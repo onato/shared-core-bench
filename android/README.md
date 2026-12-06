@@ -76,6 +76,14 @@ of these traps cost a session several runs:
   adding it. Don't reshape code already on `main` to fit; that is a `Structural:` PR first.
   #249 folded `main`'s code into a `when` to fit `ReturnCount`, and review failed it.
 
+## UI tests on a chosen core
+
+`ProductListDeviceTest` launches the app with a `core` intent extra (`kmp` or `rust`) beside
+`fixtureRecords` and `fixtureSeed`. The app opens that core with the storage variant Settings holds,
+and leaves Settings as it was; an unknown or missing extra keeps the stored core. The extra comes
+from the instrumentation argument `core`, `kmp` by default, which `make test-android-device CORE=rust`
+passes as `-Pandroid.testInstrumentationRunnerArguments.core=rust`.
+
 ## Running the benchmarks
 
 `make bench PLATFORM=android SUITE=core ANDROID_SERIAL=<serial>` builds the release benchmark APK, runs the
