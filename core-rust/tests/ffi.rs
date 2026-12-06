@@ -174,7 +174,7 @@ impl RustPort {
 }
 
 fn failed(shared_core::StorageError { message }: shared_core::StorageError) -> ffi::StorageError {
-    ffi::StorageError::Failed { message }
+    ffi::StorageError::Failed { reason: message }
 }
 
 impl ffi::StoragePort for RustPort {
@@ -189,8 +189,8 @@ impl ffi::StoragePort for RustPort {
     }
     fn upsert(&self, items: Vec<ProductRow>, generation: i64) -> Result<(), ffi::StorageError> {
         if self.failing_upserts {
-            let message = "disk full".into();
-            return Err(ffi::StorageError::Failed { message });
+            let reason = "disk full".into();
+            return Err(ffi::StorageError::Failed { reason });
         }
         self.on_port(|port| port.upsert(&items, generation))
             .map_err(failed)
@@ -357,7 +357,7 @@ fn an_unexpected_foreign_exception_is_a_storage_error_carrying_its_reason() {
     assert_eq!(
         ffi::StorageError::from(unexpected),
         ffi::StorageError::Failed {
-            message: "NullPointerException".into()
+            reason: "NullPointerException".into()
         }
     );
 }
@@ -365,7 +365,7 @@ fn an_unexpected_foreign_exception_is_a_storage_error_carrying_its_reason() {
 #[test]
 fn a_storage_error_reads_as_its_message() {
     let error = ffi::StorageError::Failed {
-        message: "disk full".into(),
+        reason: "disk full".into(),
     };
 
     assert_eq!(error.to_string(), "disk full");

@@ -221,29 +221,30 @@ pub enum PortCalls {
     Chatty,
 }
 
-/// `crate::StorageError` as UniFFI carries it: an error crosses only as an enum.
+/// `crate::StorageError` as UniFFI carries it: an error crosses only as an enum. The field isn't
+/// `message`, which Kotlin's generated exception would declare twice, beside `Throwable.message`.
 #[derive(Debug, PartialEq, uniffi::Error)]
 pub enum StorageError {
-    Failed { message: String },
+    Failed { reason: String },
 }
 
 impl std::fmt::Display for StorageError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let StorageError::Failed { message } = self;
-        f.write_str(message)
+        let StorageError::Failed { reason } = self;
+        f.write_str(reason)
     }
 }
 
 impl From<StorageError> for crate::StorageError {
-    fn from(StorageError::Failed { message }: StorageError) -> Self {
-        crate::StorageError { message }
+    fn from(StorageError::Failed { reason }: StorageError) -> Self {
+        crate::StorageError { message: reason }
     }
 }
 
 impl From<uniffi::UnexpectedUniFFICallbackError> for StorageError {
     fn from(error: uniffi::UnexpectedUniFFICallbackError) -> Self {
         StorageError::Failed {
-            message: error.reason,
+            reason: error.reason,
         }
     }
 }
