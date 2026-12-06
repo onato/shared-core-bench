@@ -104,4 +104,28 @@ class RustSharedCoreTest {
 
         assertEquals(StatsResult.StorageFailed, core.stats())
     }
+
+    @Test
+    fun aStorageFailureInTheCoreReachesTheAppAsAFailedPage() {
+        val core = openRustCore()
+        DriverManager.getConnection("jdbc:sqlite:$dbPath").use { it.createStatement().execute("DROP TABLE product") }
+
+        assertEquals(PageResult.StorageFailed, core.page(cursor = null, size = 20))
+    }
+
+    @Test
+    fun aStorageFailureInTheCoreReachesTheAppAsAFailedDetail() {
+        val core = openRustCore()
+        DriverManager.getConnection("jdbc:sqlite:$dbPath").use { it.createStatement().execute("DROP TABLE product") }
+
+        assertEquals(DetailResult.StorageFailed, core.detail(1))
+    }
+
+    @Test
+    fun aStorageFailureInTheCoreReachesTheAppAsFailedCategories() {
+        val core = openRustCore()
+        DriverManager.getConnection("jdbc:sqlite:$dbPath").use { it.createStatement().execute("DROP TABLE product") }
+
+        assertEquals(CategoriesResult.StorageFailed, core.categories())
+    }
 }
