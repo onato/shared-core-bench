@@ -114,7 +114,8 @@ toolchain applies:
 
 Devices load the library through JNA's `@aar`, which carries `libjnidispatch.so` for each ABI.
 Unit tests use the plain JNA jar instead, with `jna.library.path` set to `core-rust/target/debug`,
-so a JVM test opens the host build of the same core (`RustCoreTest`).
+so a JVM test opens the host build of the same core (`RustCoreTest`). The app's unit tests set
+the same two up in `app/build.gradle.kts`: neither reaches `:app` through its dependency on `:rust`.
 
 AGP packages `libshared_core.so` unstripped ("Unable to strip"): the app declares no
 `ndkVersion`, which would make every build need the NDK. cargo builds it `--release`.
