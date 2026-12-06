@@ -1,0 +1,12 @@
+name: blame-ignore-revs
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+jobs:
+  blame-ignore-revs:
+    uses: Onato-Limited/dev-tooling/.github/workflows/blame-ignore-revs.yml@v2
+    with:
+      app-id: "5872314" # the loop's app (.ralph/config)
+    secrets:
+      app-private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
