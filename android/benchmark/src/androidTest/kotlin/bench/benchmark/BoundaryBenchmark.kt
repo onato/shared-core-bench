@@ -36,13 +36,13 @@ class BoundaryBenchmark {
     fun bytesIn1048576Bytes() = measure(KB * KB) { it.bytesIn() }
 
     @Test
-    fun records20() = measure(20) { it.records().size }
+    fun records20() = measure(20) { it.records() }
 
     @Test
-    fun records200() = measure(200) { it.records().size }
+    fun records200() = measure(200) { it.records() }
 
     @Test
-    fun records2000() = measure(2_000) { it.records().size }
+    fun records2000() = measure(2_000) { it.records() }
 
     @Test
     fun callback10000Calls() = measure(10_000) { it.callbacks() }
@@ -52,7 +52,11 @@ class BoundaryBenchmark {
         size: Int,
         run: (BoundaryWorkload) -> Int,
     ) {
-        val workload = BoundaryWorkload(size)
+        val workload =
+            when (benchCore()) {
+                CoreName.KMP -> KmpBoundaryWorkload(size)
+                CoreName.RUST -> RustBoundaryWorkload(size)
+            }
         assertEquals(size, run(workload))
         benchmark.measureRepeated { run(workload) }
     }

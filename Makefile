@@ -37,7 +37,8 @@ lint: lint-scripts lint-kmp lint-rust lint-android $(if $(IS_MACOS),lint-ios) ##
 
 coverage: coverage-scripts coverage-kmp coverage-rust coverage-android $(if $(IS_MACOS),coverage-ios) ## Tests with coverage gates
 
-# Everything the branch changes since it left main, committed or not; CI still runs every leg.
+# Everything the branch changes since it left main, committed or not. ci-ios reads
+# the same map to skip the iOS build; ci still runs every other leg.
 BASE_REF ?= origin/main
 # Without a merge-base the diff would be empty and only the scripts leg would run.
 MERGE_BASE = $(or $(shell git merge-base $(BASE_REF) HEAD 2>/dev/null),$(error \
