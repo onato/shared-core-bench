@@ -16,6 +16,7 @@ import java.util.regex.Pattern
 @RunWith(AndroidJUnit4::class)
 class ProductListDeviceTest {
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    private val core = InstrumentationRegistry.getArguments().getString("core", "kmp")
 
     @Before
     fun launchInFixtureMode() {
@@ -27,12 +28,22 @@ class ProductListDeviceTest {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 .putExtra("fixtureRecords", RECORDS)
                 .putExtra("fixtureSeed", SEED)
+                .putExtra("core", core)
         InstrumentationRegistry.getInstrumentation().context.startActivity(intent)
     }
 
     @Test
     fun theFirstPageOfFixtureProductsShows() {
         assertNotNull(firstTitle())
+    }
+
+    @Test
+    fun theAppRunsOnTheCoreTheArgumentNames() {
+        firstTitle()
+
+        device.findObject(By.text("Settings")).click()
+
+        assertNotNull(device.wait(Until.findObject(By.text("Core: ${CORE_LABELS.getValue(core)}")), TIMEOUT_MS))
     }
 
     @Test
@@ -78,6 +89,7 @@ class ProductListDeviceTest {
         const val TIMEOUT_MS = 30_000L
         const val STEPS = 20
         const val MAX_SWIPES = 60
+        val CORE_LABELS = mapOf("kmp" to "KMP", "rust" to "Rust (UniFFI)")
         val PRODUCT_TITLE: Pattern = Pattern.compile("Product \\d+")
     }
 }

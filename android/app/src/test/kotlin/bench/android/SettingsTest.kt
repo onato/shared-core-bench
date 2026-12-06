@@ -89,10 +89,10 @@ class SettingsTest {
         compose.onNodeWithText("Delegated, chatty").performClick()
 
         val opened = mutableListOf<Pair<CoreChoice, Boolean>>()
-        CoreSession(Settings(RuntimeEnvironment.getApplication())) { choice, empty ->
+        CoreSession(Settings(RuntimeEnvironment.getApplication()), { choice, empty ->
             opened += choice to empty
             FakeSharedCore()
-        }
+        })
 
         assertEquals(listOf(chatty to false), opened)
     }

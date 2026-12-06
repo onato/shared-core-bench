@@ -25,6 +25,13 @@ fun fixtureClock(start: LocalTime): () -> LocalTime {
     return { next.also { next = it.plusSeconds(1) } }
 }
 
+/** The choice to launch on: [stored], with the core a `core` extra names when it names one. */
+fun launchChoice(
+    core: String?,
+    stored: CoreChoice,
+): CoreChoice =
+    CoreKind.entries.find { it.name.equals(core, ignoreCase = true) }?.let { stored.copy(core = it) } ?: stored
+
 private class FixtureInterceptor(
     private val records: Int,
     private val seed: Long,

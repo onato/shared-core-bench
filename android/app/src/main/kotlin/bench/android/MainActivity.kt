@@ -11,7 +11,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val cores = AndroidCores.create(this)
-        val session = CoreSession(Settings(this), cores)
+        val settings = Settings(this)
+        val session = CoreSession(settings, cores, launchChoice(intent.getStringExtra("core"), settings.choice))
         val fixtureRecords = intent.getIntExtra("fixtureRecords", 0)
         val client =
             if (fixtureRecords > 0) {

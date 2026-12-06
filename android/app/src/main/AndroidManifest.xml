@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="Shared Core Bench">
+    <application
+        android:label="Shared Core Bench"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <profileable android:shell="true" />
         <activity
             android:name=".MainActivity"

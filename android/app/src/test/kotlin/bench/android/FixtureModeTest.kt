@@ -1,6 +1,7 @@
 package bench.android
 
 import bench.android.core.CoreStats
+import bench.android.core.FakeSharedCore
 import bench.android.core.KmpSharedCore
 import bench.android.core.StatsResult
 import bench.fixtures.ProductFixtures
@@ -51,5 +52,27 @@ class FixtureModeTest {
         val reads = List(3) { now() }
 
         assertEquals(listOf(LocalTime.of(10, 0, 0), LocalTime.of(10, 0, 1), LocalTime.of(10, 0, 2)), reads)
+    }
+
+    @Test
+    fun aRustCoreExtraOpensTheRustCoreWhateverSettingsHold() {
+        val settings = Settings(RuntimeEnvironment.getApplication())
+        settings.choice = CoreChoice(CoreKind.Kmp, Storage.Chatty)
+        val opened = mutableListOf<CoreChoice>()
+
+        CoreSession(settings, { choice, _ ->
+            FakeSharedCore().also {
+                opened += choice
+            }
+        }, launchChoice("rust", settings.choice))
+
+        assertEquals(listOf(CoreChoice(CoreKind.Rust, Storage.Chatty)), opened)
+    }
+
+    @Test
+    fun anUnknownCoreExtraKeepsTheStoredChoice() {
+        val stored = CoreChoice(CoreKind.Rust, Storage.Batched)
+
+        assertEquals(stored, launchChoice("lua", stored))
     }
 }

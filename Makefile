@@ -100,10 +100,11 @@ test-android: ## Android app unit and Robolectric tests
 	$(ANDROID_GRADLE) :app:testDebugUnitTest :benchmark:testReleaseUnitTest :fixtures:testDebugUnitTest :rust:testDebugUnitTest :storage:testDebugUnitTest \
 		:benchmark:compileReleaseAndroidTestKotlin :uitest:compileDebugKotlin :macrobenchmark:compileBenchmarkKotlin
 
-test-android-device: ## Instrumented UI tests in fixture mode on ANDROID_SERIAL (not part of make test)
+test-android-device: ## Instrumented UI tests in fixture mode on ANDROID_SERIAL, on CORE=kmp|rust (default kmp; not part of make test)
 	@test -n "$(ANDROID_SERIAL)" || { echo "test-android-device: set ANDROID_SERIAL to a simpool lease" >&2; exit 1; }
 	@$(DEVICE_CHECK)
-	ANDROID_SERIAL=$(ANDROID_SERIAL) $(ANDROID_GRADLE) :uitest:connectedDebugAndroidTest
+	ANDROID_SERIAL=$(ANDROID_SERIAL) $(ANDROID_GRADLE) :uitest:connectedDebugAndroidTest \
+		$(if $(CORE),-Pandroid.testInstrumentationRunnerArguments.core=$(CORE))
 
 ios-framework: ## Build core-kmp's SharedCore.xcframework (CONFIG=Debug|Release, default Debug)
 	$(GRADLE) assembleSharedCore$(or $(CONFIG),Debug)XCFramework

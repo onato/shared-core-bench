@@ -2,6 +2,7 @@ package bench.android
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,6 +12,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.paging.PagingData
 import bench.android.core.FetchRequest
 import bench.android.core.ProductSummary
@@ -33,7 +35,7 @@ fun BenchApp(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     if (showSettings) {
         BackHandler { showSettings = false }
-        Column {
+        Column(Modifier.safeDrawingPadding()) {
             Text("Core: ${session.choice.core.label}")
             session.chooseCore.forEach { (core, choose) ->
                 Button(onClick = choose) { Text(core.label) }
@@ -44,7 +46,7 @@ fun BenchApp(
             }
         }
     } else {
-        Column {
+        Column(Modifier.safeDrawingPadding()) {
             Button(onClick = { showSettings = true }) { Text("Settings") }
             key(session.core) {
                 val core = session.core

@@ -17,8 +17,9 @@ fun interface CoreFactory {
 class CoreSession(
     private val settings: Settings,
     private val cores: CoreFactory,
+    launch: CoreChoice = settings.choice,
 ) {
-    var choice by mutableStateOf(settings.choice)
+    var choice by mutableStateOf(launch)
         private set
     var core by mutableStateOf(cores.open(choice, empty = false))
         private set
