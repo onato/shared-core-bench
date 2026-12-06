@@ -29,7 +29,8 @@ learned.
   ## Goal
   ## Contract cases            ← files in contract/cases/, all written first, red together
   - [ ] `<case>.json` — <the behaviour it pins>
-  ## Tests to write first      ← unit, app and UI tests, one at a time, each red before its code
+  ## Tests to write first      ← unit, app and UI tests, one at a time, each red before its code;
+                               an error arm stays TODO() until its own test fails
   - [ ] <behaviour>
   ## Done when
   - Contract cases seen failing together before any code, and each test seen failing before its
@@ -39,7 +40,7 @@ learned.
 
   Either list may be `none` (say why). Order the tests to write first so each one needs code the
   earlier ones didn't: a test the previous step already satisfies belongs in no list.
-- **Before filing an issue**, check these seven things. Each one cost a session time when an issue
+- **Before filing an issue**, check these eight things. Each one cost a session time when an issue
   left it out:
   - **Where the code goes.** Name the module, and check that the module can depend on what the
     code uses. An Android library can't depend on `:app`, so #123 had to be split partway
@@ -80,6 +81,14 @@ learned.
     only the first could fail. When an issue is drafted before its blockers merge, its session
     re-reads the list against `main` first and reports any test already green, rather than
     rewriting it silently: #386's test already passed because a blocker had shipped the behaviour.
+  - **How a split stays inside the gates.** When one interface's implementation is split across
+    issues, the first part leaves the interface off the class and the last part adds it, since
+    an override nothing calls would stay `TODO()` and fail the 100% line gate. Every part lists a
+    test for each error arm the gate will need, such as a storage failure for each call. A later
+    part's red run counts only the contract cases that call its new members; the rest already
+    pass. #433 said its three remaining calls stay `TODO()` until #434, so its session left
+    `: SharedCore` off and added the `StorageFailed` tests itself. #434 expected all 45 cases red,
+    when only the 30 calling `page`, `detail` or `categories` could be.
 - Hierarchy uses GitHub sub-issues: one parent issue per milestone, tasks as its sub-issues, and
   GitHub issue dependencies ("blocked by") for order.
 - Board: https://github.com/users/onato/projects/2
