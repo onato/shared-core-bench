@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod boundary;
 pub mod ffi;
 mod ingest;

@@ -8,8 +8,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0 # test_blame_ignore_revs reads the history
       - uses: astral-sh/setup-uv@v10.3.3
       - uses: actions/setup-java@v6
         with:
@@ -26,7 +24,31 @@ jobs:
       - name: Coverage summary
         if: ${{ !cancelled() }}
         run: python3 scripts/coverage_summary.py scripts=coverage.xml kmp=core-kmp/build/reports/kover/report.xml rust=core-rust/target/llvm-cov.json android=android/app/build/reports/kover/reportApp.xml
+  # Decided on Linux so a change that can't reach ios/ never waits for a macOS runner. A job skipped
+  # by its `if` reports success, so ci-ios still satisfies the required check.
+  ios-reached:
+    runs-on: ubuntu-latest
+    outputs:
+      reached: ${{ steps.legs.outputs.reached }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # changed_legs.py diffs against the merge-base with the PR's base
+      - id: legs
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          reached=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # Assigned on its own line so a failing script fails the step instead of reading as no ios.
+            legs=$(python3 scripts/changed_legs.py --base "$BASE")
+            [[ " $legs " == *" ios "* ]] || reached=false
+          fi
+          echo "reached=$reached" >> "$GITHUB_OUTPUT"
   ci-ios:
+    needs: ios-reached
+    # A failed gate runs the build rather than skipping it: a skip would pass the required check.
+    if: ${{ !cancelled() && (needs.ios-reached.result != 'success' || needs.ios-reached.outputs.reached == 'true') }}
     runs-on: macos-latest
     timeout-minutes: 60
     steps:

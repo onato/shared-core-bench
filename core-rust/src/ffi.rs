@@ -1,10 +1,11 @@
 //! What UniFFI exports: the core's own types, declared again as `remote` so the bindings need no
-//! conversions, a `Core` object that a foreign thread can share, and the `StoragePort` an app
-//! implements to keep the core's data in a database of its own.
+//! conversions, a `Core` object that a foreign thread can share, the `StoragePort` an app
+//! implements to keep the core's data in a database of its own, and the benchmarks' entry points.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use crate::{boundary, workloads};
 use crate::{
     CategoriesResult, CoreConfig, CoreStats, DetailResult, FetchRequest, IngestResult, PageResult,
     PortCalls, ProductDetail, ProductRow, ProductSummary, Query, RatingBucket, Sort, StatsResult,
@@ -320,4 +321,46 @@ impl crate::StoragePort for ForeignPort {
     fn stats(&self) -> Result<CoreStats, crate::StorageError> {
         Ok(self.0.stats()?)
     }
+}
+
+#[uniffi::export]
+pub fn no_op() {
+    boundary::no_op();
+}
+
+#[uniffi::export]
+pub fn echo(text: String) -> String {
+    boundary::echo(text)
+}
+
+#[uniffi::export]
+pub fn bytes_in(bytes: Vec<u8>) -> u64 {
+    boundary::bytes_in(bytes)
+}
+
+#[uniffi::export]
+pub fn records(count: u32) -> Vec<ProductSummary> {
+    boundary::records(count)
+}
+
+/// `boundary::BoundaryCallback` again, with the `Send + Sync` a callback interface requires.
+#[uniffi::export(callback_interface)]
+pub trait BoundaryCallback: Send + Sync {
+    fn on_call(&self, index: i32);
+}
+
+#[uniffi::export]
+pub fn callback(times: i32, on_call: Box<dyn BoundaryCallback>) {
+    boundary::callback(times, &on_call);
+}
+
+impl boundary::BoundaryCallback for Box<dyn BoundaryCallback> {
+    fn on_call(&self, index: i32) {
+        (**self).on_call(index);
+    }
+}
+
+#[uniffi::export]
+pub fn decode(body: Vec<u8>) -> IngestResult {
+    workloads::decode(&body)
 }

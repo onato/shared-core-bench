@@ -79,7 +79,8 @@ Two loops, as in *Growing Object-Oriented Software, Guided by Tests*:
   become the commit on `main`.
 - Commit only when `make test`, `make lint` and `make coverage` pass with zero warnings, or
   `make check-changed`, which runs those three for only the legs the branch's changes reach.
-  CI runs every leg, so a dependency its path map misses costs a CI round, not a bad merge.
+  CI's `ci` job runs every leg but iOS; `ci-ios` builds only when the same map reaches `ios`, so a
+  dependency of the iOS build missing from `scripts/changed_legs.py` merges unchecked: add it there.
 
 # Devices
 

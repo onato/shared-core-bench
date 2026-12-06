@@ -366,3 +366,46 @@ fn a_storage_error_reads_as_its_message() {
 
     assert_eq!(error.to_string(), "disk full");
 }
+
+#[test]
+fn the_boundary_probes_cross_the_ffi_and_return_what_they_were_given() {
+    ffi::no_op();
+
+    assert_eq!(ffi::echo("héllo".into()), "héllo");
+    assert_eq!(ffi::bytes_in(vec![1, 2, 3, 4, 5]), 5);
+    assert_eq!(
+        ffi::records(3)
+            .iter()
+            .map(|record| record.id)
+            .collect::<Vec<_>>(),
+        vec![1, 2, 3]
+    );
+}
+
+struct Recorder(Arc<Mutex<Vec<i32>>>);
+
+impl ffi::BoundaryCallback for Recorder {
+    fn on_call(&self, index: i32) {
+        self.0.lock().expect("an unpoisoned lock").push(index);
+    }
+}
+
+#[test]
+fn callback_calls_a_rust_boundary_callback_once_per_index() {
+    let calls = Arc::new(Mutex::new(Vec::new()));
+
+    ffi::callback(3, Box::new(Recorder(Arc::clone(&calls))));
+
+    assert_eq!(*calls.lock().expect("an unpoisoned lock"), vec![0, 1, 2]);
+}
+
+#[test]
+fn decode_of_a_two_product_page_accepts_both() {
+    assert_eq!(
+        ffi::decode(TWO_PRODUCTS.as_bytes().to_vec()),
+        IngestResult::Ingested {
+            accepted: 2,
+            rejected: 0
+        }
+    );
+}

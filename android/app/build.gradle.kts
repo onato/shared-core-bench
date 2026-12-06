@@ -49,6 +49,12 @@ android {
                     .get()
                     .asFile.path,
             )
+            // The plain JNA jar loads the Rust core's host build, as in `:rust`'s own tests.
+            test.dependsOn(":rust:cargoBuildHost")
+            test.systemProperty(
+                "jna.library.path",
+                rootDir.resolve("../core-rust/target/debug").canonicalFile.path,
+            )
         }
     }
 }
@@ -77,6 +83,7 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.junit)
+    testImplementation(libs.jna)
     testImplementation("bench:contract-runner")
     testImplementation(libs.sqldelight.jvm.driver)
     testRuntimeOnly(libs.junit.vintage.engine)

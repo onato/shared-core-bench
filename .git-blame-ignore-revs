@@ -59,3 +59,6 @@ e44753dbfaa1f6f37f91481471125f0d0a381caa
 
 # Structural: move the gates out of the Makefile and the Android app build (#497)
 3936ee79693e18e5c0f68c5d130b62b469fd9e4b
+
+# Structural: BoundaryWorkload an interface with KMP and Rust implementations (#519)
+4aa42fa0a37ce97c24ef3be2829e43b7344d1787
