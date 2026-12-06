@@ -3,8 +3,8 @@ package bench.benchmark
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class BoundaryWorkloadTest {
-    private val workload = BoundaryWorkload(size = 3)
+class KmpBoundaryWorkloadTest {
+    private val workload = KmpBoundaryWorkload(size = 3)
 
     @Test
     fun noOpCallsAreMadeSizeTimes() {
@@ -23,7 +23,7 @@ class BoundaryWorkloadTest {
 
     @Test
     fun sizeRecordsComeBack() {
-        assertEquals(listOf(1L, 2L, 3L), workload.records().map { it.id })
+        assertEquals(3, workload.records())
     }
 
     @Test

@@ -17,9 +17,11 @@
 /scripts/notify.sh @onato
 
 # The gates: what passing lint and coverage means, and the exclusions from coverage. The Makefile
-# and the app's build file only wire these in, so they are not owned.
+# and the app's build file only wire these in, so they are not owned; the wiring test guards them.
+# build-logic decides which Gradle plugins exist and how coverage-gate is built, so all of it is owned.
 /gates.mk @onato
-/android/build-logic/src/main/kotlin/coverage-gate.gradle.kts @onato
+/android/build-logic/ @onato
+/scripts/tests/test_gate_wiring.py @onato
 coverage-exclusions @onato
 /pyproject.toml @onato
 /core-kmp/build.gradle.kts @onato
