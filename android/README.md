@@ -84,6 +84,10 @@ and leaves Settings as it was; an unknown or missing extra keeps the stored core
 from the instrumentation argument `core`, `kmp` by default, which `make test-android-device CORE=rust`
 passes as `-Pandroid.testInstrumentationRunnerArguments.core=rust`.
 
+Android 15+ draws apps edge to edge, and Robolectric doesn't: a control under the status bar passes
+every Robolectric test while UiAutomator can't find it. The app has no action bar
+(`Theme.Material.Light.NoActionBar`) and pads its root with `safeDrawingPadding()`; keep both.
+
 ## Running the benchmarks
 
 `make bench PLATFORM=android SUITE=core ANDROID_SERIAL=<serial>` builds the release benchmark APK, runs the
