@@ -254,11 +254,15 @@ impl From<uniffi::UnexpectedUniFFICallbackError> for StorageError {
 }
 
 /// Storage the app owns, implemented in the app's language; `crate::StoragePort` says what each
-/// method does.
+/// method does. A transaction crosses as `begin`, then `commit` or `rollback`, so no closure that
+/// borrows the core has to outlive the call that lent it.
 #[uniffi::export(callback_interface)]
 pub trait StoragePort: Send + Sync {
-    /// Runs `block` inside a transaction, by calling its `run` once before committing.
-    fn transaction(&self, block: Arc<TransactionBlock>) -> Result<(), StorageError>;
+    fn begin(&self) -> Result<(), StorageError>;
+    /// Makes the writes since `begin` durable; when that fails, none of them stay.
+    fn commit(&self) -> Result<(), StorageError>;
+    /// Discards the writes since `begin`.
+    fn rollback(&self) -> Result<(), StorageError>;
     fn upsert(&self, items: Vec<ProductRow>, generation: i64) -> Result<(), StorageError>;
     fn upsert_one(&self, item: ProductRow, generation: i64) -> Result<(), StorageError>;
     fn mark_missing_deleted(&self, generation: i64) -> Result<(), StorageError>;
@@ -273,52 +277,22 @@ pub trait StoragePort: Send + Sync {
     fn stats(&self) -> Result<CoreStats, StorageError>;
 }
 
-type Block<'a> = dyn FnMut() -> Result<(), crate::StorageError> + 'a;
-
-/// A block borrowed from the core for the length of one `transaction` call, with its lifetime erased
-/// so a foreign object can hold it.
-struct BorrowedBlock(*mut Block<'static>);
-
-// SAFETY: the pointer is dereferenced only under `TransactionBlock`'s mutex, while the core's thread
-// is blocked inside the `transaction` call that lent it.
-unsafe impl Send for BorrowedBlock {}
-
-/// The writes one `ingest` makes, lent to the foreign port's `transaction`. UniFFI objects outlive
-/// any borrow, so the block is lent as a pointer that `ForeignPort::transaction` takes back before
-/// it returns; a `run` after that fails instead of reaching a dangling block.
-#[derive(uniffi::Object)]
-pub struct TransactionBlock(Mutex<Option<BorrowedBlock>>);
-
-impl TransactionBlock {
-    fn slot(&self) -> MutexGuard<'_, Option<BorrowedBlock>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
-
-#[uniffi::export]
-impl TransactionBlock {
-    pub fn run(&self) -> Result<(), StorageError> {
-        match self.slot().as_mut() {
-            // SAFETY: a block in the slot is still borrowed by the `transaction` call that lent it.
-            Some(block) => unsafe { (*block.0)() }.map_err(StorageError::from),
-            None => Err(StorageError::Failed {
-                message: "the transaction this block belongs to is over".into(),
-            }),
-        }
-    }
-}
-
 /// The core's `StoragePort` over the app's.
 struct ForeignPort(Box<dyn StoragePort>);
 
 impl crate::StoragePort for ForeignPort {
-    fn transaction(&self, block: &mut Block<'_>) -> Result<(), crate::StorageError> {
-        // SAFETY: only the lifetime changes, and the pointer is taken back below, before the borrow ends.
-        let erased = unsafe { std::mem::transmute::<&mut Block<'_>, *mut Block<'static>>(block) };
-        let lent = Arc::new(TransactionBlock(Mutex::new(Some(BorrowedBlock(erased)))));
-        let result = self.0.transaction(Arc::clone(&lent));
-        lent.slot().take();
-        result.map_err(Into::into)
+    fn transaction(
+        &self,
+        block: &mut dyn FnMut() -> Result<(), crate::StorageError>,
+    ) -> Result<(), crate::StorageError> {
+        self.0.begin()?;
+        match block() {
+            Ok(()) => Ok(self.0.commit()?),
+            Err(error) => {
+                self.0.rollback()?;
+                Err(error)
+            }
+        }
     }
     fn upsert(&self, items: &[ProductRow], generation: i64) -> Result<(), crate::StorageError> {
         Ok(self.0.upsert(items.to_vec(), generation)?)

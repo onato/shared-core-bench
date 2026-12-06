@@ -2,7 +2,7 @@ mod support;
 
 use std::sync::{Arc, Mutex};
 
-use shared_core::ffi::{self, open_core, Core, OpenResult, TransactionBlock};
+use shared_core::ffi::{self, open_core, Core, OpenResult};
 use shared_core::{
     CategoriesResult, CoreConfig, CoreStats, DetailResult, IngestResult, PageResult, PortCalls,
     ProductDetail, ProductRow, ProductSummary, Query, RatingBucket, StatsResult, StockStatus,
@@ -140,40 +140,64 @@ fn refresh_restarts_the_walk_at_the_first_page() {
     );
 }
 
-thread_local! {
-    static RUSQLITE_PORT: Box<dyn StoragePort> = rusqlite_test_port();
-}
-
 /// The exported port, implemented in Rust over the rusqlite test port as the app implements it in
-/// Kotlin. The connection is per thread because a block calls back into the port re-entrantly.
-#[derive(Default)]
+/// Kotlin. It logs the transaction calls instead of making them, since the rusqlite port takes a
+/// transaction only as a block.
 struct RustPort {
+    port: Mutex<Box<dyn StoragePort>>,
     failing_upserts: bool,
-    last_block: Arc<Mutex<Option<Arc<TransactionBlock>>>>,
+    transaction_calls: Arc<Mutex<Vec<&'static str>>>,
 }
 
-fn on_port<T>(call: impl FnOnce(&dyn StoragePort) -> T) -> T {
-    RUSQLITE_PORT.with(|port| call(port.as_ref()))
+impl Default for RustPort {
+    fn default() -> Self {
+        RustPort {
+            port: Mutex::new(rusqlite_test_port()),
+            failing_upserts: false,
+            transaction_calls: Arc::default(),
+        }
+    }
+}
+
+impl RustPort {
+    fn on_port<T>(&self, call: impl FnOnce(&dyn StoragePort) -> T) -> T {
+        call(self.port.lock().expect("not poisoned").as_ref())
+    }
+
+    fn log(&self, call: &'static str) -> Result<(), ffi::StorageError> {
+        self.transaction_calls
+            .lock()
+            .expect("not poisoned")
+            .push(call);
+        Ok(())
+    }
 }
 
 impl ffi::StoragePort for RustPort {
-    fn transaction(&self, block: Arc<TransactionBlock>) -> Result<(), ffi::StorageError> {
-        *self.last_block.lock().expect("not poisoned") = Some(Arc::clone(&block));
-        on_port(|port| port.transaction(&mut || block.run().map_err(Into::into)))
-            .map_err(Into::into)
+    fn begin(&self) -> Result<(), ffi::StorageError> {
+        self.log("begin")
+    }
+    fn commit(&self) -> Result<(), ffi::StorageError> {
+        self.log("commit")
+    }
+    fn rollback(&self) -> Result<(), ffi::StorageError> {
+        self.log("rollback")
     }
     fn upsert(&self, items: Vec<ProductRow>, generation: i64) -> Result<(), ffi::StorageError> {
         if self.failing_upserts {
             let message = "disk full".into();
             return Err(ffi::StorageError::Failed { message });
         }
-        on_port(|port| port.upsert(&items, generation)).map_err(Into::into)
+        self.on_port(|port| port.upsert(&items, generation))
+            .map_err(Into::into)
     }
     fn upsert_one(&self, item: ProductRow, generation: i64) -> Result<(), ffi::StorageError> {
-        on_port(|port| port.upsert_one(&item, generation)).map_err(Into::into)
+        self.on_port(|port| port.upsert_one(&item, generation))
+            .map_err(Into::into)
     }
     fn mark_missing_deleted(&self, generation: i64) -> Result<(), ffi::StorageError> {
-        on_port(|port| port.mark_missing_deleted(generation)).map_err(Into::into)
+        self.on_port(|port| port.mark_missing_deleted(generation))
+            .map_err(Into::into)
     }
     fn query(
         &self,
@@ -181,16 +205,17 @@ impl ffi::StoragePort for RustPort {
         cursor: Option<i64>,
         limit: u32,
     ) -> Result<Vec<ProductSummary>, ffi::StorageError> {
-        on_port(|port| port.query(&query, cursor, limit)).map_err(Into::into)
+        self.on_port(|port| port.query(&query, cursor, limit))
+            .map_err(Into::into)
     }
     fn get(&self, id: i64) -> Result<Option<ProductDetail>, ffi::StorageError> {
-        on_port(|port| port.get(id)).map_err(Into::into)
+        self.on_port(|port| port.get(id)).map_err(Into::into)
     }
     fn categories(&self) -> Result<Vec<String>, ffi::StorageError> {
-        on_port(|port| port.categories()).map_err(Into::into)
+        self.on_port(|port| port.categories()).map_err(Into::into)
     }
     fn stats(&self) -> Result<CoreStats, ffi::StorageError> {
-        on_port(|port| port.stats()).map_err(Into::into)
+        self.on_port(|port| port.stats()).map_err(Into::into)
     }
 }
 
@@ -243,33 +268,34 @@ fn a_core_on_a_foreign_port_stores_a_page_chatty_and_pages_it() {
 }
 
 #[test]
+fn a_page_stored_through_a_foreign_port_is_begun_and_committed() {
+    let port = RustPort::default();
+    let transaction_calls = Arc::clone(&port.transaction_calls);
+
+    core_on_port_holding_two_products(port, PortCalls::Batched);
+
+    assert_eq!(
+        *transaction_calls.lock().expect("not poisoned"),
+        ["begin", "commit"]
+    );
+}
+
+#[test]
 fn ingest_through_a_foreign_port_whose_transaction_block_fails_is_storage_failed() {
     let port = RustPort {
         failing_upserts: true,
         ..RustPort::default()
     };
+    let transaction_calls = Arc::clone(&port.transaction_calls);
     let core = Core::with_port(config(), Box::new(port), PortCalls::Batched);
     let request = core.next_fetch().expect("a first page to fetch");
 
     let ingested = core.ingest(request.request_id, 200, TWO_PRODUCTS.as_bytes().to_vec());
 
     assert_eq!(ingested, IngestResult::StorageFailed);
-}
-
-#[test]
-fn a_block_run_after_its_transaction_is_over_fails() {
-    let port = RustPort::default();
-    let last_block = Arc::clone(&port.last_block);
-    core_on_port_holding_two_products(port, PortCalls::Batched);
-    let block = last_block.lock().expect("not poisoned").take();
-
-    let rerun = block.expect("the port was lent a block").run();
-
     assert_eq!(
-        rerun,
-        Err(ffi::StorageError::Failed {
-            message: "the transaction this block belongs to is over".into()
-        })
+        *transaction_calls.lock().expect("not poisoned"),
+        ["begin", "rollback"]
     );
 }
 
