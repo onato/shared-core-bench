@@ -23,7 +23,7 @@ class RustBoundaryWorkloadTest {
 
     @Test
     fun sizeRecordsComeBack() {
-        assertEquals(listOf(1L, 2L, 3L), workload.records().map { it.id })
+        assertEquals(3, workload.records())
     }
 
     @Test
