@@ -30,6 +30,9 @@ class CoreSession(
         core = cores.open(next, empty = true)
     }
 
+    val chooseCore: Map<CoreKind, () -> Unit> =
+        CoreKind.entries.associateWith { core -> { choose(choice.copy(core = core)) } }
+
     // A property, not a lambda written in the screen: that gets a remember branch only a changed capture reaches.
     val chooseStorage: Map<Storage, () -> Unit> =
         Storage.entries.associateWith { storage -> { choose(choice.copy(storage = storage)) } }

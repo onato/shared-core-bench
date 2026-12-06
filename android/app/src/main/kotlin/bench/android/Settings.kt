@@ -31,6 +31,7 @@ enum class CoreKind(
     val label: String,
 ) {
     Kmp("KMP"),
+    Rust("Rust (UniFFI)"),
 }
 
 enum class Storage(

@@ -94,8 +94,11 @@ coverage-rust:
 	cd core-rust && cargo llvm-cov --workspace --json --output-path target/llvm-cov.json
 	cd core-rust && cargo llvm-cov report --workspace $(RUST_COVERAGE_FLAGS)
 
+# Only a device runs the benchmark's androidTest sources, uitest and macrobenchmark, so compiling them here is the only
+# check that they still build.
 test-android: ## Android app unit and Robolectric tests
-	$(ANDROID_GRADLE) :app:testDebugUnitTest :benchmark:testReleaseUnitTest :fixtures:testDebugUnitTest :rust:testDebugUnitTest :storage:testDebugUnitTest
+	$(ANDROID_GRADLE) :app:testDebugUnitTest :benchmark:testReleaseUnitTest :fixtures:testDebugUnitTest :rust:testDebugUnitTest :storage:testDebugUnitTest \
+		:benchmark:compileReleaseAndroidTestKotlin :uitest:compileDebugKotlin :macrobenchmark:compileBenchmarkKotlin
 
 test-android-device: ## Instrumented UI tests in fixture mode on ANDROID_SERIAL (not part of make test)
 	@test -n "$(ANDROID_SERIAL)" || { echo "test-android-device: set ANDROID_SERIAL to a simpool lease" >&2; exit 1; }
