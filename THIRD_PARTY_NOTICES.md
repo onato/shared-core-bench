@@ -1,11 +1,16 @@
 # Third-party notices
 
-`README.md` → Credits says which parts of this repo are adapted from each of these. All three are
-under the MIT License, with the permission notice below.
+`README.md` → Credits says which parts of this repo are adapted or vendored from each of these. All
+are under the MIT License, with the permission notice below.
 
 - [KentBeck/BPlusTree3](https://github.com/KentBeck/BPlusTree3): Copyright (c) 2025 Kent Beck
 - [mattpocock/skills](https://github.com/mattpocock/skills): Copyright (c) 2026 Matt Pocock
 - [humanlayer/skills](https://github.com/humanlayer/skills): Copyright (c) 2026 HumanLayer
+- [AvdLee/SwiftUI-Agent-Skill](https://github.com/AvdLee/SwiftUI-Agent-Skill),
+  [AvdLee/Swift-Concurrency-Agent-Skill](https://github.com/AvdLee/Swift-Concurrency-Agent-Skill) and
+  [AvdLee/Swift-Testing-Agent-Skill](https://github.com/AvdLee/Swift-Testing-Agent-Skill):
+  Copyright (c) 2026 Antoine van der Lee
+- [leonardomso/rust-skills](https://github.com/leonardomso/rust-skills): Copyright (c) 2025 Leonardo Maldonado
 
 ```
 Permission is hereby granted, free of charge, to any person obtaining a copy

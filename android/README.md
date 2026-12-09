@@ -76,6 +76,39 @@ of these traps cost a session several runs:
   adding it. Don't reshape code already on `main` to fit; that is a `Structural:` PR first.
   #249 folded `main`'s code into a `when` to fit `ReturnCount`, and review failed it.
 
+## UI tests on a chosen core
+
+`ProductListDeviceTest` launches the app with a `core` intent extra (`kmp` or `rust`) beside
+`fixtureRecords` and `fixtureSeed`. The app opens that core with the storage variant Settings holds,
+and leaves Settings as it was; an unknown or missing extra keeps the stored core. The extra comes
+from the instrumentation argument `core`, `kmp` by default, which `make test-android-device CORE=rust`
+passes as `-Pandroid.testInstrumentationRunnerArguments.core=rust`.
+The Macrobenchmarks (`StartupBenchmark`, `ScrollBenchmark`) read the same `core` argument through
+`fixtureIntent`, with no default: without it the app opens the core Settings hold, so pass it.
+
+Android 15+ draws apps edge to edge, and Robolectric doesn't: a control under the status bar passes
+every Robolectric test while UiAutomator can't find it. The app has no action bar
+(`Theme.Material.Light.NoActionBar`) and pads its root with `safeDrawingPadding()`; keep both.
+
+### Looking at the app after a device run
+
+- **The connected run uninstalls the app.** `connectedDebugAndroidTest` and
+  `connectedBenchmarkAndroidTest` remove the APK when they finish. Reinstall it before looking at
+  the screen: `./gradlew :app:installDebug` or `:app:installBenchmark` from `android/` (#529, #530).
+- **`/proc/<pid>/maps` can't tell the cores apart.** The app loads its native libraries straight
+  from `base.apk`, with no extracted `.so`, so a KMP launch and a Rust launch map the same files.
+  Read the Settings screen instead:
+
+  ```bash
+  adb shell am start -W -n bench.android/.MainActivity --ei fixtureRecords 20 --es core rust
+  # tap Settings, then:
+  adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml | grep -o 'text="Core: [^"]*"'
+  ```
+
+  It reads `Core: Rust (UniFFI)` with `--es core rust` and `Core: KMP` without it (#530).
+- **`scripts/device_check.py` takes `--serial <serial>`**, not a positional serial. A wrong call
+  prints a usage error, and a Gradle run chained after it with `;` starts without the check (#530).
+
 ## Running the benchmarks
 
 `make bench PLATFORM=android SUITE=core ANDROID_SERIAL=<serial>` builds the release benchmark APK, runs the
