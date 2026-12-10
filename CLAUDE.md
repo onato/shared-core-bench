@@ -109,7 +109,7 @@ them; until then they fail with "not implemented".
 | `make test-core CORE=kmp\|rust\|lua` | One core's tests |
 | `make test-ios` / `make test-android` | App unit, contract-through-bridge and UI tests |
 | `make lint` | clippy, ktlint/detekt, SwiftLint, luacheck; warnings are errors |
-| `make fmt` | Apply ktlint's and ruff's fixes; run before `make lint` (detekt findings stay manual) |
+| `make fmt` | Apply ktlint's, ruff's and cargo fmt's fixes; run before `make lint` (detekt findings stay manual) |
 | `make coverage` | Run tests with coverage and fail below the gates |
 | `make check-changed` | `make test`, `make lint` and `make coverage` for only the legs the branch's changes reach (`scripts/changed_legs.py`); `SIM_UDID` when it reaches `ios/` |
 | `make bench` | Run the benchmark matrix and print the results table |
