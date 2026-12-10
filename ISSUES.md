@@ -220,7 +220,33 @@ its outer loop, and `core-rust/contract-pending` lists the ones still to pass.
    (#442, owned path).
 10. **Checkpoint** (#443).
 
-#327, the recorded bench run, waits under #411 for the last combination: the owner ruled that the
+At the end of M4 the Android app runs either core, chosen in Settings, the Rust core passes the
+contract suite natively and through `RustSharedCore` embedded and on both port variants, and
+`make bench PLATFORM=android CORE=all` runs the cores side by side. Done: see
+`docs/checkpoints/M4.md`.
+
+---
+
+## M5 — iOS + Rust/UniFFI
+
+Parent #542. Drafted at the M4 checkpoint as `draft` sub-issues; `plan-approved` on #542 releases
+them to the loop. Each is the iOS twin of an M4 issue it names, written against `main` after #541.
+
+1. **Retro fixes** — `RustStoragePort` under the coverage gate (#543), `core-rust/` reaching the
+   `android` leg (#544), an empty bench run failing (#545), `core-rust/README.md` brought up to date
+   (#546), `make fmt` running `cargo fmt` (#547); #528, a core that fails to open, waits for the
+   owner's plan.
+2. **Workload protocols** (#548, structural) and **`ci-ios` with the Rust toolchain** (#549, owned).
+3. **The XCFramework and Swift bindings** in a `SharedCoreRust` framework target (#550), with the
+   two SQLites checked first.
+4. **Swift `RustSharedCore`** — writes (#551), then reads and the contract suite through it (#552).
+5. **Core picker** in Settings (#553), **Rust on the Swift storage port** (#554), **XCUITests** on
+   either core (#555).
+6. **Benchmarks** — boundary and decode (#556), workloads 7–9 embedded and delegated (#557),
+   `BenchUITests` (#558), `make bench PLATFORM=ios CORE=rust|all` (#559).
+7. **Checkpoint** with the UniFFI verdict (#560).
+
+#327, the recorded bench run, waits under #542 for M5's checkpoint: the owner ruled that the
 benchmarks run once, on a quiet host, after every OS × core build. Until then a checkpoint's table
 is a smoke run.
 
@@ -245,7 +271,6 @@ writes `docs/checkpoints/<milestone>.md`.
 
 ## Later milestones (tasks written at each checkpoint)
 
-- **M5 — iOS + Rust/UniFFI**: XCFramework, Swift bindings. UniFFI verdict.
 - **M6 — iOS + Lua**: Lua core, C bridge, Swift wrapper.
 - **M7 — Android + Lua**: JNI bridge.
 - **M8 — Report**: HTML report, physical-device runs, verdict per hypothesis.

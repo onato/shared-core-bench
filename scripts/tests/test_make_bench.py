@@ -22,7 +22,7 @@ def bench_commands(*variables):
 
 
 def test_every_storage_runs_the_benchmarks_on_that_variant_and_labels_its_rows_with_it():
-    commands = bench_commands("PLATFORM=android", "STORAGE=all")
+    commands = bench_commands("PLATFORM=android", "CORE=kmp", "STORAGE=all")
 
     runs = re.findall(r"connectedReleaseAndroidTest .*?storage=(\w+)", commands)
     labels = re.findall(r"bench_collect\.py .*?--storage (\w+)", commands)
@@ -143,3 +143,42 @@ def test_ios_core_suite_skips_the_boundary_benchmark():
     assert re.findall(r"xcodebuild test .*?(-(?:only|skip)-testing:\S+)", commands) == [
         "-skip-testing:BenchTests/BoundaryBenchmark"
     ]
+
+
+@pytest.mark.parametrize("suite", ["SUITE=all", "SUITE=app"])
+def test_android_on_the_rust_core_runs_and_labels_every_run_with_it(suite):
+    commands = bench_commands("PLATFORM=android", "CORE=rust", suite)
+
+    runs = re.findall(r"connectedReleaseAndroidTest|connectedBenchmarkAndroidTest", commands)
+    cores = re.findall(r"AndroidTest .*?core=(\w+)", commands)
+    labels = re.findall(r"bench_collect\.py .*?--core (\w+)", commands)
+    assert (cores, labels) == (["rust"] * len(runs), ["rust"] * len(runs))
+
+
+def test_android_on_every_core_runs_kmp_then_rust_into_one_results_directory():
+    commands = bench_commands("PLATFORM=android", "CORE=all", "STORAGE=embedded")
+
+    runs = re.findall(r"connectedReleaseAndroidTest .*?core=(\w+)", commands)
+    collected = re.findall(r"bench_collect\.py --core (\w+) .*?--out (\S+)", commands)
+    assert runs == ["kmp", "rust"]
+    assert [core for core, _ in collected] == ["kmp", "rust"]
+    assert len({out for _, out in collected}) == 1
+
+
+def test_ios_on_the_rust_core_is_not_implemented_yet():
+    run = subprocess.run(
+        [
+            "make",
+            "--no-print-directory",
+            "bench",
+            "PLATFORM=ios",
+            "CORE=rust",
+            "SIM_UDID=SIM-1234",
+            "GRADLE=false",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert (run.returncode, run.stderr.splitlines()[0]) == (2, "bench: not implemented: rust")
