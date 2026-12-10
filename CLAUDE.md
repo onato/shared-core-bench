@@ -93,6 +93,8 @@ Two loops, as in *Growing Object-Oriented Software, Guided by Tests*:
   It makes a fresh Pixel 9 emulator on the newest system image the first time and leases the same one
   after that. Release it when you finish. Never boot or `--boot` another issue's emulator: the loop
   deletes each one once its issue closes.
+- Release a device by naming it: `simpool release $SIM_UDID` or `simpool release $ANDROID_SERIAL`.
+  A bare `simpool release` fails with a usage error and leaves the device leased.
 - Physical devices are passed explicitly: `IOS_DEVICE=<udid>`, `ANDROID_SERIAL=<serial>`.
 
 # Project commands
