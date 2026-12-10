@@ -3,6 +3,8 @@ package bench.android.core
 import bench.core.CoreConfig
 import bench.rust.Core
 import bench.rust.OpenResult
+import bench.rust.PortCalls
+import bench.rust.RustStoragePort
 import bench.rust.openCore
 import bench.rust.CategoriesResult as RustCategoriesResult
 import bench.rust.CoreConfig as RustCoreConfig
@@ -78,6 +80,15 @@ class RustSharedCore(
         fun open(dbPath: String): RustSharedCore {
             val config = with(CoreConfig(dbPath)) { RustCoreConfig(baseUrl, pageSize.toULong()) }
             return RustSharedCore((openCore(dbPath, config) as OpenResult.Opened).core)
+        }
+
+        /** Opens the Rust core on the app's [SqliteStoragePort] at [dbPath], writing each page the way [calls] says. */
+        fun onPort(
+            dbPath: String,
+            calls: PortCalls,
+        ): RustSharedCore {
+            val config = with(CoreConfig(dbPath)) { RustCoreConfig(baseUrl, pageSize.toULong()) }
+            return RustSharedCore(Core.withPort(config, RustStoragePort(SqliteStoragePort.open(dbPath)), calls))
         }
     }
 }

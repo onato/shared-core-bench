@@ -118,6 +118,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("bench:core-kmp")
     implementation("${libs.jna.get()}@aar")
     testImplementation(libs.jna)
     testImplementation(libs.junit)

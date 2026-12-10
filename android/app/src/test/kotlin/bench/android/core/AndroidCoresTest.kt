@@ -57,6 +57,18 @@ class AndroidCoresTest {
     }
 
     @Test
+    fun choosingRustOnEveryStorageVariantLoadsItsFirstPageFromTheFetcher() {
+        assertEquals(
+            Storage.entries.associateWith { 20 },
+            Storage.entries.associateWith { storage ->
+                val core = cores.open(CoreChoice(CoreKind.Rust, storage), empty = true)
+                ingestFirstPage(core)
+                (core.page(cursor = null, size = 20) as PageResult.Page).items.size
+            },
+        )
+    }
+
+    @Test
     fun choosingKmpAgainReturnsToAnEmptyKmpDatabaseAndLeavesRustsDatabaseAlone() {
         val kmp = CoreChoice(CoreKind.Kmp, Storage.Embedded)
         val rust = CoreChoice(CoreKind.Rust, Storage.Embedded)

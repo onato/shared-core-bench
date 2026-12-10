@@ -22,6 +22,7 @@ import bench.core.RatingBucket as CoreRatingBucket
 import bench.core.Sort as CoreSort
 import bench.core.StatsResult as CoreStatsResult
 import bench.core.StockStatus as CoreStockStatus
+import bench.rust.PortCalls as RustPortCalls
 
 class KmpSharedCore(
     private val core: Core,
@@ -132,7 +133,7 @@ private fun summary(summary: CoreProductSummary) =
 
 /**
  * Opens the chosen core on its own database beside [path]: KMP embedded on [drivers] or on the app's
- * [SqliteStoragePort], Rust embedded.
+ * [SqliteStoragePort], Rust embedded or on the same port.
  */
 class AndroidCores(
     private val path: String,
@@ -154,10 +155,12 @@ class AndroidCores(
         )
     }
 
-    private fun rust(storage: Storage): SharedCore {
-        if (storage != Storage.Embedded) TODO("The Rust core on the storage port is #436")
-        return RustSharedCore.open(rustPath)
-    }
+    private fun rust(storage: Storage): SharedCore =
+        when (storage) {
+            Storage.Embedded -> RustSharedCore.open(rustPath)
+            Storage.Batched -> RustSharedCore.onPort(rustPath, RustPortCalls.BATCHED)
+            Storage.Chatty -> RustSharedCore.onPort(rustPath, RustPortCalls.CHATTY)
+        }
 
     // Each core keeps its own file, so a switch never opens the other core's schema.
     private val rustPath = File(path).resolveSibling("rust-${File(path).name}").path
