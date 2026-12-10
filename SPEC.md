@@ -110,6 +110,15 @@ discountedPrice, rating, thumbnail) — the shape a list cell needs — so pages
 | Android bridge | none — JVM library | UniFFI Kotlin bindings (JNA) | Hand-written JNI + Kotlin wrapper |
 | Paging on Android UI | AndroidX Paging 3 `PagingSource` wrapping `page()` | same | same |
 
+The Rust core uses UniFFI 0.33.0 through proc-macros, with no UDL file: `#[uniffi::export]` on a
+thin `core-rust/src/ffi.rs`, so the core's own API stays plain Rust. On Android its Kotlin bindings
+run on JNA 5.19.1 (the `@aar` on devices; the plain jar with `jna.library.path` on the host build for
+JVM tests), in the library module `android/rust`. What UniFFI forced on the core's shape is in
+`core-rust/README.md`: exported objects are `Send + Sync`, so the core sits in a `Mutex`; a fallible
+open is an exported function returning a result enum, since a constructor can only throw; errors
+are enums; and the storage port's transaction is `begin` / `commit` / `rollback` across the
+boundary rather than a block, since lending a closure needed `unsafe`.
+
 To keep the SQLite comparison fair, all three use the same SQLite version bundled into the core
 rather than the OS copy (noted as a deviation if a library forces otherwise).
 
@@ -152,6 +161,9 @@ on the app's `SharedCore`, so each core can mirror them as plain functions.
 
 **Static**: added binary size per ABI/arch, peak memory during workload 7, clean and incremental
 build time, lines of hand-written glue.
+Glue on Android after M4: KMP's adapter `KmpSharedCore` is 181 lines with the cores' factory;
+Rust's is `RustSharedCore` (142) and `RustStoragePort` (132) in Kotlin, over 3 730 generated lines,
+plus `ffi.rs` (361) on the Rust side and the `:rust` module's build (144).
 
 Results go into a single report with a chart per workload and a short verdict per hypothesis.
 
@@ -221,7 +233,9 @@ and not a different database layer.
 "return N records" cost from benchmark 4 in a real setting.
 
 **Reported as** the overhead over the embedded baseline per core and platform (ms and %), plus the
-added glue (lines of port code per platform). Expected outcome to confirm or refute: batched
+added glue (lines of port code per platform). On Android the Rust port, `android/rust`'s `RustStoragePort`, is 132
+lines: it buffers the writes between `begin` and `commit` and replays them inside
+`SqliteStoragePort`'s transaction, so both cores run the same SQL. Expected outcome to confirm or refute: batched
 delegation is close to embedded for all cores, while chatty delegation exposes the per-call cost —
 worst for UniFFI on Android (JNA) and Lua, and zero-cost for KMP on Android.
 
@@ -237,7 +251,8 @@ shared-core-bench/
   contract/            # the API above, contract cases with expected outputs
   core-kmp/            # Kotlin Multiplatform library; its own Gradle build with its own wrapper
                        #   contract-runner/: the JVM case runner the app's tests reuse
-  core-rust/           # Rust crate + uniffi.toml
+  core-rust/           # Rust crate + uniffi.toml; src/ffi.rs is the UniFFI surface,
+                       #   contract-runner/ the native case runner
   core-lua/            # Lua sources + C/JNI/Swift bridge
   fixtures/            # deterministic data generator + local fixture server (M1's generator is
                        #   android/fixtures' ProductFixtures, until another core needs it)
@@ -246,7 +261,7 @@ shared-core-bench/
                        #   tests (ViewInspector), SharedCoreBenchUITests, BenchTests, BenchUITests
   android/             # Compose app, backend picker, benchmark screen; its own Gradle build
                        #   modules: app, storage (the storage port), fixtures, benchmark,
-                       #   macrobenchmark, uitest
+                       #   macrobenchmark, uitest, rust (the Rust core's bindings, cargo-ndk, JNA)
   report/              # CSV results + generated report
   docs/checkpoints/    # one retro per milestone
 ```
