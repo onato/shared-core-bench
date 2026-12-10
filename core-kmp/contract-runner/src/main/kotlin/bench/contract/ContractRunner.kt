@@ -26,10 +26,11 @@ object ContractRunner {
             .sortedBy { it.name }
             .map { file ->
                 DynamicTest.dynamicTest(file.nameWithoutExtension) {
-                    val expectOpen = case(file)["expectOpen"]
-                    if (expectOpen == null) {
+                    val case = case(file)
+                    if ("open" !in case) {
                         run(file, newCore(), detailFields)
                     } else {
+                        val expectOpen = case.getValue("expectOpen")
                         val actual = open(unwritablePath())
                         if (actual != expectOpen) throw mismatch("${file.name} open", expectOpen, actual)
                     }
