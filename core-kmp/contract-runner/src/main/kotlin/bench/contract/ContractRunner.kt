@@ -16,6 +16,7 @@ object ContractRunner {
     /** Runs each case in [dir], checking `detail` products against the `shapes.json` beside it. */
     fun cases(
         dir: File,
+        open: (String) -> JsonElement,
         newCore: () -> ContractCore,
     ): List<DynamicTest> {
         val detailFields = detailFields(File(dir.parentFile, "shapes.json"))
@@ -23,7 +24,24 @@ object ContractRunner {
             .listFiles { file -> file.extension == "json" }
             .orEmpty()
             .sortedBy { it.name }
-            .map { file -> DynamicTest.dynamicTest(file.nameWithoutExtension) { run(file, newCore(), detailFields) } }
+            .map { file ->
+                DynamicTest.dynamicTest(file.nameWithoutExtension) {
+                    if ("open" in case(file)) runOpen(file, open) else run(file, newCore(), detailFields)
+                }
+            }
+    }
+
+    private fun runOpen(
+        file: File,
+        open: (String) -> JsonElement,
+    ) {
+        val expected = case(file).getValue("expectOpen")
+        // A path no core can create a database at: its parent is a regular file.
+        val parent = File.createTempFile("not-a-directory", null).apply { deleteOnExit() }
+        val actual = open(File(parent, "products.db").path)
+        if (actual != expected) {
+            throw mismatch("${file.name} open", expected, actual)
+        }
     }
 
     private fun detailFields(shapes: File): Set<String> =
@@ -40,7 +58,7 @@ object ContractRunner {
         core: ContractCore,
         detailFields: Set<String>,
     ) {
-        steps(file).forEachIndexed { index, element ->
+        case(file).getValue("steps").jsonArray.forEachIndexed { index, element ->
             val step = element.jsonObject
             val type = step.getValue("step").jsonPrimitive.content
             val args = step["args"]?.jsonObject ?: JsonObject(emptyMap())
@@ -89,13 +107,6 @@ object ContractRunner {
         }
     }
 
-    private fun steps(file: File) =
-        Json
-            .parseToJsonElement(file.readText())
-            .jsonObject
-            .getValue("steps")
-            .jsonArray
-
     private fun call(
         core: ContractCore,
         type: String,
@@ -131,3 +142,5 @@ object ContractRunner {
         )
     }
 }
+
+private fun case(file: File) = Json.parseToJsonElement(file.readText()).jsonObject

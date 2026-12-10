@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use contract_runner::{run_all, run_case, ContractCore};
 use serde_json::{json, Value};
@@ -266,7 +266,12 @@ fn a_pending_case_that_fails_is_ignored_and_one_that_passes_fails_naming_it() {
     );
 
     assert_eq!(
-        run_all(&cases.dir.path().join("cases"), &pending, new_core),
+        run_all(
+            &cases.dir.path().join("cases"),
+            &pending,
+            opens_nothing,
+            new_core
+        ),
         Err(r#"broken.json step 0: unknown step type "nope"
 pending-fixed passes: delete it from contract-pending"#
             .to_string())
@@ -276,7 +281,70 @@ pending-fixed passes: delete it from contract-pending"#
     fs::remove_file(cases.dir.path().join("cases").join("broken.json")).unwrap();
 
     assert_eq!(
-        run_all(&cases.dir.path().join("cases"), &pending, new_core),
+        run_all(
+            &cases.dir.path().join("cases"),
+            &pending,
+            opens_nothing,
+            new_core
+        ),
         Ok(())
+    );
+}
+
+fn opens_nothing(_: &Path) -> Value {
+    panic!("the cases open no core")
+}
+
+impl Cases {
+    /// The cases directory holding only `open.json`, with no pending cases.
+    fn opening(expect_open: &str) -> Self {
+        let cases = Cases::new();
+        fs::write(cases.dir.path().join("shapes.json"), r#"{"detail": []}"#).unwrap();
+        fs::write(cases.dir.path().join("contract-pending"), "").unwrap();
+        cases.case(
+            "open.json",
+            &format!(r#"{{"open": {{"dbPath": "<unwritable>"}}, "expectOpen": {expect_open}}}"#),
+        );
+        cases
+    }
+
+    fn run_all(&self, open: impl FnMut(&Path) -> Value) -> Result<(), String> {
+        let root = self.dir.path();
+        run_all(
+            &root.join("cases"),
+            &root.join("contract-pending"),
+            open,
+            || FakeCore,
+        )
+    }
+}
+
+#[test]
+fn a_case_that_opens_passes_when_the_opener_returns_expect_open_on_a_path_under_a_file() {
+    let cases = Cases::opening(r#"{"error": "open-failed"}"#);
+    let mut opened = Vec::new();
+
+    let result = cases.run_all(|path| {
+        opened.push(path.parent().unwrap().is_file());
+        json!({ "error": "open-failed" })
+    });
+
+    assert_eq!((result, opened), (Ok(()), vec![true]));
+}
+
+#[test]
+fn a_case_that_opens_fails_showing_both_results_when_the_opener_returns_something_else() {
+    let cases = Cases::opening(r#"{"error": "open-failed"}"#);
+
+    assert_eq!(
+        cases.run_all(|_| json!({})),
+        Err(r#"open.json open returned a different result
+expected:
+{
+  "error": "open-failed"
+}
+actual:
+{}"#
+        .to_string())
     );
 }

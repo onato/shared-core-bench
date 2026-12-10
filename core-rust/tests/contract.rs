@@ -166,6 +166,7 @@ fn assert_cases_pass(new_core: impl FnMut() -> RustContractCore) {
     let result = run_all(
         &crate_dir.join("../contract/cases"),
         &crate_dir.join("contract-pending"),
+        |_| todo!("#568: open a core at the path"),
         new_core,
     );
     if let Err(failures) = result {

@@ -18,7 +18,7 @@ struct ContractRunnerTests {
             ]}
             """)
 
-        try ContractRunner.run(contractCase, against: EchoCore(), detailFields: echoShape)
+        try ContractRunner.run(contractCase, against: EchoCore(), detailFields: echoShape, opening: opensNothing)
     }
 
     @Test func aStepWhoseResultDiffersFailsNamingTheCaseFileTheStepAndBothValues() throws {
@@ -30,7 +30,7 @@ struct ContractRunnerTests {
             """)
 
         let failure = #expect(throws: ContractFailure.self) {
-            try ContractRunner.run(contractCase, against: EchoCore(), detailFields: echoShape)
+            try ContractRunner.run(contractCase, against: EchoCore(), detailFields: echoShape, opening: opensNothing)
         }
 
         #expect(failure?.message == """
@@ -58,7 +58,7 @@ struct ContractRunnerTests {
             """)
 
         let failure = #expect(throws: ContractFailure.self) {
-            try ContractRunner.run(contractCase, against: EchoCore(), detailFields: echoShape)
+            try ContractRunner.run(contractCase, against: EchoCore(), detailFields: echoShape, opening: opensNothing)
         }
 
         #expect(failure?.message == """
@@ -89,7 +89,7 @@ struct ContractRunnerTests {
             """)
 
         let failure = #expect(throws: ContractFailure.self) {
-            try ContractRunner.run(contractCase, against: EchoCore(), detailFields: echoShape)
+            try ContractRunner.run(contractCase, against: EchoCore(), detailFields: echoShape, opening: opensNothing)
         }
 
         #expect(failure?.message == "typo.json step 1: unknown step type \"detial\"")
@@ -125,7 +125,8 @@ struct ContractRunnerTests {
             ]}
             """)
 
-        try ContractRunner.run(contractCase, against: ReturningCore(), detailFields: ["id", "title", "stock"])
+        try ContractRunner.run(contractCase, against: ReturningCore(), detailFields: ["id", "title", "stock"],
+            opening: opensNothing)
     }
 
     @Test func aDetailStepFailsWhenAFieldExpectListsDiffersShowingOnlyTheListedFields() throws {
@@ -137,7 +138,8 @@ struct ContractRunnerTests {
             """)
 
         let failure = #expect(throws: ContractFailure.self) {
-            try ContractRunner.run(contractCase, against: ReturningCore(), detailFields: ["id", "title", "stock"])
+            try ContractRunner.run(contractCase, against: ReturningCore(), detailFields: ["id", "title", "stock"],
+                opening: opensNothing)
         }
 
         #expect(failure?.message == """
@@ -161,7 +163,8 @@ struct ContractRunnerTests {
             """)
 
         let failure = #expect(throws: ContractFailure.self) {
-            try ContractRunner.run(contractCase, against: ReturningCore(), detailFields: ["id", "title", "stock"])
+            try ContractRunner.run(contractCase, against: ReturningCore(), detailFields: ["id", "title", "stock"],
+                opening: opensNothing)
         }
 
         #expect(failure?.message ==
@@ -176,7 +179,8 @@ struct ContractRunnerTests {
             """)
 
         let failure = #expect(throws: ContractFailure.self) {
-            try ContractRunner.run(contractCase, against: ReturningCore(), detailFields: ["id", "stock"])
+            try ContractRunner.run(contractCase, against: ReturningCore(), detailFields: ["id", "stock"],
+                opening: opensNothing)
         }
 
         #expect(failure?.message ==
@@ -195,7 +199,8 @@ struct ContractRunnerTests {
             """)
 
         let failure = #expect(throws: ContractFailure.self) {
-            try ContractRunner.run(contractCase, against: ReturningCore(), detailFields: ["id", "stock"])
+            try ContractRunner.run(contractCase, against: ReturningCore(), detailFields: ["id", "stock"],
+                opening: opensNothing)
         }
 
         #expect(failure?.message == """
@@ -222,4 +227,47 @@ private struct ReturningCore: ContractCore {
     func stats(_ args: [String: JSON]) -> JSON { .null }
     func refresh(_ args: [String: JSON]) -> JSON { .null }
     func categories(_ args: [String: JSON]) -> JSON { .null }
+}
+
+private func opensNothing(_: String) -> JSON {
+    fatalError("the case opens no core")
+}
+
+extension ContractRunnerTests {
+    @Test func aCaseThatOpensPassesWhenTheOpenerReturnsExpectOpenOnAPathUnderAFile() throws {
+        let contractCase = try ContractCase(name: "open", json: """
+            {"open": {"dbPath": "<unwritable>"}, "expectOpen": {"error": "open-failed"}}
+            """)
+        var opened: [Bool] = []
+
+        try ContractRunner.run(contractCase, against: EchoCore(), detailFields: []) { path in
+            var isDirectory: ObjCBool = true
+            let parent = (path as NSString).deletingLastPathComponent
+            let exists = FileManager.default.fileExists(atPath: parent, isDirectory: &isDirectory)
+            opened.append(exists && !isDirectory.boolValue)
+            return .object(["error": .string("open-failed")])
+        }
+
+        #expect(opened == [true])
+    }
+
+    @Test func aCaseThatOpensFailsShowingBothResultsWhenTheOpenerReturnsSomethingElse() throws {
+        let contractCase = try ContractCase(name: "open", json: """
+            {"open": {"dbPath": "<unwritable>"}, "expectOpen": {"error": "open-failed"}}
+            """)
+
+        let failure = #expect(throws: ContractFailure.self) {
+            try ContractRunner.run(contractCase, against: EchoCore(), detailFields: []) { _ in .object([:]) }
+        }
+
+        #expect(failure?.message == """
+            open.json open returned a different result
+            expected:
+            {
+                "error": "open-failed"
+            }
+            actual:
+            {}
+            """)
+    }
 }

@@ -3,17 +3,26 @@ import Foundation
 struct ContractCase: Sendable {
     let name: String
     let steps: [JSON]
+    /// What opening a core must return, for a case with `open` and no steps.
+    let expectOpen: JSON?
 
     init(name: String, json: String) throws {
         try self.init(name: name, data: Data(json.utf8))
     }
 
     init(name: String, data: Data) throws {
-        guard case let .array(steps) = try JSON(parsing: data)["steps"] else {
+        let json = try JSON(parsing: data)
+        self.name = name
+        if json["open"] != nil {
+            self.steps = []
+            self.expectOpen = json["expectOpen"] ?? .null
+            return
+        }
+        guard case let .array(steps) = json["steps"] else {
             throw ContractFailure(message: "\(name).json has no steps array")
         }
-        self.name = name
         self.steps = steps
+        self.expectOpen = nil
     }
 }
 
@@ -50,7 +59,17 @@ struct ContractFailure: Error, CustomStringConvertible {
 }
 
 enum ContractRunner {
-    static func run(_ contractCase: ContractCase, against core: ContractCore, detailFields: Set<String>) throws {
+    static func run(
+        _ contractCase: ContractCase, against core: ContractCore, detailFields: Set<String>,
+        opening open: (String) -> JSON
+    ) throws {
+        if let expected = contractCase.expectOpen {
+            let actual = open(try unwritablePath())
+            if actual != expected {
+                throw mismatch("\(contractCase.name).json open", expected, actual)
+            }
+            return
+        }
         for (index, step) in contractCase.steps.enumerated() {
             let type = if case let .string(type) = step["step"] { type } else { "" }
             let args = if case let .object(args) = step["args"] { args } else { [String: JSON]() }
@@ -64,15 +83,26 @@ enum ContractRunner {
             let expected = step["expect"] ?? .null
             let compared = compared(type, expected, actual)
             if compared != expected {
-                throw ContractFailure(message: """
-                    \(location) returned a different result
-                    expected:
-                    \(expected.pretty())
-                    actual:
-                    \(compared.pretty())
-                    """)
+                throw mismatch(location, expected, compared)
             }
         }
+    }
+
+    private static func mismatch(_ location: String, _ expected: JSON, _ actual: JSON) -> ContractFailure {
+        ContractFailure(message: """
+            \(location) returned a different result
+            expected:
+            \(expected.pretty())
+            actual:
+            \(actual.pretty())
+            """)
+    }
+
+    /// A path no core can create a database at: its parent is a regular file.
+    private static func unwritablePath() throws -> String {
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try Data().write(to: file)
+        return file.appending(path: "products.db").path()
     }
 
     /// A `detail` product is compared on the fields `expect` lists; every other result whole.
