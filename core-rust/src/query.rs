@@ -1,5 +1,5 @@
 /// Which products a page holds, and in what order. A `None` filter lets every product through.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Query {
     pub sort: Sort,
     /// Matched against `title` or `brand` as a substring, ignoring ASCII case.
@@ -12,7 +12,7 @@ pub struct Query {
 }
 
 /// The order a page lists products in; ties order by ascending id.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum Sort {
     #[default]
     Id,

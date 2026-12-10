@@ -1,6 +1,7 @@
 use serde_json::{Map, Value};
 
 /// A product as the store takes it in.
+#[derive(Clone)]
 pub struct ProductRow {
     pub id: i64,
     pub title: String,
