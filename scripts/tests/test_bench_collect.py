@@ -150,6 +150,22 @@ def test_main_saves_the_rows_it_finds_under_the_output_directory_and_prints_them
     )
 
 
+def test_main_on_an_android_output_with_no_reports_fails_naming_core_storage_and_directory(
+    tmp_path, capsys
+):
+    output = tmp_path / "connected"
+    output.mkdir()
+    out = tmp_path / "results" / "20261211T0100"
+    labels = ["--core", "rust", "--storage", "chatty", "--build-type", "release", "--git-sha", "a1"]
+
+    status = bench_collect.main([*labels, "--out", str(out), str(output)])
+
+    assert (status, capsys.readouterr().err) == (
+        1,
+        f"bench_collect: no measurements for core rust, storage chatty in {output}\n",
+    )
+
+
 def test_table_shows_a_delegated_rows_overhead_over_its_embedded_row():
     where = {"workload": "ingest1000Products", "platform": "android", "core": "kmp"}
     rows = [
@@ -247,6 +263,22 @@ def test_main_on_ios_saves_the_rows_of_every_bench_tests_line_in_the_log_and_pri
         "| bytesIn1024Bytes | ios | embedded | 0.00 |",
         "| ingest1000Products | ios | embedded | 0.00 |",
     ]
+
+
+def test_main_on_an_ios_log_with_no_measurement_lines_fails_naming_core_storage_and_log(
+    tmp_path, capsys
+):
+    log = tmp_path / "xcodebuild.log"
+    log.write_text("Testing started\nExecuted 0 tests\n** TEST SUCCEEDED **\n")
+    out = tmp_path / "results" / "20261211T0100"
+    labels = ["--core", "kmp", "--storage", "batched", "--build-type", "release", "--git-sha", "a1"]
+
+    status = bench_collect.main([*labels, "--platform", "ios", "--out", str(out), str(log)])
+
+    assert (status, capsys.readouterr().err) == (
+        1,
+        f"bench_collect: no measurements for core kmp, storage batched in {log}\n",
+    )
 
 
 BENCH_CONTEXT_LINE = 'BENCH-CONTEXT {"device": "iPhone18,1", "os": "iOS 27.2", "simulator": true}'

@@ -36,8 +36,8 @@ def test_a_change_to_what_only_the_ios_leg_runs_reaches_scripts_and_ios(path):
     assert legs([path]) == ["scripts", "ios"]
 
 
-def test_a_change_under_core_rust_reaches_scripts_and_rust():
-    assert legs(["core-rust/src/lib.rs"]) == ["scripts", "rust"]
+def test_a_change_under_core_rust_reaches_android_whose_build_generates_its_bindings():
+    assert legs(["core-rust/src/lib.rs"]) == ["scripts", "android", "rust"]
 
 
 @pytest.mark.parametrize("path", ["contract/cases/a.json", "Makefile", "gates.mk"])
@@ -79,7 +79,7 @@ def test_prints_the_legs_of_committed_and_untracked_changes_since_the_base(repo)
 
     main(["--base", base], out)
 
-    assert out.getvalue() == "scripts ios rust\n"
+    assert out.getvalue() == "scripts android ios rust\n"
 
 
 def test_every_leg_make_test_runs_is_mapped_so_check_changed_cannot_skip_it():
