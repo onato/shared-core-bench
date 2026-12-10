@@ -76,6 +76,21 @@ of these traps cost a session several runs:
   adding it. Don't reshape code already on `main` to fit; that is a `Structural:` PR first.
   #249 folded `main`'s code into a `when` to fit `ReturnCount`, and review failed it.
 
+## Device runs
+
+Issues point here for what a device run needs; they don't carry their own copy.
+
+- **Functional runs (`make test-android-device`, any core) take no load-average check.** They check
+  behaviour, not speed: an emulator from `simpool` and adb answering (`scripts/device_check.py`) are
+  enough. The emulator alone takes the host's 1-minute load from about 4 to 19, and a Gradle build
+  keeps it at 12–19 (#437, #529), so their waits are sized to pass on a busy host:
+  `ProductListDeviceTest` gives the first product 90 s, since a launch under load took 35–48 s.
+- **Bench runs (`make bench`) need a quiet host: a 1-minute load average under 8.** Read it after
+  the emulator has booted and settled (`adb -s <serial> shell getprop sys.boot_completed` prints
+  `1`, then wait a minute) and before Gradle starts. Over 8, stop with NEEDS_HUMAN rather than
+  retry. Record the load averages (`sysctl -n vm.loadavg`) with the results in the PR. Per the
+  ruling on #327, the bench matrix runs once, after every OS × core build.
+
 ## UI tests on a chosen core
 
 `ProductListDeviceTest` launches the app with a `core` intent extra (`kmp` or `rust`) beside

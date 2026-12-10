@@ -86,7 +86,7 @@ class ProductListDeviceTest {
 
         // Product 100's title for seed 7. Only the last page (skip 80) gives it, since each page has titles of its own.
         const val LAST_TITLE = "Product 16309089497050970934"
-        const val TIMEOUT_MS = 30_000L
+        const val TIMEOUT_MS = 90_000L
         const val STEPS = 20
         const val MAX_SWIPES = 60
         val CORE_LABELS = mapOf("kmp" to "KMP", "rust" to "Rust (UniFFI)")
