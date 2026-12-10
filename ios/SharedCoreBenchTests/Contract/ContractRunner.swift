@@ -66,7 +66,13 @@ enum ContractRunner {
         if let expected = contractCase.expectOpen {
             let actual = open(try unwritablePath())
             if actual != expected {
-                throw mismatch("\(contractCase.name).json open", expected, actual)
+                throw ContractFailure(message: """
+                    \(contractCase.name).json open returned a different result
+                    expected:
+                    \(expected.pretty())
+                    actual:
+                    \(actual.pretty())
+                    """)
             }
             return
         }
@@ -83,19 +89,15 @@ enum ContractRunner {
             let expected = step["expect"] ?? .null
             let compared = compared(type, expected, actual)
             if compared != expected {
-                throw mismatch(location, expected, compared)
+                throw ContractFailure(message: """
+                    \(location) returned a different result
+                    expected:
+                    \(expected.pretty())
+                    actual:
+                    \(compared.pretty())
+                    """)
             }
         }
-    }
-
-    private static func mismatch(_ location: String, _ expected: JSON, _ actual: JSON) -> ContractFailure {
-        ContractFailure(message: """
-            \(location) returned a different result
-            expected:
-            \(expected.pretty())
-            actual:
-            \(actual.pretty())
-            """)
     }
 
     /// A path no core can create a database at: its parent is a regular file.

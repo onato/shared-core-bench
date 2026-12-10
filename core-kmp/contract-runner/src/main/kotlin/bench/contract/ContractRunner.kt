@@ -26,22 +26,15 @@ object ContractRunner {
             .sortedBy { it.name }
             .map { file ->
                 DynamicTest.dynamicTest(file.nameWithoutExtension) {
-                    if ("open" in case(file)) runOpen(file, open) else run(file, newCore(), detailFields)
+                    val expectOpen = case(file)["expectOpen"]
+                    if (expectOpen == null) {
+                        run(file, newCore(), detailFields)
+                    } else {
+                        val actual = open(unwritablePath())
+                        if (actual != expectOpen) throw mismatch("${file.name} open", expectOpen, actual)
+                    }
                 }
             }
-    }
-
-    private fun runOpen(
-        file: File,
-        open: (String) -> JsonElement,
-    ) {
-        val expected = case(file).getValue("expectOpen")
-        // A path no core can create a database at: its parent is a regular file.
-        val parent = File.createTempFile("not-a-directory", null).apply { deleteOnExit() }
-        val actual = open(File(parent, "products.db").path)
-        if (actual != expected) {
-            throw mismatch("${file.name} open", expected, actual)
-        }
     }
 
     private fun detailFields(shapes: File): Set<String> =
@@ -58,7 +51,7 @@ object ContractRunner {
         core: ContractCore,
         detailFields: Set<String>,
     ) {
-        case(file).getValue("steps").jsonArray.forEachIndexed { index, element ->
+        steps(file).forEachIndexed { index, element ->
             val step = element.jsonObject
             val type = step.getValue("step").jsonPrimitive.content
             val args = step["args"]?.jsonObject ?: JsonObject(emptyMap())
@@ -107,6 +100,13 @@ object ContractRunner {
         }
     }
 
+    private fun steps(file: File) =
+        Json
+            .parseToJsonElement(file.readText())
+            .jsonObject
+            .getValue("steps")
+            .jsonArray
+
     private fun call(
         core: ContractCore,
         type: String,
@@ -144,3 +144,9 @@ object ContractRunner {
 }
 
 private fun case(file: File) = Json.parseToJsonElement(file.readText()).jsonObject
+
+/** A path no core can create a database at: its parent is a regular file. */
+private fun unwritablePath(): String {
+    val parent = File.createTempFile("not-a-directory", null).apply { deleteOnExit() }
+    return File(parent, "products.db").path
+}

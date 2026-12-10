@@ -101,7 +101,8 @@ fn read_case(path: &Path) -> Value {
 
 /// Sends each step of the case at `path` to `core`, checking `detail` products against `shapes`.
 pub fn run_case(path: &Path, core: &mut dyn ContractCore, shapes: &[String]) -> Result<(), String> {
-    let case = read_case(path);
+    let case: Value = serde_json::from_str(&fs::read_to_string(path).expect("readable case"))
+        .expect("case is JSON");
     let file = path
         .file_name()
         .expect("case has a file name")
