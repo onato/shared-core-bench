@@ -169,7 +169,7 @@ coverage-android:
 	$(ANDROID_GRADLE) :app:koverXmlReportApp :app:koverVerifyApp :app:koverLogApp
 
 PLATFORM ?= all
-BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp,$(CORE)) \
+BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp $(if $(BENCH_ON_IOS),,rust),$(CORE)) \
 	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)))
 
 BOUNDARY_BENCHMARK = bench.benchmark.BoundaryBenchmark
@@ -191,8 +191,9 @@ define BENCH_RUN
 	rm -rf $(BENCH_OUTPUT)
 	ANDROID_SERIAL=$(ANDROID_SERIAL) $(ANDROID_GRADLE) :benchmark:connectedReleaseAndroidTest \
 		-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR \
+		-Pandroid.testInstrumentationRunnerArguments.core=$(2) \
 		-Pandroid.testInstrumentationRunnerArguments.storage=$(1) $(BENCH_CLASSES_$(1))
-	uv run python scripts/bench_collect.py --core kmp --storage $(1) --build-type release \
+	uv run python scripts/bench_collect.py --core $(2) --storage $(1) --build-type release \
 		--git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) $(BENCH_OUTPUT)
 
 endef
@@ -202,8 +203,9 @@ APP_BENCH_OUTPUT = android/macrobenchmark/build/outputs/connected_android_test_a
 define BENCH_APP
 	rm -rf $(APP_BENCH_OUTPUT)
 	ANDROID_SERIAL=$(ANDROID_SERIAL) $(ANDROID_GRADLE) :macrobenchmark:connectedBenchmarkAndroidTest \
-		-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
-	uv run python scripts/bench_collect.py --core kmp --storage embedded --build-type release \
+		-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR \
+		-Pandroid.testInstrumentationRunnerArguments.core=$(1)
+	uv run python scripts/bench_collect.py --core $(1) --storage embedded --build-type release \
 		--git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) $(APP_BENCH_OUTPUT)
 
 endef
@@ -237,6 +239,7 @@ define BENCH_IOS
 
 endef
 
+BENCH_ANDROID_CORES = $(or $(filter-out all,$(CORE)),kmp rust)
 BENCH_ON_ANDROID = $(filter all android,$(PLATFORM))
 BENCH_ON_IOS = $(filter all ios,$(PLATFORM))
 
@@ -248,7 +251,7 @@ endif
 ifneq ($(BENCH_ON_ANDROID),)
 	@test -n "$(ANDROID_SERIAL)" || { echo "bench: set ANDROID_SERIAL to a simpool lease" >&2; exit 1; }
 	@$(DEVICE_CHECK)
-	$(if $(filter app,$(SUITE)),$(BENCH_APP),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_RUN,$(storage))))
+	$(foreach core,$(BENCH_ANDROID_CORES),$(if $(filter app,$(SUITE)),$(call BENCH_APP,$(core)),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_RUN,$(storage),$(core)))))
 endif
 ifneq ($(BENCH_ON_IOS),)
 	$(BENCH_IOS_BUILD)
