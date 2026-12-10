@@ -196,6 +196,13 @@ def main(argv: list[str]) -> int:
             for source in sorted(args.output.rglob("*benchmarkData.json"))
             for row in collect(json.loads(source.read_text()), **labels)
         ]
+    if not rows:
+        print(
+            f"bench_collect: no measurements for core {args.core}, storage {args.storage}"
+            f" in {args.output}",
+            file=sys.stderr,
+        )
+        return 1
     results = args.out / "results.json"
     # Each storage variant is its own run; they share one results file so the table compares them.
     if results.exists():
