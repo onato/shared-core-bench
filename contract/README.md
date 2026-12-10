@@ -34,6 +34,15 @@ Every case starts from a fresh core with an empty database, configured with the 
 | `args` | The call's parameters by name; omit when it takes none. Byte arguments such as `ingest`'s `body` are UTF-8 strings. |
 | `expect` | The exact JSON the call must return; `null` for "nothing". A `detail` product lists only the fields the case is about (see Runners). |
 
+A case about opening a core has `open` and `expectOpen` in place of `steps`:
+
+```json
+{ "open": { "dbPath": "<unwritable>" }, "expectOpen": { "error": "open-failed" } }
+```
+
+The runner picks a path no core can create a database at (one under a regular file), opens a core
+there through the opener its caller passes, and compares what the opener returns with `expectOpen`.
+
 The result shapes in the example are illustrative: each step's result is fixed by the issue that
 adds its first case.
 
@@ -86,7 +95,7 @@ The iOS app mirrors the Android one: wherever a bullet names `SharedCore.kt`, `K
 
 ## Runners
 
-A core's runner turns each case file into its own test, sends every step to the core and compares
+A core's runner turns each case file into its own test, sends every step (or the `open`) to the core and compares
 the result with `expect` as JSON values, so key order and whitespace don't matter. Numbers are
 compared as written, though: the cores return prices as doubles, so a whole-number price is
 written `10.0` in `expect`, never `10`. It fails:

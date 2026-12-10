@@ -19,6 +19,7 @@ pub trait ContractCore {
 pub fn run_all<C: ContractCore>(
     cases_dir: &Path,
     pending: &Path,
+    mut open: impl FnMut(&Path) -> Value,
     mut new_core: impl FnMut() -> C,
 ) -> Result<(), String> {
     let shapes = read_shapes(
@@ -42,7 +43,8 @@ pub fn run_all<C: ContractCore>(
         .iter()
         .filter_map(|path| {
             let name = path.file_stem().expect("case has a name").to_string_lossy();
-            let result = run_case(path, &mut new_core(), &shapes);
+            let result = run_open(path, &read_case(path), &mut open)
+                .unwrap_or_else(|| run_case(path, &mut new_core(), &shapes));
             match (pending.contains(&name.as_ref()), result) {
                 (false, Err(failure)) => Some(failure),
                 (true, Ok(())) => Some(format!("{name} passes: delete it from contract-pending")),
@@ -67,6 +69,34 @@ fn read_shapes(path: &Path) -> Vec<String> {
         .iter()
         .map(|field| field.as_str().expect("a field name").to_string())
         .collect()
+}
+
+/// For a case with `open`, hands `open` a path no core can create a database at (its parent is a
+/// regular file) and compares the result with `expectOpen`; `None` for a case with steps.
+fn run_open(
+    path: &Path,
+    case: &Value,
+    open: &mut dyn FnMut(&Path) -> Value,
+) -> Option<Result<(), String>> {
+    case.get("open")?;
+    let expected = &case["expectOpen"];
+    let file = tempfile::NamedTempFile::new().expect("a temporary file");
+    let actual = open(&file.path().join("products.db"));
+    if actual == *expected {
+        return Some(Ok(()));
+    }
+    Some(Err(format!(
+        "{} open returned a different result\nexpected:\n{}\nactual:\n{}",
+        path.file_name()
+            .expect("case has a file name")
+            .to_string_lossy(),
+        pretty(expected),
+        pretty(&actual)
+    )))
+}
+
+fn read_case(path: &Path) -> Value {
+    serde_json::from_str(&fs::read_to_string(path).expect("readable case")).expect("case is JSON")
 }
 
 /// Sends each step of the case at `path` to `core`, checking `detail` products against `shapes`.

@@ -2,6 +2,7 @@ package bench.contract
 
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -36,7 +37,7 @@ class ContractRunnerTest {
         caseFile("decoding.json", """{"steps": []}""")
         caseFile("README.md", "not a case")
 
-        val tests = ContractRunner.cases(dir) { FakeCore() }
+        val tests = ContractRunner.cases(dir, { error("the cases open no core") }) { FakeCore() }
 
         assertEquals(listOf("decoding", "paging"), tests.map { it.displayName })
     }
@@ -237,10 +238,44 @@ class ContractRunnerTest {
         )
     }
 
-    private fun runOnly(core: ContractCore = FakeCore()) =
-        ContractRunner
-            .cases(dir) { core }
-            .single()
-            .executable
-            .execute()
+    @Test
+    fun aCaseThatOpensPassesWhenTheOpenerReturnsExpectOpenOnAPathUnderAFile() {
+        caseFile("open.json", """{"open": {"dbPath": "<unwritable>"}, "expectOpen": {"error": "open-failed"}}""")
+        val opened = mutableListOf<File>()
+
+        runOnly(open = { path -> openFailed.also { opened += File(path) } })
+
+        assertEquals(listOf(true), opened.map { it.parentFile.isFile })
+    }
+
+    @Test
+    fun aCaseThatOpensFailsShowingBothResultsWhenTheOpenerReturnsSomethingElse() {
+        caseFile("open.json", """{"open": {"dbPath": "<unwritable>"}, "expectOpen": {"error": "open-failed"}}""")
+
+        val failure = assertFailsWith<AssertionError> { runOnly(open = { JsonObject(emptyMap()) }) }
+
+        assertEquals(
+            """
+            open.json open returned a different result
+            expected:
+            {
+                "error": "open-failed"
+            }
+            actual:
+            {}
+            """.trimIndent(),
+            failure.message,
+        )
+    }
+
+    private val openFailed = JsonObject(mapOf("error" to JsonPrimitive("open-failed")))
+
+    private fun runOnly(
+        core: ContractCore = FakeCore(),
+        open: (String) -> JsonElement = { error("the case opens no core") },
+    ) = ContractRunner
+        .cases(dir, open) { core }
+        .single()
+        .executable
+        .execute()
 }

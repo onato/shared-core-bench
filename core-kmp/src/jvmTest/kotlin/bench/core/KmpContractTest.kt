@@ -21,6 +21,6 @@ class KmpContractTest {
     private fun cases(core: () -> Core): List<DynamicTest> {
         val dir = File(System.getProperty("contract.cases"))
         check(dir.isDirectory) { "no contract cases at $dir" }
-        return ContractRunner.cases(dir) { KmpContractCore(core()) }
+        return ContractRunner.cases(dir, { TODO("#568: open a core at the path") }) { KmpContractCore(core()) }
     }
 }

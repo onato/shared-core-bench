@@ -16,6 +16,7 @@ object ContractRunner {
     /** Runs each case in [dir], checking `detail` products against the `shapes.json` beside it. */
     fun cases(
         dir: File,
+        open: (String) -> JsonElement,
         newCore: () -> ContractCore,
     ): List<DynamicTest> {
         val detailFields = detailFields(File(dir.parentFile, "shapes.json"))
@@ -23,7 +24,18 @@ object ContractRunner {
             .listFiles { file -> file.extension == "json" }
             .orEmpty()
             .sortedBy { it.name }
-            .map { file -> DynamicTest.dynamicTest(file.nameWithoutExtension) { run(file, newCore(), detailFields) } }
+            .map { file ->
+                DynamicTest.dynamicTest(file.nameWithoutExtension) {
+                    val case = case(file)
+                    if ("open" !in case) {
+                        run(file, newCore(), detailFields)
+                    } else {
+                        val expectOpen = case.getValue("expectOpen")
+                        val actual = open(unwritablePath())
+                        if (actual != expectOpen) throw mismatch("${file.name} open", expectOpen, actual)
+                    }
+                }
+            }
     }
 
     private fun detailFields(shapes: File): Set<String> =
@@ -130,4 +142,12 @@ object ContractRunner {
             actualText,
         )
     }
+}
+
+private fun case(file: File) = Json.parseToJsonElement(file.readText()).jsonObject
+
+/** A path no core can create a database at: its parent is a regular file. */
+private fun unwritablePath(): String {
+    val parent = File.createTempFile("not-a-directory", null).apply { deleteOnExit() }
+    return File(parent, "products.db").path
 }

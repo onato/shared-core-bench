@@ -29,6 +29,8 @@ class RustSharedCoreContractTest {
     private fun cases(core: () -> Core): List<DynamicTest> {
         val dir = File(checkNotNull(System.getProperty("contract.cases")) { "contract.cases is not set" })
         check(dir.isDirectory) { "no contract cases at $dir" }
-        return ContractRunner.cases(dir) { SharedCoreContract(RustSharedCore(core())) }
+        return ContractRunner.cases(dir, {
+            TODO("#568: open a core at the path")
+        }) { SharedCoreContract(RustSharedCore(core())) }
     }
 }

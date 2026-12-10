@@ -11,6 +11,7 @@ struct KmpSwiftPortContractTests {
         try ContractRunner.run(
             contractCase,
             against: SharedCoreContract(core: KmpSharedCore.create(swiftPortAt: dbPath, calls: calls)),
-            detailFields: ContractShapes.bundledDetailFields())
+            detailFields: ContractShapes.bundledDetailFields(),
+            opening: { _ in fatalError("#568: open a core at the path") })
     }
 }
