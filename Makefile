@@ -54,10 +54,11 @@ CHECK_TARGETS = $(if $(filter ios,$(CHECKED_LEGS)),sim-udid) \
 check-changed: ## test, lint and coverage for only the legs the branch's changes reach
 	$(MAKE) $(strip $(CHECK_TARGETS))
 
-fmt: ## Apply ktlint's fixes to core-kmp and android; detekt's findings still need a hand
+fmt: ## Apply ktlint's, ruff's and cargo fmt's fixes; detekt's findings still need a hand
 	$(GRADLE) ktlintFormat
 	$(ANDROID_GRADLE) ktlintFormat
 	uv run ruff format scripts
+	cd core-rust && cargo fmt
 
 test-core: ## One core's tests: CORE=kmp|rust
 	@test -n "$(CORE)" || { echo "test-core: set CORE=kmp|rust" >&2; exit 1; }

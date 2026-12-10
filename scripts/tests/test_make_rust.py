@@ -31,3 +31,9 @@ def test_coverage_saves_the_rust_report_then_fails_below_every_line_covered_in_e
         "cd core-rust && cargo llvm-cov --workspace --json --output-path target/llvm-cov.json",
         "cd core-rust && cargo llvm-cov report --workspace --fail-under-lines 100",
     ]
+
+
+def test_fmt_formats_the_rust_core_inside_the_crate_so_its_toolchain_pin_applies():
+    cargo = [line for line in commands("fmt").splitlines() if "cargo" in line]
+
+    assert cargo == ["cd core-rust && cargo fmt"]
