@@ -25,7 +25,11 @@ class DecodeBenchmark {
     fun decode10000Products() = measure(10_000)
 
     private fun measure(products: Int) {
-        val workload = DecodeWorkload(products, SEED)
+        val workload =
+            when (benchCore()) {
+                CoreName.KMP -> DecodeWorkload(products, SEED)
+                CoreName.RUST -> DecodeWorkload(products, SEED, ::rustDecode)
+            }
         assertEquals(IngestResult.Decoded(products, rejected = 0), workload.decode())
         benchmark.measureRepeated { workload.decode() }
     }

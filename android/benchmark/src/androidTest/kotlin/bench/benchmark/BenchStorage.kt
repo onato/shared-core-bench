@@ -3,15 +3,21 @@ package bench.benchmark
 import androidx.test.platform.app.InstrumentationRegistry
 import bench.core.PortCalls
 import java.io.File
+import bench.rust.PortCalls as RustPortCalls
 
-/** The cores for the storage variant `make bench` passes as the `storage` instrumentation argument. */
+/** The cores `make bench` names in the `core` and `storage` instrumentation arguments. */
 fun benchCores(): FreshCores {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     val portPath = File(context.filesDir, "port-benchmark.db").path
-    return when (val storage = InstrumentationRegistry.getArguments().getString("storage", "embedded")) {
-        "embedded" -> EmbeddedCores(context)
-        "batched" -> PortCores(portPath, PortCalls.BATCHED)
-        "chatty" -> PortCores(portPath, PortCalls.CHATTY)
+    val rustDir = File(context.filesDir, "rust-benchmark")
+    val storage = InstrumentationRegistry.getArguments().getString("storage", "embedded")
+    return when (benchCore() to storage) {
+        CoreName.KMP to "embedded" -> EmbeddedCores(context)
+        CoreName.KMP to "batched" -> PortCores(portPath, PortCalls.BATCHED)
+        CoreName.KMP to "chatty" -> PortCores(portPath, PortCalls.CHATTY)
+        CoreName.RUST to "embedded" -> RustEmbeddedCores(rustDir)
+        CoreName.RUST to "batched" -> RustPortCores(rustDir, RustPortCalls.BATCHED)
+        CoreName.RUST to "chatty" -> RustPortCores(rustDir, RustPortCalls.CHATTY)
         else -> error("unknown storage variant: $storage")
     }
 }
