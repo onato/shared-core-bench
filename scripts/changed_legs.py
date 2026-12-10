@@ -7,12 +7,13 @@ from typing import TextIO
 
 # The scripts leg always runs: its tests read docs such as SPEC.md (#222).
 # Every core and app reads contract/; android includes core-kmp's build and ios links its framework.
+# android/rust builds core-rust and generates its Kotlin bindings (#544).
 # ci-ios skips its build unless this prints ios, so a change to that job reaches ios too.
 EVERY_BUILD = ("contract/", "Makefile", "gates.mk")
 KMP_BUILD = ("core-kmp/", *EVERY_BUILD)
 REACHED_BY = {
     "kmp": KMP_BUILD,
-    "android": ("android/", *KMP_BUILD),
+    "android": ("android/", "core-rust/", *KMP_BUILD),
     "ios": (
         "ios/",
         "scripts/coverage_ios.py",
