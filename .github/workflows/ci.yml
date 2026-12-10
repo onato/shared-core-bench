@@ -13,10 +13,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
+      # Not setup-java's `cache: gradle`: it saves only when the build files' hash changes, so
+      # dependencies a build starts resolving later are fetched from Maven Central on every run.
+      - uses: gradle/actions/setup-gradle@v6
       - name: Install the pinned Rust toolchain
         working-directory: core-rust
         run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core-rust
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov
@@ -58,7 +63,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
+      - uses: gradle/actions/setup-gradle@v6
       - run: brew install xcodegen swiftlint
       # The newest iOS runtime on the image and the newest iPhone it supports (simctl lists those
       # newest first), so the job follows image updates instead of naming a device a later image
