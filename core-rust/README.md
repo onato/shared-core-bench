@@ -46,9 +46,20 @@ test has failed (`CLAUDE.md` → TDD).
   gate fails, and stable Rust has no `#[coverage(off)]`. `callback_interface` gives Kotlin the
   same interface and leaves no uncovered line. The rest of the generated scaffolding counts no
   lines, so it needs no exclusion.
-- **Errors crossing UniFFI are enums.** A struct error can't be declared `#[uniffi::remote]`;
-  give it an enum twin (`Failed { message }`) with conversions both ways.
-- **A port's transaction block calls back into the port.** A Rust test port that guards its
-  connection with a plain `Mutex` deadlocks there; use a `thread_local` connection.
+- **Errors crossing UniFFI are enums, and no field is named `message`.** A struct error can't be
+  declared `#[uniffi::remote]`, so `crate::StorageError` gets an enum twin,
+  `StorageError::Failed { reason }`, with conversions both ways. A `message` field would be
+  declared twice in the generated Kotlin exception, beside `Throwable.message` (#489).
+- **The foreign port's transaction is `begin`, `commit` and `rollback`, not a block.** Lending the
+  core's borrowed closure to a foreign callback needed `unsafe`, and `#![forbid(unsafe_code)]` in
+  `src/lib.rs` rules that out (#489, #521). `ForeignPort::transaction` makes the three calls around
+  the block, so a test port needs no reentrancy: `RustPort` in `tests/ffi.rs` logs them and keeps
+  its connection in a plain `Mutex`.
+- **A throwing callback reads as `StorageError::Failed`.** UniFFI's generated callback catches every
+  throwable the foreign side raises and hands it to Rust as an unexpected error, which
+  `From<UnexpectedUniFFICallbackError>` turns into `Failed`. The core then reports
+  `StorageFailed`, the answer a failure arm gives, so a `TODO()` left in a Kotlin callback fails no
+  core-level test (#535). Test a port's failure arms at the port's own interface, not through the
+  core. Swift's generated protocol does the same in M5.
 - **`cargo test` leaves the cdylib in `target/<profile>/deps`.** Only `cargo build` copies it
   beside the binaries, so a test that runs `uniffi-bindgen` looks for it in `deps`.
