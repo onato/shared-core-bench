@@ -11,7 +11,7 @@ class AndroidDriversTest {
     @Test
     fun productsIngestedThroughTheAndroidDriverAreCounted() {
         val drivers = AndroidDrivers(RuntimeEnvironment.getApplication())
-        val core = Core.create(CoreConfig(dbPath = "products.db"), drivers)
+        val core = (Core.create(CoreConfig(dbPath = "products.db"), drivers) as CoreOpenResult.Opened).core
 
         val body =
             """
