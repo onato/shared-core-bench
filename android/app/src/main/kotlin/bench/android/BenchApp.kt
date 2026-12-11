@@ -37,6 +37,7 @@ fun BenchApp(
         BackHandler { showSettings = false }
         Column(Modifier.safeDrawingPadding()) {
             Text("Core: ${session.choice.core.label}")
+            if (session.opened is OpenedCore.OpenFailed) Text(couldNotOpen(session.choice))
             session.chooseCore.forEach { (core, choose) ->
                 Button(onClick = choose) { Text(core.label) }
             }
@@ -48,21 +49,28 @@ fun BenchApp(
     } else {
         Column(Modifier.safeDrawingPadding()) {
             Button(onClick = { showSettings = true }) { Text("Settings") }
-            key(session.opened) {
-                // #570 shows an OpenFailed here.
-                val core = (session.opened as OpenedCore.Opened).core
-                App(
-                    products(core, fetch, background),
-                    core::detail,
-                    core::refresh,
-                    core::categories,
-                    now,
-                    background,
-                )
+            val opened = session.opened
+            if (opened is OpenedCore.Opened) {
+                key(opened) {
+                    val core = opened.core
+                    App(
+                        products(core, fetch, background),
+                        core::detail,
+                        core::refresh,
+                        core::categories,
+                        now,
+                        background,
+                    )
+                }
+            } else {
+                Text(couldNotOpen(session.choice))
             }
         }
     }
 }
+
+private fun couldNotOpen(choice: CoreChoice): String =
+    "Couldn't open ${choice.core.shortLabel} ${choice.storage.label.lowercase()}"
 
 // Built outside composition: an inline lambda gets Compose's memoization branches, unreachable in tests.
 private fun products(

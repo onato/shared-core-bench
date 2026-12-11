@@ -32,6 +32,11 @@ class SettingsTest {
 
     private fun noNetwork(request: FetchRequest): FetchResult = error("unexpected fetch of ${request.url}")
 
+    private val rustFails =
+        CoreFactory { choice, _ ->
+            if (choice.core == CoreKind.Rust) OpenedCore.OpenFailed(choice) else OpenedCore.Opened(FakeSharedCore())
+        }
+
     private fun show(cores: CoreFactory = CoreFactory { _, _ -> OpenedCore.Opened(FakeSharedCore()) }) {
         val session = CoreSession(settings, cores)
         compose.setContent { BenchApp(session, ::noNetwork, { LocalTime.NOON }, Dispatchers.Main) }
@@ -95,5 +100,24 @@ class SettingsTest {
         })
 
         assertEquals(listOf(chatty to false), opened)
+    }
+
+    @Test
+    fun settingsShowsWhenTheChosenCoreFailsToOpen() {
+        show(rustFails)
+
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Rust (UniFFI)").performClick()
+
+        awaitText("Couldn't open Rust embedded")
+    }
+
+    @Test
+    fun theListScreenShowsWhenTheChosenCoreFailsToOpen() {
+        settings.choice = CoreChoice(CoreKind.Rust, Storage.Embedded)
+
+        show(rustFails)
+
+        awaitText("Couldn't open Rust embedded")
     }
 }
