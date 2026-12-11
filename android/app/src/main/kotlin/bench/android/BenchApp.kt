@@ -48,8 +48,9 @@ fun BenchApp(
     } else {
         Column(Modifier.safeDrawingPadding()) {
             Button(onClick = { showSettings = true }) { Text("Settings") }
-            key(session.core) {
-                val core = session.core
+            key(session.opened) {
+                // #570 shows an OpenFailed here.
+                val core = (session.opened as OpenedCore.Opened).core
                 App(
                     products(core, fetch, background),
                     core::detail,

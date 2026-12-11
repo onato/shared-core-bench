@@ -4,6 +4,7 @@ import bench.android.CoreChoice
 import bench.android.CoreKind
 import bench.android.FetchResult
 import bench.android.OkHttpFetcher
+import bench.android.OpenedCore
 import bench.android.Storage
 import bench.android.fixtureClient
 import org.junit.Assert.assertEquals
@@ -12,6 +13,7 @@ import java.io.File
 
 class AndroidCoresTest {
     private val cores = AndroidCores(File.createTempFile("products", ".db").path, JvmDrivers)
+    private val unwritable = AndroidCores(unwritablePath(), JvmDrivers)
     private val fetcher = OkHttpFetcher(fixtureClient(records = 20, seed = 7))
 
     private fun ingestFirstPage(core: SharedCore) {
@@ -25,8 +27,8 @@ class AndroidCoresTest {
         empty: Boolean,
     ): StatsResult {
         val choice = CoreChoice(CoreKind.Kmp, storage)
-        ingestFirstPage(cores.open(choice, empty = true))
-        return cores.open(choice, empty).stats()
+        ingestFirstPage(cores.open(choice, empty = true).core())
+        return cores.open(choice, empty).core().stats()
     }
 
     @Test
@@ -47,9 +49,9 @@ class AndroidCoresTest {
 
     @Test
     fun choosingRustOpensARustCoreOnAnEmptyDatabaseThatLoadsItsFirstPageFromTheFetcher() {
-        ingestFirstPage(cores.open(CoreChoice(CoreKind.Kmp, Storage.Embedded), empty = true))
+        ingestFirstPage(cores.open(CoreChoice(CoreKind.Kmp, Storage.Embedded), empty = true).core())
 
-        val core = cores.open(CoreChoice(CoreKind.Rust, Storage.Embedded), empty = true)
+        val core = cores.open(CoreChoice(CoreKind.Rust, Storage.Embedded), empty = true).core()
         ingestFirstPage(core)
 
         assertEquals(RustSharedCore::class, core::class)
@@ -61,7 +63,7 @@ class AndroidCoresTest {
         assertEquals(
             Storage.entries.associateWith { 20 },
             Storage.entries.associateWith { storage ->
-                val core = cores.open(CoreChoice(CoreKind.Rust, storage), empty = true)
+                val core = cores.open(CoreChoice(CoreKind.Rust, storage), empty = true).core()
                 ingestFirstPage(core)
                 (core.page(cursor = null, size = 20) as PageResult.Page).items.size
             },
@@ -72,16 +74,50 @@ class AndroidCoresTest {
     fun choosingKmpAgainReturnsToAnEmptyKmpDatabaseAndLeavesRustsDatabaseAlone() {
         val kmp = CoreChoice(CoreKind.Kmp, Storage.Embedded)
         val rust = CoreChoice(CoreKind.Rust, Storage.Embedded)
-        ingestFirstPage(cores.open(kmp, empty = true))
-        ingestFirstPage(cores.open(rust, empty = true))
+        ingestFirstPage(cores.open(kmp, empty = true).core())
+        ingestFirstPage(cores.open(rust, empty = true).core())
 
-        val core = cores.open(kmp, empty = true)
+        val core = cores.open(kmp, empty = true).core()
 
         assertEquals(KmpSharedCore::class, core::class)
         assertEquals(StatsResult.Stats(CoreStats(productCount = 0, deletedCount = 0)), core.stats())
         assertEquals(
             StatsResult.Stats(CoreStats(productCount = 20, deletedCount = 0)),
-            cores.open(rust, empty = false).stats(),
+            cores.open(rust, empty = false).core().stats(),
         )
     }
+
+    @Test
+    fun kmpEmbeddedAtAnUnwritablePathFailsToOpenNamingThatChoice() {
+        val choice = CoreChoice(CoreKind.Kmp, Storage.Embedded)
+
+        assertEquals(OpenedCore.OpenFailed(choice), unwritable.open(choice, empty = false))
+    }
+
+    @Test
+    fun kmpBatchedAtAnUnwritablePathFailsToOpen() {
+        val choice = CoreChoice(CoreKind.Kmp, Storage.Batched)
+
+        assertEquals(OpenedCore.OpenFailed(choice), unwritable.open(choice, empty = false))
+    }
+
+    @Test
+    fun rustEmbeddedAtAnUnwritablePathFailsToOpen() {
+        val choice = CoreChoice(CoreKind.Rust, Storage.Embedded)
+
+        assertEquals(OpenedCore.OpenFailed(choice), unwritable.open(choice, empty = false))
+    }
+
+    @Test
+    fun rustBatchedAtAnUnwritablePathFailsToOpen() {
+        val choice = CoreChoice(CoreKind.Rust, Storage.Batched)
+
+        assertEquals(OpenedCore.OpenFailed(choice), unwritable.open(choice, empty = false))
+    }
+}
+
+/** A path no database can be created at: its parent is a regular file. */
+private fun unwritablePath(): String {
+    val parent = File.createTempFile("not-a-directory", null).apply { deleteOnExit() }
+    return File(parent, "products.db").path
 }
