@@ -8,6 +8,7 @@ import bench.android.Storage
 import bench.core.AndroidDrivers
 import bench.core.Core
 import bench.core.CoreConfig
+import bench.core.CoreOpenResult
 import bench.core.DriverFactory
 import bench.core.PortCalls
 import java.io.File
@@ -109,7 +110,7 @@ class KmpSharedCore(
         fun create(
             context: Context,
             dbPath: String,
-        ) = KmpSharedCore(Core.create(CoreConfig(dbPath), AndroidDrivers(context)))
+        ) = KmpSharedCore((Core.create(CoreConfig(dbPath), AndroidDrivers(context)) as CoreOpenResult.Opened).core)
     }
 }
 
@@ -148,7 +149,7 @@ class AndroidCores(
         val config = CoreConfig(path)
         return KmpSharedCore(
             when (choice.storage) {
-                Storage.Embedded -> Core.create(config, drivers)
+                Storage.Embedded -> (Core.create(config, drivers) as CoreOpenResult.Opened).core
                 Storage.Batched -> Core.create(config, SqliteStoragePort.open(path))
                 Storage.Chatty -> Core.create(config, SqliteStoragePort.open(path), PortCalls.CHATTY)
             },

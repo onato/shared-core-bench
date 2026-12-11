@@ -2,6 +2,7 @@ package bench.android.core
 
 import bench.core.Core
 import bench.core.CoreConfig
+import bench.core.CoreOpenResult
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import java.io.File
@@ -13,7 +14,7 @@ class KmpSharedCoreTest {
 
     @Test
     fun aStorageFailureInTheCoreReachesTheAppAsAFailedIngest() {
-        val core = KmpSharedCore(Core.create(CoreConfig(dbPath = dbPath), JvmDrivers))
+        val core = KmpSharedCore((Core.create(CoreConfig(dbPath = dbPath), JvmDrivers) as CoreOpenResult.Opened).core)
         DriverManager.getConnection("jdbc:sqlite:$dbPath").use { connection ->
             connection.createStatement().execute(
                 "CREATE TRIGGER fail_insert BEFORE INSERT ON product BEGIN SELECT RAISE(ABORT, 'disk full'); END",
@@ -33,7 +34,7 @@ class KmpSharedCoreTest {
 
     @Test
     fun aStorageFailureInTheCoreReachesTheAppAsAFailedPage() {
-        val core = KmpSharedCore(Core.create(CoreConfig(dbPath = dbPath), JvmDrivers))
+        val core = KmpSharedCore((Core.create(CoreConfig(dbPath = dbPath), JvmDrivers) as CoreOpenResult.Opened).core)
         DriverManager.getConnection("jdbc:sqlite:$dbPath").use { it.createStatement().execute("DROP TABLE product") }
 
         assertEquals(PageResult.StorageFailed, core.page(cursor = null, size = 20))
@@ -41,7 +42,7 @@ class KmpSharedCoreTest {
 
     @Test
     fun aStorageFailureInTheCoreReachesTheAppAsAFailedDetail() {
-        val core = KmpSharedCore(Core.create(CoreConfig(dbPath = dbPath), JvmDrivers))
+        val core = KmpSharedCore((Core.create(CoreConfig(dbPath = dbPath), JvmDrivers) as CoreOpenResult.Opened).core)
         DriverManager.getConnection("jdbc:sqlite:$dbPath").use {
             it.createStatement().execute("DROP TABLE product_tag")
         }
@@ -51,7 +52,7 @@ class KmpSharedCoreTest {
 
     @Test
     fun aStorageFailureInTheCoreReachesTheAppAsFailedCategories() {
-        val core = KmpSharedCore(Core.create(CoreConfig(dbPath = dbPath), JvmDrivers))
+        val core = KmpSharedCore((Core.create(CoreConfig(dbPath = dbPath), JvmDrivers) as CoreOpenResult.Opened).core)
         DriverManager.getConnection("jdbc:sqlite:$dbPath").use { it.createStatement().execute("DROP TABLE product") }
 
         assertEquals(CategoriesResult.StorageFailed, core.categories())
@@ -59,7 +60,7 @@ class KmpSharedCoreTest {
 
     @Test
     fun aStorageFailureInTheCoreReachesTheAppAsFailedStats() {
-        val core = KmpSharedCore(Core.create(CoreConfig(dbPath = dbPath), JvmDrivers))
+        val core = KmpSharedCore((Core.create(CoreConfig(dbPath = dbPath), JvmDrivers) as CoreOpenResult.Opened).core)
         DriverManager.getConnection("jdbc:sqlite:$dbPath").use { it.createStatement().execute("DROP TABLE product") }
 
         assertEquals(StatsResult.StorageFailed, core.stats())

@@ -1,4 +1,5 @@
 import Foundation
+import SharedCore
 import Testing
 @testable import SharedCoreBench
 
@@ -12,7 +13,16 @@ struct KmpSharedCoreContractTests {
             contractCase,
             against: SharedCoreContract(core: KmpSharedCore.create(dbPath: dbPath)),
             detailFields: ContractShapes.bundledDetailFields(),
-            opening: { _ in fatalError("#568: open a core at the path") })
+            opening: openKmpCore)
+    }
+}
+
+/// Opens the KMP core embedded at `dbPath`, as a contract case's `open` expects.
+func openKmpCore(_ dbPath: String) -> JSON {
+    let config = CoreConfig(dbPath: dbPath, baseUrl: "https://dummyjson.com/products", pageSize: 20)
+    switch onEnum(of: Core.companion.create(config: config, drivers: NativeDrivers())) {
+    case .opened: fatalError("no contract case opens a core yet")
+    case .openFailed: return .object(["error": .string("open-failed")])
     }
 }
 
