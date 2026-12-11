@@ -10,10 +10,11 @@ final class CatalogueBenchmark: XCTestCase {
     private static let search = Query(text: "Product 1")
 
     private func makeWorkload() throws -> CatalogueWorkload {
-        CatalogueWorkload(
-            storage: try BenchRun.storage(),
-            dbPath: FileManager.default.temporaryDirectory.appending(path: "catalogue-bench.db").path(),
-            rows: Self.rows, seed: 17, pageSize: Self.pageSize)
+        let storage = try BenchRun.storage()
+        let dbPath = FileManager.default.temporaryDirectory.appending(path: "catalogue-bench.db").path()
+        return CatalogueWorkload(rows: Self.rows, seed: 17, pageSize: Self.pageSize) {
+            KmpSharedCore.open(storage, dbPath: dbPath, empty: true)
+        }
     }
 
     func testPage10000RowsBy20() throws {

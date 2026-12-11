@@ -4,7 +4,9 @@ import Testing
 
 final class CatalogueWorkloadTests {
     private let dbPath = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).db").path()
-    private lazy var workload = CatalogueWorkload(storage: .embedded, dbPath: dbPath, rows: 5, seed: 1, pageSize: 2)
+    private lazy var workload = CatalogueWorkload(rows: 5, seed: 1, pageSize: 2) { [dbPath] in
+        KmpSharedCore.open(.embedded, dbPath: dbPath, empty: true)
+    }
 
     deinit {
         for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: dbPath + suffix) }
