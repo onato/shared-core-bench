@@ -20,12 +20,12 @@ class AndroidCoresCreateTest {
 
     @Test
     fun theAppsCoresKeepTheirProductsAcrossALaunch() {
-        val core = AndroidCores.create(RuntimeEnvironment.getApplication()).open(embedded, empty = false)
+        val core = AndroidCores.create(RuntimeEnvironment.getApplication()).open(embedded, empty = false).core()
         val request = checkNotNull(core.nextFetch())
         val response = OkHttpFetcher(fixtureClient(records = 20, seed = 7)).fetch(request) as FetchResult.Response
         core.ingest(request.requestId, response.status, response.body)
 
-        val relaunched = AndroidCores.create(RuntimeEnvironment.getApplication()).open(embedded, empty = false)
+        val relaunched = AndroidCores.create(RuntimeEnvironment.getApplication()).open(embedded, empty = false).core()
 
         assertEquals(StatsResult.Stats(CoreStats(productCount = 20, deletedCount = 0)), relaunched.stats())
     }

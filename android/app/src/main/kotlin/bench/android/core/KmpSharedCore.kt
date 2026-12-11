@@ -4,6 +4,7 @@ import android.content.Context
 import bench.android.CoreChoice
 import bench.android.CoreFactory
 import bench.android.CoreKind
+import bench.android.OpenedCore
 import bench.android.Storage
 import bench.core.AndroidDrivers
 import bench.core.Core
@@ -143,20 +144,43 @@ class AndroidCores(
     override fun open(
         choice: CoreChoice,
         empty: Boolean,
-    ): SharedCore {
+    ): OpenedCore {
         if (empty) SQLITE_FILES.forEach { File(pathOf(choice.core) + it).delete() }
-        if (choice.core == CoreKind.Rust) return rust(choice.storage)
+        if (choice.core ==
+            CoreKind.Rust
+        ) {
+            return rust(choice.storage)?.let(OpenedCore::Opened) ?: OpenedCore.OpenFailed(choice)
+        }
         val config = CoreConfig(path)
-        return KmpSharedCore(
-            when (choice.storage) {
-                Storage.Embedded -> (Core.create(config, drivers) as CoreOpenResult.Opened).core
-                Storage.Batched -> Core.create(config, SqliteStoragePort.open(path))
-                Storage.Chatty -> Core.create(config, SqliteStoragePort.open(path), PortCalls.CHATTY)
-            },
-        )
+        return when (choice.storage) {
+            Storage.Embedded -> {
+                when (val result = Core.create(config, drivers)) {
+                    is CoreOpenResult.Opened -> OpenedCore.Opened(KmpSharedCore(result.core))
+                    CoreOpenResult.OpenFailed -> OpenedCore.OpenFailed(choice)
+                }
+            }
+
+            Storage.Batched -> {
+                kmpOnPort(choice, PortCalls.BATCHED)
+            }
+
+            Storage.Chatty -> {
+                kmpOnPort(choice, PortCalls.CHATTY)
+            }
+        }
     }
 
-    private fun rust(storage: Storage): SharedCore =
+    private fun kmpOnPort(
+        choice: CoreChoice,
+        calls: PortCalls,
+    ): OpenedCore =
+        SqliteStoragePort
+            .openOrNull(
+                path,
+            )?.let { OpenedCore.Opened(KmpSharedCore(Core.create(CoreConfig(path), it, calls))) }
+            ?: OpenedCore.OpenFailed(choice)
+
+    private fun rust(storage: Storage): SharedCore? =
         when (storage) {
             Storage.Embedded -> RustSharedCore.open(rustPath)
             Storage.Batched -> RustSharedCore.onPort(rustPath, RustPortCalls.BATCHED)

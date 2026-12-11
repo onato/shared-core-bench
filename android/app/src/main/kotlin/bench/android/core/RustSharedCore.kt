@@ -76,19 +76,31 @@ class RustSharedCore(
     override fun refresh() = core.refresh()
 
     companion object {
-        /** Opens the Rust core on the database at [dbPath], fetching from where the KMP core does. */
-        fun open(dbPath: String): RustSharedCore {
+        /**
+         * Opens the Rust core on the database at [dbPath], fetching from where the KMP core does; null when it
+         * can't.
+         */
+        fun open(dbPath: String): RustSharedCore? {
             val config = with(CoreConfig(dbPath)) { RustCoreConfig(baseUrl, pageSize.toULong()) }
-            return RustSharedCore((openCore(dbPath, config) as OpenResult.Opened).core)
+            return when (val result = openCore(dbPath, config)) {
+                is OpenResult.Opened -> RustSharedCore(result.core)
+                OpenResult.OpenFailed -> null
+            }
         }
 
-        /** Opens the Rust core on the app's [SqliteStoragePort] at [dbPath], writing each page the way [calls] says. */
+        /**
+         * Opens the Rust core on the app's [SqliteStoragePort] at [dbPath], writing each page the way [calls] says;
+         * null when the port can't open there.
+         */
         fun onPort(
             dbPath: String,
             calls: PortCalls,
-        ): RustSharedCore {
+        ): RustSharedCore? {
             val config = with(CoreConfig(dbPath)) { RustCoreConfig(baseUrl, pageSize.toULong()) }
-            return RustSharedCore(Core.withPort(config, RustStoragePort(SqliteStoragePort.open(dbPath)), calls))
+            return SqliteStoragePort
+                .openOrNull(
+                    dbPath,
+                )?.let { RustSharedCore(Core.withPort(config, RustStoragePort(it), calls)) }
         }
     }
 }
