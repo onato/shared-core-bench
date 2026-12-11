@@ -116,6 +116,11 @@ The runner reads `shapes.json` from the directory above the cases.
 | Rust | `core-rust/contract-runner/src/lib.rs`, run over `contract/cases` by `core-rust/tests/contract.rs`; cases the core doesn't pass yet are listed in `core-rust/contract-pending` |
 | iOS (Swift) | `ios/SharedCoreBenchTests/Contract/ContractRunner.swift`; the test target bundles `contract/cases` as its `cases` folder and `shapes.json` beside it (`ios/project.yml`) |
 
+The KMP runner object has 10 functions, and detekt's `TooManyFunctions` fails at 11
+([android/README.md → detekt size limits](../android/README.md)). Put a new helper at file level, as
+`case` and `unwritablePath` are. Folding or extracting the object's existing functions to make room
+reshapes code on `main`, and review fails it (#571).
+
 ## Fixture pages
 
 `contract/fixtures/*.json` are golden product pages from Android's `ProductFixtures`
