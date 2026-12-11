@@ -36,8 +36,8 @@ def test_a_change_to_what_only_the_ios_leg_runs_reaches_scripts_and_ios(path):
     assert legs([path]) == ["scripts", "ios"]
 
 
-def test_a_change_under_core_rust_reaches_android_whose_build_generates_its_bindings():
-    assert legs(["core-rust/src/lib.rs"]) == ["scripts", "android", "rust"]
+def test_a_change_under_core_rust_reaches_the_apps_whose_builds_link_it():
+    assert legs(["core-rust/src/lib.rs"]) == ["scripts", "android", "ios", "rust"]
 
 
 @pytest.mark.parametrize("path", ["contract/cases/a.json", "Makefile", "gates.mk"])
