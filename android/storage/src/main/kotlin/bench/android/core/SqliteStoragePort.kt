@@ -143,6 +143,14 @@ class SqliteStoragePort private constructor(
             SCHEMA.forEach(connection::execSQL)
             return SqliteStoragePort(connection)
         }
+
+        /** Opens the port at [path], or null when SQLite can't open a database there. */
+        fun openOrNull(path: String): SqliteStoragePort? =
+            try {
+                open(path)
+            } catch (_: SQLiteException) {
+                null
+            }
     }
 }
 

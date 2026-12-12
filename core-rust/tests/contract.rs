@@ -5,8 +5,8 @@ use std::path::Path;
 use contract_runner::{run_all, ContractCore};
 use serde_json::{json, Value};
 use shared_core::{
-    CategoriesResult, Core, CoreConfig, DetailResult, IngestResult, PageResult, PortCalls,
-    ProductDetail, ProductSummary, Query, RatingBucket, Sort, StatsResult, StockStatus,
+    CategoriesResult, Core, CoreConfig, DetailResult, IngestResult, OpenFailed, PageResult,
+    PortCalls, ProductDetail, ProductSummary, Query, RatingBucket, Sort, StatsResult, StockStatus,
 };
 use support::rusqlite_test_port;
 
@@ -166,7 +166,10 @@ fn assert_cases_pass(new_core: impl FnMut() -> RustContractCore) {
     let result = run_all(
         &crate_dir.join("../contract/cases"),
         &crate_dir.join("contract-pending"),
-        |_| todo!("#568: open a core at the path"),
+        |db_path| match Core::open(db_path, config()) {
+            Ok(_) => todo!("no contract case opens a core yet"),
+            Err(OpenFailed) => error_result("open-failed"),
+        },
         new_core,
     );
     if let Err(failures) = result {

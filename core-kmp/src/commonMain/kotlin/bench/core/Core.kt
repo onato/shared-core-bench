@@ -97,7 +97,15 @@ class Core private constructor(
         fun create(
             config: CoreConfig,
             drivers: DriverFactory,
-        ): Core = create(config, EmbeddedStorage(ProductDatabase(drivers.open(config.dbPath))))
+        ): CoreOpenResult =
+            try {
+                val database = ProductDatabase(drivers.open(config.dbPath))
+                // The Android and native drivers open the file only at their first statement.
+                database.productQueries.count().executeAsOne()
+                CoreOpenResult.Opened(create(config, EmbeddedStorage(database)))
+            } catch (_: Exception) {
+                CoreOpenResult.OpenFailed
+            }
 
         fun create(
             config: CoreConfig,

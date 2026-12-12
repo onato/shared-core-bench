@@ -1,0 +1,4 @@
+{
+  "open": { "dbPath": "<unwritable>" },
+  "expectOpen": { "error": "open-failed" }
+}

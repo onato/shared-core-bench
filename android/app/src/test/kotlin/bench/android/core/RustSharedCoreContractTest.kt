@@ -7,6 +7,9 @@ import bench.rust.OpenResult
 import bench.rust.PortCalls
 import bench.rust.RustStoragePort
 import bench.rust.openCore
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 import java.io.File
@@ -29,8 +32,12 @@ class RustSharedCoreContractTest {
     private fun cases(core: () -> Core): List<DynamicTest> {
         val dir = File(checkNotNull(System.getProperty("contract.cases")) { "contract.cases is not set" })
         check(dir.isDirectory) { "no contract cases at $dir" }
-        return ContractRunner.cases(dir, {
-            TODO("#568: open a core at the path")
-        }) { SharedCoreContract(RustSharedCore(core())) }
+        return ContractRunner.cases(dir, ::open) { SharedCoreContract(RustSharedCore(core())) }
     }
+
+    private fun open(dbPath: String): JsonElement =
+        when (openCore(dbPath, config)) {
+            is OpenResult.Opened -> TODO("no contract case opens a core yet")
+            OpenResult.OpenFailed -> JsonObject(mapOf("error" to JsonPrimitive("open-failed")))
+        }
 }

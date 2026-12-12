@@ -10,7 +10,18 @@ fun interface CoreFactory {
     fun open(
         choice: CoreChoice,
         empty: Boolean,
-    ): SharedCore
+    ): OpenedCore
+}
+
+/** A core a [CoreFactory] opened, or the [CoreChoice] it couldn't open. */
+sealed interface OpenedCore {
+    data class Opened(
+        val core: SharedCore,
+    ) : OpenedCore
+
+    data class OpenFailed(
+        val choice: CoreChoice,
+    ) : OpenedCore
 }
 
 /** The core the app runs on, opened from the chosen [CoreChoice]. */
@@ -21,14 +32,14 @@ class CoreSession(
 ) {
     var choice by mutableStateOf(launch)
         private set
-    var core by mutableStateOf(cores.open(choice, empty = false))
+    var opened by mutableStateOf(cores.open(choice, empty = false))
         private set
 
     /** Switches to [next], on an empty database so no variant reads another's rows. */
     fun choose(next: CoreChoice) {
         choice = next
         settings.choice = next
-        core = cores.open(next, empty = true)
+        opened = cores.open(next, empty = true)
     }
 
     val chooseCore: Map<CoreKind, () -> Unit> =
