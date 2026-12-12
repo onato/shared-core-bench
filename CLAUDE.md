@@ -115,5 +115,9 @@ them; until then they fail with "not implemented".
 | `make bench` | Run the benchmark matrix and print the results table |
 | `make bench-report` | Build the HTML report from saved results |
 
+The vendored Kotlin and Compose skills send Gradle runs to a `gradle-run` skill that this repo
+doesn't vendor. Ignore that, and their "never raw `./gradlew`": run Gradle through the targets
+above.
+
 `make bench` options: `PLATFORM=ios|android|all`, `CORE=kmp|rust|lua|all`,
 `STORAGE=embedded|batched|chatty|all`, `SUITE=boundary|core|app|all` (default `all` for each).
