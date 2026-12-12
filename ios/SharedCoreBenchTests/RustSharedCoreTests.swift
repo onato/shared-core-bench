@@ -61,6 +61,89 @@ final class RustSharedCoreTests {
         #expect(core.stats() == .storageFailed)
     }
 
+    @Test func aQueryReachesTheCoreAndItsPagesMapEverySummaryFieldAndTheCursor() throws {
+        let core = try openedCore()
+        _ = core.ingest(requestId: 1, status: 200, body: Data(Self.queryProducts.utf8))
+        let query = Query(text: "red", category: "beauty", minPrice: 10, maxPrice: 20, sort: .priceDesc)
+
+        let first = core.page(cursor: nil, size: 1, query: query)
+        let second = core.page(cursor: 1, size: 1, query: query)
+
+        #expect(first == .page(items: [ProductSummary(
+            id: 1, title: "Red Lipstick", price: 12.99, discountedPrice: 12.99, rating: 4.5,
+            thumbnail: "https://cdn.dummyjson.com/1.png")], nextCursor: 1))
+        #expect(second == .page(items: [ProductSummary(
+            id: 4, title: "Red Blush", price: 15, discountedPrice: 12, rating: 4,
+            thumbnail: "https://cdn.dummyjson.com/4.png")], nextCursor: nil))
+    }
+
+    @Test func detailMapsEveryFieldOfAStoredProductAndAnUnknownIdIsNotFound() throws {
+        let core = try openedCore()
+        let body = """
+            {"products": [{"id": 1, "title": "Mascara", "description": "Lash mascara", "category": "beauty",
+              "brand": "Essence", "price": 10, "discountPercentage": 25, "rating": 4.5, "stock": 5,
+              "thumbnail": "https://cdn.dummyjson.com/1.png", "tags": ["beauty", "mascara"]}]}
+            """
+        _ = core.ingest(requestId: 1, status: 200, body: Data(body.utf8))
+
+        #expect(core.detail(id: 1) == .found(ProductDetail(
+            id: 1, title: "Mascara", description: "Lash mascara", category: "beauty", brand: "Essence",
+            price: 10, discountPercentage: 25, discountedPrice: 7.5, rating: 4.5, ratingBucket: .excellent,
+            stock: 5, stockStatus: .lowStock, thumbnail: "https://cdn.dummyjson.com/1.png",
+            tags: ["beauty", "mascara"])))
+        #expect(core.detail(id: 2) == .notFound)
+    }
+
+    @Test func categoriesAreTheCoresSortedList() throws {
+        let core = try openedCore()
+        _ = core.ingest(requestId: 1, status: 200, body: Data(Self.queryProducts.utf8))
+
+        #expect(core.categories() == .categories(["beauty", "fragrances"]))
+    }
+
+    /// Of these, only 1 and 4 have "red" in the title, are beauty, and cost 10 to 20 after the discount.
+    private static let queryProducts = """
+        {"products": [
+          \(product(id: 1, title: "Red Lipstick", category: "beauty", price: 12.99, discount: 0, rating: 4.5)),
+          \(product(id: 2, title: "Red Nail Polish", category: "beauty", price: 8.99, discount: 0, rating: 4.5)),
+          \(product(id: 3, title: "Red Rose", category: "fragrances", price: 15, discount: 0, rating: 4.5)),
+          \(product(id: 4, title: "Red Blush", category: "beauty", price: 15, discount: 20, rating: 4)),
+          \(product(id: 5, title: "Eyeliner", category: "beauty", price: 14, discount: 0, rating: 4.5))
+        ]}
+        """
+
+    // swiftlint:disable:next function_parameter_count
+    private static func product(
+        id: Int, title: String, category: String, price: Double, discount: Double, rating: Double
+    ) -> String {
+        """
+        {"id": \(id), "title": "\(title)", "description": "d", "category": "\(category)", "price": \(price),
+         "discountPercentage": \(discount), "rating": \(rating), "stock": 5,
+         "thumbnail": "https://cdn.dummyjson.com/\(id).png", "tags": []}
+        """
+    }
+
+    @Test func aStorageFailureInTheCoreReachesTheAppAsAFailedPage() throws {
+        let core = try openedCore()
+        try execute("DROP TABLE product")
+
+        #expect(core.page(cursor: nil, size: 20, query: Query()) == .storageFailed)
+    }
+
+    @Test func aStorageFailureInTheCoreReachesTheAppAsAFailedDetail() throws {
+        let core = try openedCore()
+        try execute("DROP TABLE product")
+
+        #expect(core.detail(id: 1) == .storageFailed)
+    }
+
+    @Test func aStorageFailureInTheCoreReachesTheAppAsFailedCategories() throws {
+        let core = try openedCore()
+        try execute("DROP TABLE product")
+
+        #expect(core.categories() == .storageFailed)
+    }
+
     @Test func openingACoreInADirectoryThatDoesNotExistReturnsNil() {
         let missing = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/core.db").path()
 

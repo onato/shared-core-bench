@@ -3,7 +3,7 @@ import SharedCoreRust
 
 /// The Rust core behind the app's own types. The app module's types shadow the bindings' of the same name, so a bare
 /// `FetchRequest` or `IngestResult` here is the app's.
-struct RustSharedCore {
+struct RustSharedCore: SharedCore {
     private let core: Core
 
     /// The Rust core embedded, on the SQLite database at `dbPath`; `nil` when it can't open it. The other storage
@@ -31,6 +31,22 @@ struct RustSharedCore {
         }
     }
 
+    func page(cursor: Int64?, size: Int, query: Query) -> PageResult {
+        switch core.page(query: rustQuery(query), cursor: cursor, size: Int32(size)) {
+        case let .page(items, nextCursor): .page(items: items.map(summary), nextCursor: nextCursor)
+        case .invalidSize: .invalidSize
+        case .storageFailed: .storageFailed
+        }
+    }
+
+    func detail(id: Int64) -> DetailResult {
+        switch core.detail(id: id) {
+        case let .found(product): .found(productDetail(product))
+        case .notFound: .notFound
+        case .storageFailed: .storageFailed
+        }
+    }
+
     func stats() -> StatsResult {
         switch core.stats() {
         case let .stats(productCount, deletedCount):
@@ -39,7 +55,70 @@ struct RustSharedCore {
         }
     }
 
+    func categories() -> CategoriesResult {
+        switch core.categories() {
+        case let .categories(names): .categories(names)
+        case .storageFailed: .storageFailed
+        }
+    }
+
     func refresh() {
         core.refresh()
+    }
+}
+
+private func rustQuery(_ query: Query) -> SharedCoreRust.Query {
+    SharedCoreRust.Query(
+        sort: rustSort(query.sort), text: query.text, category: query.category,
+        minPrice: query.minPrice, maxPrice: query.maxPrice)
+}
+
+private func rustSort(_ sort: Sort) -> SharedCoreRust.Sort {
+    switch sort {
+    case .id: .id
+    case .priceAsc: .priceAsc
+    case .priceDesc: .priceDesc
+    case .ratingDesc: .ratingDesc
+    }
+}
+
+private func summary(_ summary: SharedCoreRust.ProductSummary) -> ProductSummary {
+    ProductSummary(
+        id: summary.id, title: summary.title, price: summary.price,
+        discountedPrice: summary.discountedPrice, rating: summary.rating, thumbnail: summary.thumbnail)
+}
+
+private func productDetail(_ product: SharedCoreRust.ProductDetail) -> ProductDetail {
+    ProductDetail(
+        id: product.id,
+        title: product.title,
+        description: product.description,
+        category: product.category,
+        brand: product.brand,
+        price: product.price,
+        discountPercentage: product.discountPercentage,
+        discountedPrice: product.discountedPrice,
+        rating: product.rating,
+        ratingBucket: ratingBucket(product.ratingBucket),
+        stock: product.stock,
+        stockStatus: stockStatus(product.stockStatus),
+        thumbnail: product.thumbnail,
+        tags: product.tags)
+}
+
+private func ratingBucket(_ bucket: SharedCoreRust.RatingBucket) -> RatingBucket {
+    switch bucket {
+    case .excellent: .excellent
+    case .good: .good
+    case .fair: .fair
+    case .poor: .poor
+    }
+}
+
+private func stockStatus(_ status: SharedCoreRust.StockStatus) -> StockStatus {
+    switch status {
+    case .inStock: .inStock
+    case .lowStock: .lowStock
+    case .outOfStock: .outOfStock
     }
 }
