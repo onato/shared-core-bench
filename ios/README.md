@@ -64,10 +64,14 @@ Benchmarks live in the `BenchTests` target and scheme, which test Release agains
 the tests as `TEST_RUNNER_BENCH_STORAGE` (`BENCH_STORAGE` inside them); batched and chatty run only
 `IngestBenchmark` and `CatalogueBenchmark`, and the table gives their overhead over embedded.
 The core workloads are `DecodeBenchmark`, `IngestBenchmark` and `CatalogueBenchmark` (benchmarks 6–9), Android's
-set: decode calls the KMP `Workloads` object through `Core/KmpDecodeWorkload.swift`, and the others go through
-`SharedCore` on workloads in `SharedCoreBench/Bench/`, whose counts on a tiny input `SharedCoreBenchTests` checks.
-`BoundaryBenchmark` (benchmarks 1–5) calls the KMP `Boundary` object through `Core/KmpBoundaryWorkload.swift`;
-the scheme runs it alongside the core workloads, and `-only-testing:BenchTests/BoundaryBenchmark` runs it alone.
+set: decode calls the KMP `Workloads` object through `Core/KmpDecodeWorkload.swift` or the Rust core's `decode`
+through `Core/RustDecodeWorkload.swift`, and the others go through `SharedCore` on workloads in
+`SharedCoreBench/Bench/`, whose counts on a tiny input `SharedCoreBenchTests` checks.
+`BoundaryBenchmark` (benchmarks 1–5) calls the KMP `Boundary` object through `Core/KmpBoundaryWorkload.swift` or the
+Rust probes through `Core/RustBoundaryWorkload.swift`; the scheme runs it alongside the core workloads, and
+`-only-testing:BenchTests/BoundaryBenchmark` runs it alone. Boundary and decode run on the core named by
+`TEST_RUNNER_BENCH_CORE` (`kmp` or `rust`, `BENCH_CORE` inside the tests; `kmp` when unset), and an unknown name
+fails the run.
 
 The app-level benchmarks (10–11, `SUITE=app`) are XCUITests in the `BenchUITests` target and scheme, also Release:
 `StartupBenchmark` times cold starts with `XCTApplicationLaunchMetric` and the app's `firstPage` signpost interval
