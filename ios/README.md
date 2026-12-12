@@ -96,6 +96,13 @@ tests with coverage and fails below 100% lines for the app target, naming each f
 
 ## Testing traps
 
+`TODO()` in Swift is `fatalError("TODO")`: a body or arm that waits for its own test. It crashes the test host,
+and the rest of the run goes with it. Tests that were already green show as crashed beside the one that hit the
+stub, and a parameterized suite such as the contract tests reports a single "Exceeded max restart count" crash
+instead of a count of failing cases (#589, #594). Either counts as a red run. A stub in a method that `throws`
+can throw a placeholder error instead (`struct Unimplemented: Error {}`), which keeps the run alive and gives a
+per-case count: #596's `RustStoragePort` methods did, and each port variant failed 42 of 46 cases.
+
 ViewInspector, which the view tests drive screens with:
 
 - It can drive `navigationDestination(isPresented:)` but not `navigationDestination(for:)` or
