@@ -55,3 +55,24 @@ def test_make_test_ios_compiles_every_scheme_in_project_yml_on_the_simulator(sch
         and "id=sim-1" in line
         for line in run.stdout.replace("\\\n", " ").splitlines()
     )
+
+
+@pytest.mark.parametrize(
+    ("target", "bundle"),
+    [("test-ios", "ios/build/tests.xcresult"), ("coverage-ios", "ios/build/coverage.xcresult")],
+)
+def test_make_ios_checks_its_result_bundle_ran_every_contract_case(target, bundle):
+    run = subprocess.run(
+        ["make", "--no-print-directory", "-n", target, "SIM_UDID=sim-1"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    lines = run.stdout.replace("\\\n", " ").splitlines()
+    tests = next(i for i, line in enumerate(lines) if "xcodebuild test " in line)
+
+    assert any(
+        f"xcresulttool get test-results tests --path {bundle}" in line
+        and "xcresult_missing_cases.py contract/cases" in line
+        for line in lines[tests + 1 :]
+    )

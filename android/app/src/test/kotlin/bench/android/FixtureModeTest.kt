@@ -61,9 +61,8 @@ class FixtureModeTest {
         val opened = mutableListOf<CoreChoice>()
 
         CoreSession(settings, { choice, _ ->
-            FakeSharedCore().also {
-                opened += choice
-            }
+            opened += choice
+            OpenedCore.Opened(FakeSharedCore())
         }, launchChoice("rust", settings.choice))
 
         assertEquals(listOf(CoreChoice(CoreKind.Rust, Storage.Chatty)), opened)

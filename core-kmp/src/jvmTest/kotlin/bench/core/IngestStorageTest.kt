@@ -11,7 +11,7 @@ class IngestStorageTest {
 
     @Test
     fun aFailureMidIngestStoresNoneOfThePage() {
-        val core = Core.create(CoreConfig(dbPath = dbPath), JdbcDrivers)
+        val core = (Core.create(CoreConfig(dbPath = dbPath), JdbcDrivers) as CoreOpenResult.Opened).core
         failInsertsOf(id = 2)
 
         val result =

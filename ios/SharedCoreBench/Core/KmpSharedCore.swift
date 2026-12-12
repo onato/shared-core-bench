@@ -9,7 +9,9 @@ struct KmpSharedCore: SharedCore {
     /// The KMP core embedded, on the SQLite database at `dbPath`.
     static func create(dbPath: String) -> KmpSharedCore {
         let config = CoreConfig(dbPath: dbPath, baseUrl: "https://dummyjson.com/products", pageSize: 20)
-        return KmpSharedCore(core: Core.companion.create(config: config, drivers: NativeDrivers()))
+        let opened = Core.companion.create(config: config, drivers: NativeDrivers())
+        // swiftlint:disable:next force_cast
+        return KmpSharedCore(core: (opened as! CoreOpenResultOpened).core)
     }
 
     /// The KMP core on the app's own `SqliteStoragePort` at `dbPath`, handing it each page as `calls` says.

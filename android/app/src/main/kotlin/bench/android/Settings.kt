@@ -29,9 +29,10 @@ class Settings(
 
 enum class CoreKind(
     val label: String,
+    val shortLabel: String,
 ) {
-    Kmp("KMP"),
-    Rust("Rust (UniFFI)"),
+    Kmp("KMP", "KMP"),
+    Rust("Rust (UniFFI)", "Rust"),
 }
 
 enum class Storage(

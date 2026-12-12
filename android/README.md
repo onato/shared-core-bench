@@ -67,7 +67,7 @@ of these traps cost a session several runs:
 
   | Rule | Fails at | At or near it |
   |---|---|---|
-  | `TooManyFunctions` | 11 functions in a class | `Core`, `SqliteStoragePort` (#221) |
+  | `TooManyFunctions` | 11 functions in a class or object | `Core`, `SqliteStoragePort` (#221), `ContractRunner` (#571) |
   | `ReturnCount` | 3 returns in a function | `ProductPagingSource.load`, suppressed with its reason (#249) |
   | `LongMethod` | 61 lines | `App`, 58 after #250 moved the detail branch out |
   | `CyclomaticComplexMethod` | complexity 15 | `App` (#250) |
