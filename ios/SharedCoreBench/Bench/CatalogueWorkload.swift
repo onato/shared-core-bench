@@ -5,9 +5,11 @@ struct CatalogueWorkload {
     private let core: SharedCore
     private let pageSize: Int
 
-    init(rows: Int, seed: Int64, pageSize: Int, open: @escaping () -> SharedCore) {
+    /// Seeds the core `open` returns; nil when it returns none.
+    init?(rows: Int, seed: Int64, pageSize: Int, open: @escaping () -> SharedCore?) {
         let ingest = IngestWorkload(count: rows, seed: seed, open: open)
-        core = ingest.freshCore()
+        guard let core = ingest.freshCore() else { return nil }
+        self.core = core
         _ = ingest.ingest(into: core)
         self.pageSize = pageSize
     }
