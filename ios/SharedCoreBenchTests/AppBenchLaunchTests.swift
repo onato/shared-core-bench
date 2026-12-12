@@ -19,4 +19,12 @@ struct AppBenchLaunchTests {
             error.map { "\($0)" }
                 == "set TEST_RUNNER_BENCH_CORE to kmp or rust: without it the app opens the core its Settings hold")
     }
+
+    @Test func aCoreNameNoCoreHasFailsTheRunRatherThanMeasureAnother() {
+        let error = #expect(throws: (any Error).self) {
+            try AppBenchLaunch(benchEnvironment: ["BENCH_CORE": "rsut"])
+        }
+
+        #expect(error.map { "\($0)" } == "TEST_RUNNER_BENCH_CORE=rsut names no core: set it to kmp or rust")
+    }
 }
