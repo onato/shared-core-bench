@@ -18,3 +18,4 @@ __pycache__/
 coverage.xml
 .ralph/logs/
 ios/*.xcodeproj/
+ios/SharedCoreRust/

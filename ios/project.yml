@@ -19,6 +19,7 @@ targets:
     sources: [SharedCoreBench]
     dependencies:
       - framework: ../core-kmp/build/XCFrameworks/$(CONFIGURATION:lower)/SharedCore.xcframework
+      - target: SharedCoreRust
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -28,6 +29,20 @@ targets:
         # BenchTests runs Release and reaches the workloads through `@testable import`.
         Release:
           ENABLE_TESTABILITY: YES
+  # The UniFFI bindings `make rust-xcframework` generates, in a target of their own: the coverage gate reads the app's.
+  SharedCoreRust:
+    type: framework
+    platform: iOS
+    sources: [SharedCoreRust]
+    dependencies:
+      - framework: ../core-rust/target/SharedCoreRust.xcframework
+        embed: false
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        # rusqlite's bundled SQLite stays private to this framework; exported, its symbols would replace the OS's
+        # SQLite under the app's own SQLite3 calls (SPEC.md → Per-technology stack).
+        OTHER_LDFLAGS: ["-Wl,-unexported_symbol,_sqlite3*"]
   SharedCoreBenchTests:
     type: bundle.unit-test
     platform: iOS

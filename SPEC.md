@@ -124,6 +124,11 @@ rather than the OS copy (noted as a deviation if a library forces otherwise).
 
 Deviation: on iOS, KMP's SQLDelight `native-driver` links the OS copy (`/usr/lib/libsqlite3.dylib`),
 so its SQLite version is the device's. `sqlite3_libversion()` on the iOS 26.5 simulator: 3.51.0.
+The Rust core keeps the SQLite rusqlite bundles, 3.54.1, on iOS too. Its static library defines every
+`sqlite3_*` symbol, and exported from the `SharedCoreRust` framework they won at link time over the
+OS copy: the app's Swift storage port read 3.54.1 instead of 3.51.0, while KMP's framework, linked
+on its own, stayed on the OS copy. The framework therefore keeps those symbols unexported
+(`ios/project.yml`), so Swift and KMP stay on the OS's SQLite and the iOS + KMP numbers don't move.
 
 ## Benchmarks
 

@@ -5,6 +5,7 @@ XcodeGen and is not checked in; `make test-ios` regenerates it each run. To open
 
 ```bash
 make bootstrap                  # XcodeGen, SwiftLint, ViewInspector
+make ios-framework rust-xcframework
 cd ios && xcodegen generate && open SharedCoreBench.xcodeproj
 ```
 
@@ -24,6 +25,16 @@ switch with `onEnum(of:)`, and a Kotlin property named `description` reads as `d
 `description` is `NSObject`'s. The app's own `SharedCore` protocol and result types shadow the KMP
 module's names, so the two files that import it, `KmpSharedCore.swift` and `SqliteStoragePort.swift`,
 write KMP types with a module selector: `SharedCore::Query`.
+
+The Rust core arrives as the `SharedCoreRust` framework target: `make rust-xcframework`, which the same make
+targets run, leaves `core-rust/target/SharedCoreRust.xcframework` (the static library and UniFFI's C header) and
+the generated bindings in `ios/SharedCoreRust/shared_core.swift`, which is gitignored and skipped by SwiftLint.
+The bindings sit in a target of their own because the coverage gate reads only the app's, so generated code needs
+no exclusion. XcodeGen fails on a missing `SharedCoreRust` folder, so run `make rust-xcframework` before
+`xcodegen generate` by hand. The target keeps the library's `sqlite3_*` symbols unexported: exported, they
+replace the OS's SQLite under every `import SQLite3` in the app, which
+`linkingTheRustCoreLeavesSwiftOnTheOperatingSystemsSQLite` guards. Its types share names with the app's
+(`Query`, `PageResult`); `RustBindingsTests` uses them bare only because it doesn't import the app.
 
 `SqliteStoragePort` is the app's own storage for the KMP core (`KmpSharedCore.create(swiftPortAt:calls:)`):
 core-kmp's `Product.sq` copied statement for statement onto the SQLite3 C API, linking the OS's SQLite as

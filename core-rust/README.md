@@ -63,3 +63,19 @@ test has failed (`CLAUDE.md` → TDD).
   core. Swift's generated protocol does the same in M5.
 - **`cargo test` leaves the cdylib in `target/<profile>/deps`.** Only `cargo build` copies it
   beside the binaries, so a test that runs `uniffi-bindgen` looks for it in `deps`.
+
+## The iOS build
+
+`make rust-xcframework` builds the crate as a static library for `aarch64-apple-ios` and
+`aarch64-apple-ios-sim` (release, both pinned in `rust-toolchain.toml`), generates the Swift
+bindings from the library with the crate's own `uniffi-bindgen`, and packages the libraries with
+the generated C header as `target/SharedCoreRust.xcframework`. The generated `shared_core.swift`
+goes to `ios/SharedCoreRust/`, which the app's `SharedCoreRust` framework target compiles
+(`ios/README.md`).
+
+- **`uniffi-bindgen --library` reads a `.a`**, so the bindings need no host `cdylib` first.
+- **The bundled SQLite takes its deployment target from `IPHONEOS_DEPLOYMENT_TARGET`.** Without it,
+  `cc` builds `sqlite3.o` for the SDK's newest iOS and `ld` warns on every link of the app. The
+  Makefile sets it to the app's target; change both together.
+- **The library exports `sqlite3_*`.** Whatever links it into a dynamic image has to keep those
+  symbols unexported, as the framework target does, or the app's own SQLite calls bind to this one.

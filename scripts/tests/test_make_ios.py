@@ -76,3 +76,18 @@ def test_make_ios_checks_its_result_bundle_ran_every_contract_case(target, bundl
         and "xcresult_missing_cases.py contract/cases" in line
         for line in lines[tests + 1 :]
     )
+
+
+@pytest.mark.parametrize(
+    "target", [["test-ios"], ["test-ios-ui"], ["coverage-ios"], ["bench", "PLATFORM=ios"]]
+)
+def test_the_rust_xcframework_is_built_before_xcodegen_reads_its_generated_bindings(target):
+    run = subprocess.run(
+        ["make", "--no-print-directory", "-n", *target, "SIM_UDID=sim-1"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    steps = re.findall(r"make rust-xcframework|xcodegen generate", run.stdout)
+    assert steps == ["make rust-xcframework", "xcodegen generate"]
