@@ -47,8 +47,10 @@ each time, so the list's "Updated" time changes on every load however fast it is
 
 Launched with `-core rust`, the app opens the Rust core instead of KMP, as choosing Rust (UniFFI) in Settings does.
 Each core keeps its own database in the app's documents, `products.db` for KMP and `rust-products.db` for Rust, so a
-switch never opens the other core's schema. Rust runs embedded only until #554, so Settings offers it only beside
-Embedded storage.
+switch never opens the other core's schema. On the delegated variants, `RustStoragePort` hands the Rust core's
+UniFFI `StoragePort` calls to the same `SqliteStoragePort` KMP uses. That port runs a transaction as one block,
+so the writes between the Rust core's `begin` and `commit` wait in `RustStoragePort` and run inside the block at
+`commit`.
 
 `make test-ios-ui SIM_UDID=…` runs the XCUITests in `SharedCoreBenchUITests` in fixture mode, outside
 `make test` like Android's `test-android-device`. It uninstalls the app first, so no database from an earlier

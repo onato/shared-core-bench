@@ -41,6 +41,22 @@ final class CorePickerTests {
         #expect(AppSettings(defaults: defaults).core == .rust)
     }
 
+    @Test func choosingRustWithDelegatedChattyStorageLoadsTheListFromTheFetcher() async throws {
+        var opened: [SharedCore] = []
+        let model = model { opened.append($0) }
+        let view = RootView(model: model)
+
+        try view.inspect().find(button: "Settings").tap()
+        try view.inspect().find(button: "Delegated, chatty").tap()
+        try view.inspect().find(button: "Rust (UniFFI)").tap()
+        await model.list.loadMore()
+
+        #expect(opened.map { "\(type(of: $0))" } == ["KmpSharedCore", "KmpSharedCore", "RustSharedCore"])
+        #expect(model.list.products.first?.title == "Product 51115168352422038")
+        #expect(model.list.products.count == 20)
+        #expect(try view.inspect().find(text: "Storage: Delegated, chatty").string() == "Storage: Delegated, chatty")
+    }
+
     private func model(onOpen: @escaping (SharedCore) -> Void) -> AppModel {
         let cores = cores
         return AppModel(

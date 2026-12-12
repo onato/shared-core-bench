@@ -76,20 +76,6 @@ final class SettingsTests {
         #expect(opened == [true])
     }
 
-    @Test func rustIsOfferedOnlyWithEmbeddedStorageAndOnlyEmbeddedWithRust() throws {
-        let view = RootView(model: model { _, _ in FakeSharedCore() })
-        try view.inspect().find(button: "Settings").tap()
-
-        try view.inspect().find(button: "Delegated, batched").tap()
-        let withBatched = try buttonLabels(view)
-        try view.inspect().find(button: "Embedded").tap()
-        try view.inspect().find(button: "Rust (UniFFI)").tap()
-        let withRust = try buttonLabels(view)
-
-        #expect(withBatched == ["KMP", "Embedded", "Delegated, batched", "Delegated, chatty", "Done"])
-        #expect(withRust == ["KMP", "Rust (UniFFI)", "Embedded", "Done"])
-    }
-
     /// `-core rust` lands in the same argument domain.
     @Test func launchedWithCoreRustTheAppOpensRust() {
         defaults.set("rust", forKey: "core")
@@ -108,8 +94,7 @@ final class SettingsTests {
         #expect(model.core == .rust)
     }
 
-    /// Rust runs only embedded until #554, whatever storage an earlier KMP launch left in the settings.
-    @Test func launchedWithCoreRustOverADelegatedVariantTheAppRunsRustEmbedded() {
+    @Test func launchedWithCoreRustOverADelegatedVariantTheAppRunsRustOnIt() {
         defaults.set("rust", forKey: "core")
         defaults.set("batched", forKey: "storage")
         var opened: [StorageVariant] = []
@@ -119,12 +104,8 @@ final class SettingsTests {
             return FakeSharedCore()
         }
 
-        #expect(opened == [.embedded])
-        #expect(restarted.storage == .embedded)
-    }
-
-    private func buttonLabels(_ view: RootView) throws -> [String] {
-        try view.inspect().findAll(ViewType.Button.self).map { try $0.labelView().text().string() }
+        #expect(opened == [.batched])
+        #expect(restarted.storage == .batched)
     }
 
     private func model(_ open: @escaping (StorageVariant, Bool) -> SharedCore) -> AppModel {
