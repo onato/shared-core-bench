@@ -53,13 +53,13 @@ final class BoundaryBenchmark: XCTestCase {
 
     /// The echoed string comes back as a bridged `NSString`, whose `length` is O(1); `utf8.count` would walk
     /// all 100 KB inside the timing.
-    private func stringLength(_ workload: KmpBoundaryWorkload) -> Int {
+    private func stringLength(_ workload: BoundaryWorkload) -> Int {
         (workload.stringRoundTrip() as NSString).length
     }
 
     /// Checks the workload returns `size` once at full size, then times it.
-    private func benchmark(_ name: String, size: Int, run: (KmpBoundaryWorkload) -> Int) throws {
-        let workload = KmpBoundaryWorkload(size: size)
+    private func benchmark(_ name: String, size: Int, run: (BoundaryWorkload) -> Int) throws {
+        let workload: BoundaryWorkload = KmpBoundaryWorkload(size: size)
         XCTAssertEqual(run(workload), size)
 
         let runs = (0..<BenchRun.repetitions).map { _ in BenchRun.nanoseconds { _ = run(workload) } }
