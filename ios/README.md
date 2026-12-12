@@ -71,9 +71,10 @@ through `Core/RustDecodeWorkload.swift`, and the others go through `SharedCore` 
 `SharedCoreBench/Bench/`, whose counts on a tiny input `SharedCoreBenchTests` checks.
 `BoundaryBenchmark` (benchmarks 1–5) calls the KMP `Boundary` object through `Core/KmpBoundaryWorkload.swift` or the
 Rust probes through `Core/RustBoundaryWorkload.swift`; the scheme runs it alongside the core workloads, and
-`-only-testing:BenchTests/BoundaryBenchmark` runs it alone. Boundary and decode run on the core named by
-`TEST_RUNNER_BENCH_CORE` (`kmp` or `rust`, `BENCH_CORE` inside the tests; `kmp` when unset), and an unknown name
-fails the run.
+`-only-testing:BenchTests/BoundaryBenchmark` runs it alone. Boundary, decode, ingest and catalogue run on the core
+named by `TEST_RUNNER_BENCH_CORE` (`kmp` or `rust`, `BENCH_CORE` inside the tests; `kmp` when unset), and an unknown
+name fails the run. Ingest and catalogue open it on the `BENCH_STORAGE` variant through `BenchRun.open`, so Rust runs
+embedded or on `RustStoragePort`.
 
 The app-level benchmarks (10–11, `SUITE=app`) are XCUITests in the `BenchUITests` target and scheme, also Release:
 `StartupBenchmark` times cold starts with `XCTApplicationLaunchMetric` and the app's `firstPage` signpost interval

@@ -21,6 +21,18 @@ enum BenchRun {
         return try XCTUnwrap(BenchCore(benchEnvironment: environment), "unknown BENCH_CORE \(name)")
     }
 
+    /// Opens the core `make bench` names on the storage it names, on an empty database at `dbPath` each call.
+    static func open(dbPath: String) throws -> () -> SharedCore? {
+        let core = try core()
+        let storage = try storage()
+        return {
+            switch core {
+            case .kmp: KmpSharedCore.open(storage, dbPath: dbPath, empty: true)
+            case .rust: RustSharedCore.open(storage, dbPath: dbPath, empty: true)
+            }
+        }
+    }
+
     static func nanoseconds(_ work: () -> Void) -> UInt64 {
         let start = DispatchTime.now().uptimeNanoseconds
         work()
