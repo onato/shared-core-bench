@@ -5,8 +5,8 @@ struct CatalogueWorkload {
     private let core: SharedCore
     private let pageSize: Int
 
-    init(storage: StorageVariant, dbPath: String, rows: Int, seed: Int64, pageSize: Int) {
-        let ingest = IngestWorkload(storage: storage, dbPath: dbPath, count: rows, seed: seed)
+    init(rows: Int, seed: Int64, pageSize: Int, open: @escaping () -> SharedCore) {
+        let ingest = IngestWorkload(count: rows, seed: seed, open: open)
         core = ingest.freshCore()
         _ = ingest.ingest(into: core)
         self.pageSize = pageSize

@@ -10,7 +10,9 @@ final class IngestWorkloadTests {
     }
 
     @Test func theIngestWorkloadStoresEveryProductOfItsFixturePage() {
-        let workload = IngestWorkload(storage: .embedded, dbPath: dbPath, count: 10, seed: 17)
+        let workload = IngestWorkload(count: 10, seed: 17) { [dbPath] in
+            KmpSharedCore.open(.embedded, dbPath: dbPath, empty: true)
+        }
         let core = workload.freshCore()
 
         #expect(workload.ingest(into: core) == .ingested(accepted: 10, rejected: 0))

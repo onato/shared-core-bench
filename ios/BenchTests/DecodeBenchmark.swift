@@ -17,7 +17,7 @@ final class DecodeBenchmark: XCTestCase {
     }
 
     private func benchmark(products: Int) throws {
-        let workload = KmpDecodeWorkload(count: products, seed: 17)
+        let workload: DecodeWorkload = KmpDecodeWorkload(count: products, seed: 17)
         XCTAssertEqual(workload.decode(), .ingested(accepted: products, rejected: 0))
 
         let runs = (0..<BenchRun.repetitions).map { _ in BenchRun.nanoseconds { _ = workload.decode() } }

@@ -19,7 +19,10 @@ final class IngestBenchmark: XCTestCase {
     }
 
     private func benchmark(products: Int) throws {
-        let workload = IngestWorkload(storage: try BenchRun.storage(), dbPath: dbPath, count: products, seed: 17)
+        let storage = try BenchRun.storage()
+        let workload = IngestWorkload(count: products, seed: 17) { [dbPath] in
+            KmpSharedCore.open(storage, dbPath: dbPath, empty: true)
+        }
         XCTAssertEqual(workload.ingest(into: workload.freshCore()), .ingested(accepted: products, rejected: 0))
 
         let runs = (0..<BenchRun.repetitions).map { _ in

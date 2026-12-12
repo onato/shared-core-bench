@@ -1,19 +1,18 @@
 import Foundation
 
-/// Benchmark 7: ingest one generated page of `count` products into a fresh database.
+/// Benchmark 7: ingest one generated page of `count` products into the fresh database `open` gives.
 struct IngestWorkload {
-    let storage: StorageVariant
-    let dbPath: String
     private let body: Data
+    private let open: () -> SharedCore
 
-    init(storage: StorageVariant, dbPath: String, count: Int, seed: Int64) {
-        self.storage = storage
-        self.dbPath = dbPath
+    /// `open` returns a core on an empty database each time it is called.
+    init(count: Int, seed: Int64, open: @escaping () -> SharedCore) {
         body = ProductFixtures.page(count: count, seed: seed, skip: 0, total: count)
+        self.open = open
     }
 
-    func freshCore() -> KmpSharedCore {
-        KmpSharedCore.open(storage, dbPath: dbPath, empty: true)
+    func freshCore() -> SharedCore {
+        open()
     }
 
     func ingest(into core: SharedCore) -> IngestResult {
