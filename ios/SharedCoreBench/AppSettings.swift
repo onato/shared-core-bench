@@ -4,6 +4,11 @@ import Foundation
 struct AppSettings {
     let defaults: UserDefaults
 
+    var core: CoreKind {
+        get { defaults.string(forKey: "core").flatMap(CoreKind.init(rawValue:)) ?? .kmp }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: "core") }
+    }
+
     var storage: StorageVariant {
         get { defaults.string(forKey: "storage").flatMap(StorageVariant.init(rawValue:)) ?? .embedded }
         nonmutating set { defaults.set(newValue.rawValue, forKey: "storage") }
@@ -25,6 +30,18 @@ enum StorageVariant: String, CaseIterable {
         case .embedded: "Embedded"
         case .batched: "Delegated, batched"
         case .chatty: "Delegated, chatty"
+        }
+    }
+}
+
+/// The shared core the app runs on.
+enum CoreKind: String, CaseIterable {
+    case kmp, rust
+
+    var label: String {
+        switch self {
+        case .kmp: "KMP"
+        case .rust: "Rust (UniFFI)"
         }
     }
 }
