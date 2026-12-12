@@ -88,7 +88,10 @@ learned.
     part's red run counts only the contract cases that call its new members; the rest already
     pass. #433 said its three remaining calls stay `TODO()` until #434, so its session left
     `: SharedCore` off and added the `StorageFailed` tests itself. #434 expected all 45 cases red,
-    when only the 30 calling `page`, `detail` or `categories` could be.
+    when only the 30 calling `page`, `detail` or `categories` could be. On iOS a count is possible
+    only when the stubs throw; a `fatalError("TODO")` stub crashes the whole parameterized suite
+    into one failure, so ask for the count only where the stubbed methods `throws` (`ios/README.md`
+    → Testing traps, #589).
 - Hierarchy uses GitHub sub-issues: one parent issue per milestone, tasks as its sub-issues, and
   GitHub issue dependencies ("blocked by") for order.
 - Board: https://github.com/users/onato/projects/2
