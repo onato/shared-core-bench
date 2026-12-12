@@ -249,9 +249,39 @@ them to the loop. Each is the iOS twin of an M4 issue it names, written against 
    `BenchUITests` (#558), `make bench PLATFORM=ios CORE=rust|all` (#559).
 7. **Checkpoint** with the UniFFI verdict (#560).
 
-#327, the recorded bench run, waits under #542 for M5's checkpoint: the owner ruled that the
-benchmarks run once, on a quiet host, after every OS × core build. Until then a checkpoint's table
-is a smoke run.
+At the end of M5 the iOS app runs either core, chosen in Settings, the contract suite passes through
+the Swift `RustSharedCore` embedded and on both port variants, and `make bench PLATFORM=ios
+CORE=all` runs the cores side by side. Done: see `docs/checkpoints/M5.md`, which also gives the
+UniFFI verdict.
+
+---
+
+## M6 — iOS + Lua
+
+Parent #604. Drafted at the M5 checkpoint as `draft` sub-issues; `plan-approved` on #604 releases
+them to the loop. The core is built and tested natively first, as M4 built Rust's; #604 lists the
+seven choices the drafts make.
+
+1. **Retro fixes** — red-run evidence kept for a resumed session (#605), the Swift traps M5 found
+   (#606), `coverage_ios.py` naming what it misses (#607, owned); the proposals #575 and #598 wait
+   for the owner.
+2. **Lua core and its gates** (#608, owned paths) and the **Lua contract runner** (#609).
+3. **Lua core** — remote paging (#610), decoding (#611), the store (#612), detail (#613), page by id
+   (#614), search, filters and categories (#615), sort (#616), refresh with soft delete (#617).
+4. **Storage port in Lua**, batched and chatty (#618), and its failures as results (#619).
+5. **Boundary probes and the decode workload**, cjson and dkjson (#620).
+6. **C bridge** — its llvm-cov gate (#621, owned) and a Lua state with the core loaded (#622).
+7. **The XCFramework** in a `SharedCoreLua` target, its SQLite kept private (#623).
+8. **Swift `LuaSharedCore`** — writes (#624), then reads and the contract suite through it (#625).
+9. **Lua in the core picker** (#626), **Lua on the Swift storage port** (#627), **XCUITests** on
+   `CORE=lua` (#628).
+10. **Benchmarks** — boundary and decode (#629), workloads 7–9 (#630), `BenchUITests` (#631),
+    `make bench PLATFORM=ios CORE=lua|all` (#632).
+11. **Checkpoint** with the Lua verdict on iOS (#633).
+
+#327, the recorded bench run, waits for the owner's ruling at M5's checkpoint: the owner ruled that
+the benchmarks run once, on a quiet host, after every OS × core build. Until then a checkpoint's
+table is a smoke run.
 
 ---
 
@@ -274,6 +304,5 @@ writes `docs/checkpoints/<milestone>.md`.
 
 ## Later milestones (tasks written at each checkpoint)
 
-- **M6 — iOS + Lua**: Lua core, C bridge, Swift wrapper.
 - **M7 — Android + Lua**: JNI bridge.
 - **M8 — Report**: HTML report, physical-device runs, verdict per hypothesis.

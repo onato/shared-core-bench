@@ -117,7 +117,10 @@ JVM tests), in the library module `android/rust`. What UniFFI forced on the core
 `core-rust/README.md`: exported objects are `Send + Sync`, so the core sits in a `Mutex`; a fallible
 open is an exported function returning a result enum, since a constructor can only throw; errors
 are enums; and the storage port's transaction is `begin` / `commit` / `rollback` across the
-boundary rather than a block, since lending a closure needed `unsafe`.
+boundary rather than a block, since lending a closure needed `unsafe`. On iOS the same `ffi.rs`
+serves Swift unchanged: the crate also builds a `staticlib`, `make rust-xcframework` puts the device
+and Apple-silicon simulator slices in an XCFramework, and the generated Swift bindings live in a
+`SharedCoreRust` framework target of their own, so the app's coverage gate needs no exclusion for them.
 
 To keep the SQLite comparison fair, all three use the same SQLite version bundled into the core
 rather than the OS copy (noted as a deviation if a library forces otherwise).
@@ -346,7 +349,8 @@ exists, so the remaining unknowns are the bridge and the core, not the app.
    - Full iOS app, tests, benchmark harness, Swift storage port.
 3. **Android + Rust/UniFFI**: first new core; adds cargo-ndk, JNA, UniFFI Kotlin bindings.
 4. **iOS + Rust/UniFFI**: XCFramework packaging, UniFFI Swift bindings.
-   With 3 and 4 done, the UniFFI performance question has its answer.
+   With 3 and 4 done, the UniFFI performance question has its answer (`docs/checkpoints/M5.md` →
+   The UniFFI verdict).
 5. **iOS + Lua**: Swift calls the Lua C API directly; hand-written bridge.
 6. **Android + Lua**: hardest — hand-written JNI on top of the C bridge.
 7. **Report** across all six combinations and the delegated-storage experiment.
@@ -364,7 +368,7 @@ Rules for the sequence:
 
 ## Prerequisites on this Mac
 
-Present: Xcode, Android SDK + NDK, Lua 5.4 (Homebrew), `rustup` with the iOS and Android targets,
+Present: Xcode, Android SDK + NDK, Lua (Homebrew's `lua` is 5.5.1; the Lua core needs `lua@5.4`), `rustup` with the iOS and Android targets,
 `cargo-ndk` and `cargo-llvm-cov`. The default `cargo` is a 2023 nightly, so the Rust crate pins its own toolchain. The newest Android platform installed is
 SDK 36, so Android dependencies must accept `compileSdk` 36.
 A standalone Kotlin toolchain is not needed (Gradle brings it).
