@@ -14,6 +14,13 @@ enum BenchRun {
         return try XCTUnwrap(StorageVariant(benchEnvironment: environment), "unknown BENCH_STORAGE \(name)")
     }
 
+    /// The core `make bench` passes the run as `TEST_RUNNER_BENCH_CORE`.
+    static func core() throws -> BenchCore {
+        let environment = ProcessInfo.processInfo.environment
+        let name = environment["BENCH_CORE"] ?? ""
+        return try XCTUnwrap(BenchCore(benchEnvironment: environment), "unknown BENCH_CORE \(name)")
+    }
+
     static func nanoseconds(_ work: () -> Void) -> UInt64 {
         let start = DispatchTime.now().uptimeNanoseconds
         work()

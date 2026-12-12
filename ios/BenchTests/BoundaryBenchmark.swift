@@ -2,8 +2,8 @@ import Foundation
 @testable import SharedCoreBench
 import XCTest
 
-/// SPEC.md boundary micro-benchmarks 1–5 through the K/N → Objective-C bridge; each name ends in the
-/// workload's size.
+/// SPEC.md boundary micro-benchmarks 1–5 through the bridge of the core `BENCH_CORE` names: K/N → Objective-C
+/// or UniFFI's Swift bindings. Each name ends in the workload's size.
 final class BoundaryBenchmark: XCTestCase {
     private static let kibibyte = 1_024
 
@@ -51,15 +51,18 @@ final class BoundaryBenchmark: XCTestCase {
         try benchmark("callback10000Calls", size: 10_000) { $0.callbacks() }
     }
 
-    /// The echoed string comes back as a bridged `NSString`, whose `length` is O(1); `utf8.count` would walk
-    /// all 100 KB inside the timing.
+    /// KMP's echo comes back as a bridged `NSString`, whose `length` is O(1); `utf8.count` would walk all 100 KB
+    /// inside the timing. Rust's comes back a native ASCII `String`, whose `length` is O(1) as well.
     private func stringLength(_ workload: BoundaryWorkload) -> Int {
         (workload.stringRoundTrip() as NSString).length
     }
 
     /// Checks the workload returns `size` once at full size, then times it.
     private func benchmark(_ name: String, size: Int, run: (BoundaryWorkload) -> Int) throws {
-        let workload: BoundaryWorkload = KmpBoundaryWorkload(size: size)
+        let workload: BoundaryWorkload = switch try BenchRun.core() {
+        case .kmp: KmpBoundaryWorkload(size: size)
+        case .rust: RustBoundaryWorkload(size: size)
+        }
         XCTAssertEqual(run(workload), size)
 
         let runs = (0..<BenchRun.repetitions).map { _ in BenchRun.nanoseconds { _ = run(workload) } }
