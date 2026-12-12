@@ -4,11 +4,15 @@ import XCTest
 @MainActor
 final class ProductListUITests: XCTestCase {
     private var app: XCUIApplication!
+    private var core: RunCore!
 
     override func setUp() async throws {
         continueAfterFailure = false
+        // `make test-ios-ui CORE=…` passes it as `TEST_RUNNER_CORE`; a name no core has fails rather than runs KMP.
+        let name = ProcessInfo.processInfo.environment["CORE"] ?? RunCore.kmp.rawValue
+        core = try XCTUnwrap(RunCore(rawValue: name), "CORE=\(name) names no core")
         app = XCUIApplication()
-        app.launchArguments = ["-fixtureRecords", "100", "-fixtureSeed", "7"]
+        app.launchArguments = ["-fixtureRecords", "100", "-fixtureSeed", "7", "-core", core.rawValue]
         app.launch()
     }
 
@@ -32,6 +36,14 @@ final class ProductListUITests: XCTestCase {
         let reloaded = expectation(for: changed, evaluatedWith: lastUpdated)
         XCTAssertEqual(XCTWaiter.wait(for: [reloaded], timeout: timeout), .completed, "still \(beforeThePull)")
         XCTAssertTrue(title(firstTitle).exists, "the list emptied on refresh")
+    }
+
+    func testSettingsShowsTheCoreTheRunNames() {
+        waitForFirstPage()
+        app.buttons["Settings"].tap()
+
+        let shown = app.staticTexts["Core: \(core.label)"]
+        XCTAssertTrue(shown.waitForExistence(timeout: timeout), "Settings didn't show \(core.label)")
     }
 
     private func waitForFirstPage() {
@@ -59,4 +71,16 @@ final class ProductListUITests: XCTestCase {
     private let lastTitle = "Product 16309089497050970934"
     private let maxSwipes = 60
     private let timeout: TimeInterval = 10
+}
+
+/// The core a run names, with the label Settings shows for it.
+private enum RunCore: String {
+    case kmp, rust
+
+    var label: String {
+        switch self {
+        case .kmp: "KMP"
+        case .rust: "Rust (UniFFI)"
+        }
+    }
 }
