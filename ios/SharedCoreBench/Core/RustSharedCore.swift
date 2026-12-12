@@ -6,9 +6,12 @@ import SharedCoreRust
 struct RustSharedCore: SharedCore {
     private let core: Core
 
-    /// The Rust core embedded, on the SQLite database at `dbPath`; `nil` when it can't open it. The other storage
-    /// variants and `empty` arrive with the port (#554).
+    /// The Rust core embedded, on the SQLite database at `dbPath`; `empty` first deletes the database. `nil` when it
+    /// can't open it. The other storage variants arrive with the port (#554).
     static func open(_ storage: StorageVariant, dbPath: String, empty: Bool) -> RustSharedCore? {
+        if empty {
+            for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: dbPath + suffix) }
+        }
         let config = CoreConfig(baseUrl: "https://dummyjson.com/products", pageSize: 20)
         guard case let .opened(core) = openCore(dbPath: dbPath, config: config) else {
             return nil
