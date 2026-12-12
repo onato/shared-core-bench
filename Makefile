@@ -161,14 +161,14 @@ test-ios: ## iOS app unit tests on SIM_UDID
 IOS_UI_TESTS := ios/build/ui-tests
 
 # The app keeps its database across launches, so rows from an earlier run would show before the fixture pages.
-test-ios-ui: ## XCUITests in fixture mode on SIM_UDID (not part of make test)
+test-ios-ui: ## XCUITests in fixture mode on SIM_UDID, on CORE=kmp|rust (default kmp; not part of make test)
 	@test -n "$(SIM_UDID)" || { echo "test-ios-ui: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
 	$(MAKE) rust-xcframework
 	cd ios && xcodegen generate --quiet
 	xcrun simctl uninstall $(SIM_UDID) bench.ios.SharedCoreBench
 	rm -rf $(IOS_UI_TESTS).xcresult
-	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBenchUITests \
+	$(if $(CORE),TEST_RUNNER_CORE=$(CORE) )xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBenchUITests \
 		-destination id=$(SIM_UDID) -resultBundlePath $(IOS_UI_TESTS).xcresult \
 		|| { $(call ios_failures,$(IOS_UI_TESTS).xcresult); exit 1; }
 
