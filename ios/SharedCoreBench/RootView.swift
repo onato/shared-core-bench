@@ -5,12 +5,9 @@ struct RootView: View {
 
     var body: some View {
         if model.showsSettings {
-            Text("Core: \(model.core.label)")
-            ForEach(model.offeredCores, id: \.self) { core in
-                Button(core.label) { model.choose(core) }
-            }
+            Text("Core: KMP")
             Text("Storage: \(model.storage.label)")
-            ForEach(model.offeredStorage, id: \.self) { storage in
+            ForEach(StorageVariant.allCases, id: \.self) { storage in
                 Button(storage.label) { model.choose(storage) }
             }
             Button("Done") { model.showsSettings = false }

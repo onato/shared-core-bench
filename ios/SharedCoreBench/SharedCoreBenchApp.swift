@@ -12,7 +12,7 @@ struct SharedCoreBenchApp: App {
         let fixtures = FixtureFetcher(launchArguments: .standard)
         model = AppModel(
             settings: AppSettings(defaults: .standard),
-            open: openCore,
+            open: { KmpSharedCore.open($0, dbPath: dbPath, empty: $1) },
             fetch: fetcher(fixtures),
             now: fixtures == nil ? Date.init : FixtureClock(startingAt: Date()).now,
             onFirstPage: { signposter.endInterval("firstPage", firstPage) }
@@ -26,13 +26,7 @@ struct SharedCoreBenchApp: App {
     }
 }
 
-/// Stops the app when a core can't open its database, until #528 decides what the app shows instead.
-private func openCore(_ core: CoreKind, _ storage: StorageVariant, empty: Bool) -> SharedCore {
-    guard let opened = AppCores(directory: .documentsDirectory).open(core, storage, empty: empty) else {
-        fatalError("The \(core.label) core couldn't open its database")
-    }
-    return opened
-}
+private let dbPath = URL.documentsDirectory.appending(path: "products.db").path()
 
 /// Generated pages when launched with `-fixtureRecords N`, dummyjson otherwise.
 private func fetcher(_ fixtures: FixtureFetcher?) -> (FetchRequest) async -> FetchResult {

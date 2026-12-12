@@ -22,16 +22,6 @@ final class SettingsTests {
         #expect(try view.inspect().find(text: "Storage: Embedded").string() == "Storage: Embedded")
     }
 
-    @Test func theSettingsScreenListsKmpAndRustWithKmpSelectedOnFirstLaunch() throws {
-        let view = RootView(model: model { _, _ in FakeSharedCore() })
-
-        try view.inspect().find(button: "Settings").tap()
-
-        #expect(try view.inspect().find(button: "KMP").labelView().text().string() == "KMP")
-        #expect(try view.inspect().find(button: "Rust (UniFFI)").labelView().text().string() == "Rust (UniFFI)")
-        #expect(try view.inspect().find(text: "Core: KMP").string() == "Core: KMP")
-    }
-
     @Test func choosingBatchedReopensTheCoreOnThatVariantEmptyAndTheListStillLoads() async throws {
         var opened: [(storage: StorageVariant, empty: Bool)] = []
         let view = RootView(model: model { storage, empty in
@@ -76,46 +66,10 @@ final class SettingsTests {
         #expect(opened == [true])
     }
 
-    @Test func rustIsOfferedOnlyWithEmbeddedStorageAndOnlyEmbeddedWithRust() throws {
-        let view = RootView(model: model { _, _ in FakeSharedCore() })
-        try view.inspect().find(button: "Settings").tap()
-
-        try view.inspect().find(button: "Delegated, batched").tap()
-        let withBatched = try buttonLabels(view)
-        try view.inspect().find(button: "Embedded").tap()
-        try view.inspect().find(button: "Rust (UniFFI)").tap()
-        let withRust = try buttonLabels(view)
-
-        #expect(withBatched == ["KMP", "Embedded", "Delegated, batched", "Delegated, chatty", "Done"])
-        #expect(withRust == ["KMP", "Rust (UniFFI)", "Embedded", "Done"])
-    }
-
-    /// `-core rust` lands in the same argument domain.
-    @Test func launchedWithCoreRustTheAppOpensRust() {
-        defaults.set("rust", forKey: "core")
-        var opened: [CoreKind] = []
-
-        let model = AppModel(
-            settings: AppSettings(defaults: defaults),
-            open: { core, _, _ in
-                opened.append(core)
-                return FakeSharedCore()
-            },
-            fetch: { _ in .networkError(reason: "offline") }, now: Date.init
-        )
-
-        #expect(opened == [.rust])
-        #expect(model.core == .rust)
-    }
-
-    private func buttonLabels(_ view: RootView) throws -> [String] {
-        try view.inspect().findAll(ViewType.Button.self).map { try $0.labelView().text().string() }
-    }
-
     private func model(_ open: @escaping (StorageVariant, Bool) -> SharedCore) -> AppModel {
         AppModel(
-            settings: AppSettings(defaults: defaults), open: { open($1, $2) },
-            fetch: { _ in .networkError(reason: "offline") }, now: Date.init
+            settings: AppSettings(defaults: defaults), open: open, fetch: { _ in .networkError(reason: "offline") },
+            now: Date.init
         )
     }
 }
