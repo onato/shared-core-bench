@@ -1,5 +1,6 @@
 excluded:
   - SharedCoreBench.xcodeproj
+  - SharedCoreRust
 custom_rules:
   unbounded_yield_wait:
     name: Unbounded yield wait

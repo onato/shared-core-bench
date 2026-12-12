@@ -6,7 +6,7 @@ publish = false
 
 [lib]
 name = "shared_core"
-crate-type = ["lib", "cdylib"]
+crate-type = ["lib", "cdylib", "staticlib"]
 
 [dependencies]
 rusqlite = { version = "0.43.0", features = ["bundled"] }

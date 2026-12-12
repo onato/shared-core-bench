@@ -25,7 +25,7 @@ def test_lint_fails_on_any_clippy_warning_and_on_unformatted_rust():
 
 
 def test_coverage_saves_the_rust_report_then_fails_below_every_line_covered_in_every_crate():
-    cargo = [line for line in commands("coverage").splitlines() if "cargo" in line]
+    cargo = [line for line in commands("coverage").splitlines() if "cargo llvm-cov" in line]
 
     assert cargo == [
         "cd core-rust && cargo llvm-cov --workspace --json --output-path target/llvm-cov.json",

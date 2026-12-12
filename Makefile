@@ -1,5 +1,5 @@
 .PHONY: help bootstrap test lint coverage test-core test-scripts lint-scripts coverage-scripts \
-	check-changed test-kmp lint-kmp coverage-kmp test-rust lint-rust coverage-rust ios-framework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
+	check-changed test-kmp lint-kmp coverage-kmp test-rust lint-rust coverage-rust ios-framework rust-xcframework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
 
 # uv would warn about, then ignore, a VIRTUAL_ENV inherited from another checkout's shell.
 unexport VIRTUAL_ENV
@@ -24,6 +24,7 @@ bootstrap: ## Install tools and configure the clone
 	cd core-rust && cargo install cargo-llvm-cov cargo-ndk --locked
 	cd core-rust && rustup target add aarch64-linux-android x86_64-linux-android
 	$(if $(IS_MACOS),brew install xcodegen swiftlint)
+	$(if $(IS_MACOS),$(MAKE) rust-xcframework)
 	$(if $(IS_MACOS),cd ios && xcodegen generate --quiet && xcodebuild -resolvePackageDependencies -quiet)
 	git config blame.ignoreRevsFile .git-blame-ignore-revs
 
@@ -110,6 +111,24 @@ test-android-device: ## Instrumented UI tests in fixture mode on ANDROID_SERIAL,
 ios-framework: ## Build core-kmp's SharedCore.xcframework (CONFIG=Debug|Release, default Debug)
 	$(GRADLE) assembleSharedCore$(or $(CONFIG),Debug)XCFramework
 
+RUST_IOS_TARGETS := aarch64-apple-ios aarch64-apple-ios-sim
+RUST_IOS_LIBRARY = target/$(1)/release/libshared_core.a
+RUST_SWIFT := target/uniffi-swift
+
+# cc builds the bundled SQLite for the SDK's newest iOS unless told the app's deployment target (ios/project.yml),
+# and ld then warns on every link. -create-xcframework takes a folder of headers per library, and Xcode finds the
+# C module in it only under the name module.modulemap.
+rust-xcframework: ## Build core-rust's SharedCoreRust.xcframework and its Swift bindings into ios/SharedCoreRust
+	cd core-rust && IPHONEOS_DEPLOYMENT_TARGET=18.0 cargo build --release --lib $(addprefix --target ,$(RUST_IOS_TARGETS))
+	cd core-rust && rm -rf $(RUST_SWIFT) target/SharedCoreRust.xcframework
+	cd core-rust && cargo run --quiet --bin uniffi-bindgen -- generate --no-format --language swift \
+		--library $(call RUST_IOS_LIBRARY,$(firstword $(RUST_IOS_TARGETS))) --out-dir $(RUST_SWIFT)/headers
+	cd core-rust/$(RUST_SWIFT)/headers && mv shared_coreFFI.modulemap module.modulemap
+	mkdir -p ios/SharedCoreRust
+	mv core-rust/$(RUST_SWIFT)/headers/shared_core.swift ios/SharedCoreRust/
+	cd core-rust && xcodebuild -create-xcframework -output target/SharedCoreRust.xcframework \
+		$(foreach target,$(RUST_IOS_TARGETS),-library $(call RUST_IOS_LIBRARY,$(target)) -headers $(RUST_SWIFT)/headers)
+
 IOS_TESTS := ios/build/tests
 
 # xcodebuild -quiet names a failing test but not why; the result bundle has the message.
@@ -125,6 +144,7 @@ ios_missing_cases = xcrun xcresulttool get test-results tests --path $(1) \
 test-ios: ## iOS app unit tests on SIM_UDID
 	@test -n "$(SIM_UDID)" || { echo "test-ios: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
+	$(MAKE) rust-xcframework
 	cd ios && xcodegen generate --quiet
 	rm -rf $(IOS_TESTS).xcresult
 	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBench \
@@ -144,6 +164,7 @@ IOS_UI_TESTS := ios/build/ui-tests
 test-ios-ui: ## XCUITests in fixture mode on SIM_UDID (not part of make test)
 	@test -n "$(SIM_UDID)" || { echo "test-ios-ui: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
+	$(MAKE) rust-xcframework
 	cd ios && xcodegen generate --quiet
 	xcrun simctl uninstall $(SIM_UDID) bench.ios.SharedCoreBench
 	rm -rf $(IOS_UI_TESTS).xcresult
@@ -156,6 +177,7 @@ IOS_COVERAGE := ios/build/coverage
 coverage-ios: ## iOS app unit tests on SIM_UDID, failing below 100% lines
 	@test -n "$(SIM_UDID)" || { echo "coverage-ios: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
+	$(MAKE) rust-xcframework
 	cd ios && xcodegen generate --quiet
 	rm -rf $(IOS_COVERAGE).xcresult
 	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBench \
@@ -229,6 +251,7 @@ IOS_BENCH_ONLY_chatty = $(IOS_BENCH_ONLY_batched)
 # BenchTests tests Release against the Release framework; its BENCH lines show only without -quiet.
 define BENCH_IOS_BUILD
 	$(MAKE) ios-framework CONFIG=Release
+	$(MAKE) rust-xcframework
 	cd ios && xcodegen generate --quiet
 	mkdir -p $(dir $(IOS_BENCH))
 
