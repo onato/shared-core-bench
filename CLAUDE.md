@@ -37,12 +37,13 @@ that test pass. Tick an item only when it passes along with every other non-benc
   boilerplate. Give a breakdown in the PR's Size section (tests, production code, build/config), and
   wait for the owner. `policy / size` passes it only once the owner approves the PR.
 - A PR touching a path in `.github/CODEOWNERS` (the checks, what they read and what steers the
-  loop) merges only once the owner approves it. Keep such changes in a PR of their own and say why
-  in the body.
-- A PR waiting for the owner's approval gets a comment headed `## Needs your approval`: what
-  changes, what was considered (the alternatives, and why this one), and the risk (door, blast
-  radius, what breaks if it's wrong), plus anything needed before an approval helps, such as a
-  conflict with `main`. Request the review with `gh pr edit <n> --add-reviewer onato`.
+  loop) merges only once the owner approves it, unless every owned file it changes is listed in
+  `.github/owner-gate` and `policy / codeowners`'s assessor finds nothing in their diff that
+  weakens a check. Keep such changes in a PR of their own and say why in the body.
+- A PR that needs the owner (`policy / codeowners` or `policy / size` fails) gets a comment headed
+  `## Needs your approval`: what changes, what was considered (the alternatives, and why this
+  one), and the risk (door, blast radius, what breaks if it's wrong), plus anything needed before
+  an approval helps, such as a conflict with `main`. Request the review with `gh pr edit <n> --add-reviewer onato`.
 - `main` is protected: never push to it; every change merges through a PR that passes the checks
   in `.github/required-checks`, CI and the Claude review among them. Address review comments with new commits, not force pushes.
 
