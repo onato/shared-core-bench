@@ -65,6 +65,9 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - run: brew install xcodegen swiftlint
+      - name: Install the pinned Rust toolchain
+        working-directory: core-rust
+        run: rustup toolchain install
       # The newest iOS runtime on the image and the newest iPhone it supports (simctl lists those
       # newest first), so the job follows image updates instead of naming a device a later image
       # drops.
