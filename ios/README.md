@@ -81,7 +81,8 @@ The app-level benchmarks (10–11, `SUITE=app`) are XCUITests in the `BenchUITes
 `StartupBenchmark` times cold starts with `XCTApplicationLaunchMetric` and the app's `firstPage` signpost interval
 (subsystem `bench.ios.SharedCoreBench`, category `launch`), which runs from app start until the list shows its first
 page; `ScrollBenchmark` swipes through 1 000 fixture products under `scrollDecelerationMetric`. Test names match
-Android's Macrobenchmark. `-emptyCache YES` opens the core on an empty database, as `pm clear` does on Android. XCTest
+Android's Macrobenchmark. Both launch the app with `-core` on `TEST_RUNNER_BENCH_CORE` (`AppBenchLaunch`), which has no
+default: a run without it, or with a name no core has, fails saying so rather than measure another core. `-emptyCache YES` opens the core on an empty database, as `pm clear` does on Android. XCTest
 prints a `measured [<metric>, <unit>] … values: […]` line per metric; `bench_collect.py --platform ios` turns those in
 `s` or `ms` into `<workload> <metric>` rows, labelled by the `BENCH-CONTEXT` line the target prints first. A simulator
 reports scroll duration only; hitches need a device. `make bench PLATFORM=ios SUITE=app` runs the scheme once, as

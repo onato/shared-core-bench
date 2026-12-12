@@ -10,6 +10,7 @@ class AppBenchmark: XCTestCase {
     let app = XCUIApplication()
     /// Fixture titles are "Product <n>"; the "Products" header doesn't match.
     let productTitle = NSPredicate(format: "label MATCHES 'Product [0-9]+'")
+    private var benchLaunch: AppBenchLaunch!
 
     override class func setUp() {
         super.setUp()
@@ -17,8 +18,12 @@ class AppBenchmark: XCTestCase {
         try? BenchDevice.reportContext()
     }
 
+    override func setUp() async throws {
+        benchLaunch = try AppBenchLaunch(benchEnvironment: ProcessInfo.processInfo.environment)
+    }
+
     func launch(emptyCache: Bool) {
-        app.launchArguments = ["-fixtureRecords", "\(Self.records)", "-emptyCache", emptyCache ? "YES" : "NO"]
+        app.launchArguments = benchLaunch.arguments(records: Self.records, emptyCache: emptyCache)
         app.launch()
         waitForFirstPage()
     }
