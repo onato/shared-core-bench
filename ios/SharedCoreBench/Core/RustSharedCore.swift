@@ -6,17 +6,32 @@ import SharedCoreRust
 struct RustSharedCore: SharedCore {
     private let core: Core
 
-    /// The Rust core embedded, on the SQLite database at `dbPath`; `empty` first deletes the database. `nil` when it
-    /// can't open it. The other storage variants arrive with the port (#554).
+    /// The Rust core on `storage` at `dbPath`; `empty` first deletes the database. `nil` when the embedded core can't
+    /// open it.
     static func open(_ storage: StorageVariant, dbPath: String, empty: Bool) -> RustSharedCore? {
         if empty {
             for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: dbPath + suffix) }
         }
+        switch storage {
+        case .embedded: return embedded(dbPath: dbPath)
+        case .batched: return create(swiftPortAt: dbPath, calls: .batched)
+        case .chatty: return create(swiftPortAt: dbPath, calls: .chatty)
+        }
+    }
+
+    private static func embedded(dbPath: String) -> RustSharedCore? {
         let config = CoreConfig(baseUrl: "https://dummyjson.com/products", pageSize: 20)
         guard case let .opened(core) = openCore(dbPath: dbPath, config: config) else {
             return nil
         }
         return RustSharedCore(core: core)
+    }
+
+    /// The Rust core on the app's own `SqliteStoragePort` at `dbPath`, handing it each page as `calls` says.
+    static func create(swiftPortAt dbPath: String, calls: PortCalls) -> RustSharedCore {
+        let config = CoreConfig(baseUrl: "https://dummyjson.com/products", pageSize: 20)
+        let port = RustStoragePort(port: SqliteStoragePort(dbPath: dbPath))
+        return RustSharedCore(core: Core.withPort(config: config, port: port, calls: rustCalls(calls)))
     }
 
     func nextFetch() -> FetchRequest? {
@@ -67,6 +82,13 @@ struct RustSharedCore: SharedCore {
 
     func refresh() {
         core.refresh()
+    }
+}
+
+private func rustCalls(_ calls: PortCalls) -> SharedCoreRust.PortCalls {
+    switch calls {
+    case .batched: .batched
+    case .chatty: .chatty
     }
 }
 

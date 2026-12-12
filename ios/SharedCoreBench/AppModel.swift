@@ -21,7 +21,7 @@ final class AppModel {
         onFirstPage: (() -> Void)? = nil
     ) {
         let core = settings.core
-        let storage = core == .rust ? .embedded : settings.storage
+        let storage = settings.storage
         self.core = core
         self.storage = storage
         self.settings = settings
@@ -49,15 +49,6 @@ final class AppModel {
 
     private func reopen() {
         list = ProductListModel(core: open(core, storage, true), fetch: fetch, pageSize: Self.pageSize, now: now)
-    }
-
-    /// Rust runs only embedded until it has a storage port (#554).
-    var offeredCores: [CoreKind] {
-        storage == .embedded ? CoreKind.allCases : [.kmp]
-    }
-
-    var offeredStorage: [StorageVariant] {
-        core == .rust ? [.embedded] : StorageVariant.allCases
     }
 
     private static let pageSize = 20
