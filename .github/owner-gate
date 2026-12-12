@@ -1,16 +1,9 @@
 # Owned files that policy / codeowners lets an assessor judge: a PR changing only these merges
 # without the owner when the assessor finds nothing that weakens or bypasses a check. Every other
-# owned file still needs the owner. Gates (gates.mk, build-logic, coverage), the loop's
-# instructions (.claude/, .ralph/) and the policy files stay off this list on purpose.
+# owned file still needs the owner. Gates (gates.mk, build-logic, the coverage settings in
+# pyproject.toml and core-kmp/build.gradle.kts), the loop's hooks and instructions, and the policy
+# files stay off this list on purpose: the assessor asks only whether a check gets weaker.
 
 # Build and setup steps in CI; ci-ios's toolchain install (#578) is the kind of change meant here
 /.github/workflows/ci.yml
 /.github/workflows/blame-ignore-revs.yml
-
-# Dependencies and plugin versions; owned for their coverage settings
-/core-kmp/build.gradle.kts
-/pyproject.toml
-
-# The loop's project hooks
-/scripts/emulators.py
-/scripts/notify.sh
