@@ -69,5 +69,8 @@ Parts of the agent instructions are adapted from MIT-licensed work. The notices 
   Swift-Concurrency-Agent-Skill 2.3.1, Swift-Testing-Agent-Skill 1.2.0).
 - **`.claude/skills/rust-skills`:** vendored unchanged from Leonardo Maldonado's
   [rust-skills](https://github.com/leonardomso/rust-skills) (commit 0e94a9e, v1.7.0).
+- **`.claude/skills/kotlin-*`, `compose-*`:** nine skills vendored unchanged from Chris Banes'
+  [skills](https://github.com/chrisbanes/skills) (commit 01b92ce), under the Apache License
+  2.0. His `gradle-run` skill, which they link to, isn't vendored.
 
 Each vendored folder's `SOURCE.md` names its upstream and how to update it.

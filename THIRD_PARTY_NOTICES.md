@@ -1,7 +1,7 @@
 # Third-party notices
 
 `README.md` → Credits says which parts of this repo are adapted or vendored from each of these. All
-are under the MIT License, with the permission notice below.
+but the last section are under the MIT License, with the permission notice below.
 
 - [KentBeck/BPlusTree3](https://github.com/KentBeck/BPlusTree3): Copyright (c) 2025 Kent Beck
 - [mattpocock/skills](https://github.com/mattpocock/skills): Copyright (c) 2026 Matt Pocock
@@ -31,3 +31,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Apache License 2.0
+
+- [chrisbanes/skills](https://github.com/chrisbanes/skills): Copyright Chris Banes. The
+  vendored `.claude/skills/kotlin-*` and `compose-*` folders are unchanged, and each holds the
+  licence's full text in its `LICENSE`. The upstream repo has no `NOTICE` file.
