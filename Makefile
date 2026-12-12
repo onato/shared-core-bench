@@ -198,7 +198,7 @@ coverage-android:
 	$(ANDROID_GRADLE) :app:koverXmlReportApp :app:koverVerifyApp :app:koverLogApp
 
 PLATFORM ?= all
-BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp $(if $(BENCH_ON_IOS),,rust),$(CORE)) \
+BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp rust,$(CORE)) \
 	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)))
 
 BOUNDARY_BENCHMARK = bench.benchmark.BoundaryBenchmark
@@ -257,19 +257,20 @@ define BENCH_IOS_BUILD
 
 endef
 
-# $(2) is the scheme. xcodebuild hands the test process each TEST_RUNNER_ variable without its prefix.
+# $(2) is the scheme, $(3) the core. xcodebuild hands the test process each TEST_RUNNER_ variable without its prefix.
 define BENCH_IOS
 	rm -rf $(IOS_BENCH).xcresult
-	TEST_RUNNER_BENCH_STORAGE=$(1) xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme $(2) \
+	TEST_RUNNER_BENCH_CORE=$(3) TEST_RUNNER_BENCH_STORAGE=$(1) xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme $(2) \
 		-destination id=$(IOS_DESTINATION) $(IOS_BENCH_ONLY_$(1)) \
 		-resultBundlePath $(IOS_BENCH).xcresult > $(IOS_BENCH).log \
 		|| { $(call ios_failures,$(IOS_BENCH).xcresult); exit 1; }
-	uv run python scripts/bench_collect.py --platform ios --core kmp --storage $(1) --build-type release \
+	uv run python scripts/bench_collect.py --platform ios --core $(3) --storage $(1) --build-type release \
 		--git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) $(IOS_BENCH).log
 
 endef
 
 BENCH_ANDROID_CORES = $(or $(filter-out all,$(CORE)),kmp rust)
+BENCH_IOS_CORES = $(or $(filter-out all,$(CORE)),kmp rust)
 BENCH_ON_ANDROID = $(filter all android,$(PLATFORM))
 BENCH_ON_IOS = $(filter all ios,$(PLATFORM))
 
@@ -285,7 +286,7 @@ ifneq ($(BENCH_ON_ANDROID),)
 endif
 ifneq ($(BENCH_ON_IOS),)
 	$(BENCH_IOS_BUILD)
-	$(if $(filter app,$(SUITE)),$(call BENCH_IOS,embedded,BenchUITests),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_IOS,$(storage),BenchTests)))
+	$(foreach core,$(BENCH_IOS_CORES),$(if $(filter app,$(SUITE)),$(call BENCH_IOS,embedded,BenchUITests,$(core)),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_IOS,$(storage),BenchTests,$(core)))))
 endif
 
 bench-report: ## Not implemented yet
