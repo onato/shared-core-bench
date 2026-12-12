@@ -11,3 +11,12 @@ gradle/wrapper/
 .claude/skills/swift-concurrency/
 .claude/skills/swift-testing-expert/
 .claude/skills/rust-skills/
+.claude/skills/kotlin-api-design/
+.claude/skills/kotlin-concurrency-and-flow/
+.claude/skills/kotlin-control-flow/
+.claude/skills/compose-component-design/
+.claude/skills/compose-state-and-effects/
+.claude/skills/compose-performance/
+.claude/skills/compose-ui-testing-patterns/
+.claude/skills/compose-animations/
+.claude/skills/compose-focus-navigation/
