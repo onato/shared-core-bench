@@ -9,7 +9,7 @@ struct RootViewTests {
     @Test func showsTheProductsTitle() throws {
         let model = AppModel(
             settings: AppSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!),
-            open: { _, _ in FakeSharedCore() },
+            open: { _, _, _ in FakeSharedCore() },
             fetch: { _ in .networkError(reason: "offline") },
             now: Date.init
         )
