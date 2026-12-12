@@ -108,6 +108,21 @@ final class SettingsTests {
         #expect(model.core == .rust)
     }
 
+    /// Rust runs only embedded until #554, whatever storage an earlier KMP launch left in the settings.
+    @Test func launchedWithCoreRustOverADelegatedVariantTheAppRunsRustEmbedded() {
+        defaults.set("rust", forKey: "core")
+        defaults.set("batched", forKey: "storage")
+        var opened: [StorageVariant] = []
+
+        let restarted = model { storage, _ in
+            opened.append(storage)
+            return FakeSharedCore()
+        }
+
+        #expect(opened == [.embedded])
+        #expect(restarted.storage == .embedded)
+    }
+
     private func buttonLabels(_ view: RootView) throws -> [String] {
         try view.inspect().findAll(ViewType.Button.self).map { try $0.labelView().text().string() }
     }

@@ -20,15 +20,17 @@ final class AppModel {
         now: @escaping () -> Date,
         onFirstPage: (() -> Void)? = nil
     ) {
-        core = settings.core
-        storage = settings.storage
+        let core = settings.core
+        let storage = core == .rust ? .embedded : settings.storage
+        self.core = core
+        self.storage = storage
         self.settings = settings
         self.open = open
         self.fetch = fetch
         self.now = now
         list = ProductListModel(
-            core: open(settings.core, settings.storage, settings.startsEmpty), fetch: fetch, pageSize: Self.pageSize,
-            now: now, onFirstPage: onFirstPage)
+            core: open(core, storage, settings.startsEmpty), fetch: fetch, pageSize: Self.pageSize, now: now,
+            onFirstPage: onFirstPage)
     }
 
     /// Reopens on `core`, on an empty database, as choosing a storage variant does.
