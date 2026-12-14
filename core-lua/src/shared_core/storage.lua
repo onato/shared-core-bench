@@ -1,3 +1,4 @@
+local product = require("shared_core.product")
 local sqlite3 = require("lsqlite3complete")
 
 -- core-rust's schema (`src/storage.rs`), less the columns whose values later issues bring.
@@ -10,6 +11,7 @@ CREATE TABLE IF NOT EXISTS product (
     brand TEXT,
     price REAL NOT NULL,
     discount_percentage REAL NOT NULL,
+    discounted_price REAL NOT NULL,
     rating REAL NOT NULL,
     stock INTEGER NOT NULL,
     thumbnail TEXT NOT NULL,
@@ -25,10 +27,15 @@ CREATE TABLE IF NOT EXISTS product_tag (
 
 local UPSERT = [[
 INSERT OR REPLACE INTO product (
-    id, title, description, category, brand, price, discount_percentage, rating, stock, thumbnail, deleted
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)]]
+    id, title, description, category, brand, price, discount_percentage, discounted_price, rating, stock, thumbnail,
+    deleted
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)]]
 local DELETE_TAGS_OF = "DELETE FROM product_tag WHERE product_id = ?"
 local INSERT_TAG = "INSERT INTO product_tag (product_id, position, tag) VALUES (?, ?, ?)"
+local BY_ID = [[
+SELECT id, title, description, category, brand, price, discount_percentage, discounted_price, rating, stock, thumbnail
+FROM product WHERE id = ? AND deleted = 0]]
+local TAGS_OF = "SELECT tag FROM product_tag WHERE product_id = ? ORDER BY position"
 local COUNTS = "SELECT count(*), count(*) FILTER (WHERE deleted = 1) FROM product"
 
 --- The products in a SQLite database the core opens itself.
@@ -45,6 +52,8 @@ function storage.open(path)
         upsert_product = db:prepare(UPSERT),
         delete_tags_of = db:prepare(DELETE_TAGS_OF),
         insert_tag = db:prepare(INSERT_TAG),
+        by_id = db:prepare(BY_ID),
+        tags_of = db:prepare(TAGS_OF),
         counts = db:prepare(COUNTS),
         db = db,
     }, storage)
@@ -68,6 +77,7 @@ local function upsert_one(self, item)
         brand,
         item.price,
         item.discountPercentage,
+        product.discounted_price(item.price, item.discountPercentage),
         item.rating,
         item.stock,
         item.thumbnail
@@ -96,6 +106,28 @@ function storage:upsert(products)
     end
     self.db:exec("ROLLBACK")
     return nil, "storage-failed"
+end
+
+--- The stored product with `id`, its columns by name and its `tags` in the order ingested; nil when there is
+-- none or it is soft-deleted, and nil and "storage-failed" when it can't be read.
+function storage:get(id)
+    self.by_id:bind_values(id)
+    local found = self.by_id:step() == sqlite3.ROW and self.by_id:get_named_values()
+    if self.by_id:reset() ~= sqlite3.OK then
+        return nil, "storage-failed"
+    end
+    if not found then
+        return nil
+    end
+    found.tags = {}
+    self.tags_of:bind_values(id)
+    while self.tags_of:step() == sqlite3.ROW do
+        found.tags[#found.tags + 1] = self.tags_of:get_value(0)
+    end
+    if self.tags_of:reset() ~= sqlite3.OK then
+        return nil, "storage-failed"
+    end
+    return found
 end
 
 --- How many products are stored, and how many of them are soft-deleted; nil and "storage-failed" when they

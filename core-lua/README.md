@@ -64,7 +64,7 @@ Assign the result to a local and compare that, as `spec/contract/runner_spec.lua
 ## Storage: the schema grows with the issues, and how a spec makes it fail
 
 `storage.lua` translates core-rust's schema and SQL, but a column arrives with the issue that gives it a
-value: `discounted_price` with `detail` (#613), `seen_generation` with `refresh` (#617).
+value: `seen_generation` with `refresh` (#617).
 
 `spec/storage_spec.lua` fails a write with a trigger another connection creates (`RAISE(ABORT)` on one `id`,
 so the rows before it are written first), and a commit with another connection's open read transaction:
