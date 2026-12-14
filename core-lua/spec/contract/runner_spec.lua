@@ -332,12 +332,18 @@ describe("run_all", function()
         write(cases .. "/d-passes.json", [[{"steps": [{"step": "stats", "args": {"returns": 1}, "expect": 1}]}]])
         write(cases .. "/notes.txt", "not a case")
 
-        local failures = runner.run_all(cases, pending, error, new_core)
+        local cores = 0
+        local function counted_core()
+            cores = cores + 1
+            return returning_core
+        end
 
-        assert.are.equal(
-            "a-fails.json step 0 (stats) returned a different result\nexpected:\n1\nactual:\n2\n"
+        local failures = runner.run_all(cases, pending, error, counted_core)
+
+        assert.are.same({
+            failures = "a-fails.json step 0 (stats) returned a different result\nexpected:\n1\nactual:\n2\n"
                 .. "d-passes passes: delete it from contract-pending",
-            failures
-        )
+            cores = 4,
+        }, { failures = failures, cores = cores })
     end)
 end)
