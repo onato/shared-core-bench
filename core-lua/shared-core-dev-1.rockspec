@@ -21,5 +21,6 @@ build = {
         ["shared_core.ingest"] = "src/shared_core/ingest.lua",
         ["shared_core.product"] = "src/shared_core/product.lua",
         ["shared_core.remote_paging"] = "src/shared_core/remote_paging.lua",
+        ["shared_core.storage"] = "src/shared_core/storage.lua",
     },
 }
