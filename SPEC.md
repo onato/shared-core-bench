@@ -368,10 +368,12 @@ Rules for the sequence:
 
 ## Prerequisites on this Mac
 
-Present: Xcode, Android SDK + NDK, Lua (Homebrew's `lua` is 5.5.1; the Lua core needs `lua@5.4`), `rustup` with the iOS and Android targets,
+Present: Xcode, Android SDK + NDK, `rustup` with the iOS and Android targets,
 `cargo-ndk` and `cargo-llvm-cov`. The default `cargo` is a 2023 nightly, so the Rust crate pins its own toolchain. The newest Android platform installed is
 SDK 36, so Android dependencies must accept `compileSdk` 36.
 A standalone Kotlin toolchain is not needed (Gradle brings it).
+Not installed yet: Lua 5.4. Homebrew's `lua` is 5.5.1, and the Lua core needs the `lua@5.4`
+formula, which #608 sets up with the core's gates.
 
 ## Open questions
 
