@@ -125,6 +125,20 @@ ViewInspector, which the view tests drive screens with:
   `false`. When filtering mixed texts, wrap it: `(try? $0.attributes().isStrikethrough()) == true`.
 - `callTask(id:)` matches on the id's exact type: pass an `Int` for `.task(id: products.count)`.
 
+Swift Testing, SwiftLint and the coverage gate:
+
+- A `??` default is an autoclosure, and xccov counts it as code of its own. Written before a test takes the `nil`
+  path, it is a missed line under the 100% gate, so `query.text ?? ""` waits for that test like any other arm
+  (`RustStoragePort`'s `kmpQuery`, #596).
+- A trailing closure inside `#require(…)`, as in `try #require(CatalogueWorkload(…) { … })`, stops the compiler
+  with "failed to produce diagnostic for expression". Bind the value first, then `#require` it (#601).
+- SwiftLint's `large_tuple` rules out tuples of more than two members as `@Test(arguments:)`. Use a small struct,
+  as `RustSharedCoreTests`' `IngestCall` is (#588).
+- `BenchUITests` is a UI-testing bundle: it can't link the app's types, and only `make bench` runs it. Logic it
+  needs, such as an argument builder, goes in a file under `SharedCoreBench/Bench/` that uses only Swift's standard
+  library and that `project.yml` also lists in `BenchUITests`' sources. `SharedCoreBenchTests` then unit-tests it
+  in `make test` (`AppBenchLaunch.swift`, #602).
+
 SwiftUI already has a `Settings` scene, so the app's types avoid that name (`AppSettings`).
 
 A fetch closure built from two method references, `fixtures?.fetch ?? URLSessionFetcher(…).fetch`, fails to
