@@ -64,4 +64,8 @@ describe("the decode workload on dkjson", function()
     it("reports JSON that is not an object", function()
         assert.are.same({ error = "not-a-product-page" }, workloads.decode_dkjson("3"))
     end)
+
+    it("reports a body nested too deeply to decode", function()
+        assert.are.same({ error = "invalid-json" }, workloads.decode_dkjson(("["):rep(200000)))
+    end)
 end)

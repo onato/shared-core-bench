@@ -25,8 +25,9 @@ end
 function workloads.decode_dkjson(body)
     -- dkjson marks an array with the metatable it is given, and `product.is_valid` looks for lua-cjson's.
     -- A null decoded to nil would leave no element in its array, so it is lua-cjson's too.
-    local page, _, problem = dkjson.decode(body, 1, cjson.null, nil, cjson.array_mt)
-    if problem then
+    -- It recurses once per level of nesting with no limit, and Lua raises when the stack runs out.
+    local decoded, page, _, problem = pcall(dkjson.decode, body, 1, cjson.null, nil, cjson.array_mt)
+    if not decoded or problem then
         return { error = "invalid-json" }
     end
     if type(page) ~= "table" or getmetatable(page.products) ~= cjson.array_mt then

@@ -98,6 +98,8 @@ What it does differently from lua-cjson:
   or in a product's `tags` is still there to be rejected.
 - A body that isn't JSON answers `nil`, a position and a message. With a `nil` null, a body of `null` answers
   `nil` and a position alone, so test the message, not the value.
+- It recurses once per level of nesting with no depth limit, so a body nested some 55,000 deep raises
+  `stack overflow` where lua-cjson stops at 1000 and answers `nil`. `decode_dkjson` calls it through `pcall`.
 - It is a looser parser than lua-cjson, and `decode_dkjson` counts pages that `decode` answers `invalid-json`
   for. No benchmark page is one. Among them: text after the first value (`{"products": []} junk`), a trailing
   comma (`[1,]`), a missing comma (`[1 2]`, `{"a": 1 "b": 2}`), a bare decimal point (`1.`), `//` and
