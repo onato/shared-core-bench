@@ -38,4 +38,38 @@ function product.is_valid(item)
         and is_array_of_strings(item.tags)
 end
 
+local UNITS = 10000
+
+-- Whole ten-thousandths, so a binary fraction can't move a half cent across the rounding line.
+local function units(value)
+    return math.floor(value * UNITS + 0.5)
+end
+
+--- `price` less `discount_percentage`, rounded half up to cents.
+function product.discounted_price(price, discount_percentage)
+    local unit_products_per_cent = UNITS * UNITS
+    local unit_products = units(price) * units(100 - discount_percentage)
+    return ((unit_products + unit_products_per_cent // 2) // unit_products_per_cent) / 100
+end
+
+function product.rating_bucket(rating)
+    if rating >= 4.5 then
+        return "excellent"
+    elseif rating >= 4.0 then
+        return "good"
+    elseif rating >= 3.0 then
+        return "fair"
+    end
+    return "poor"
+end
+
+function product.stock_status(stock)
+    if stock >= 10 then
+        return "in-stock"
+    elseif stock >= 1 then
+        return "low-stock"
+    end
+    return "out-of-stock"
+end
+
 return product
