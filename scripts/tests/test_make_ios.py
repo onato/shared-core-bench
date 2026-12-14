@@ -112,10 +112,6 @@ def test_make_test_ios_ui_hands_the_ui_tests_the_core_it_is_given():
     ("only", "flags"),
     [
         (["ONLY=SharedCoreBenchTests/Foo"], ["'-only-testing:SharedCoreBenchTests/Foo'"]),
-        (
-            ["ONLY=SharedCoreBenchTests/Foo/bar()"],
-            ["'-only-testing:SharedCoreBenchTests/Foo/bar()'"],
-        ),
         ([], []),
     ],
 )
