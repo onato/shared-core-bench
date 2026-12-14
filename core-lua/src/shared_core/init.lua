@@ -3,6 +3,7 @@ local product = require("shared_core.product")
 local query = require("shared_core.query")
 local remote_paging = require("shared_core.remote_paging")
 local storage = require("shared_core.storage")
+local storage_port = require("shared_core.storage_port")
 
 local shared_core = {}
 
@@ -21,6 +22,13 @@ function shared_core.open_core(path, config)
         return nil, "open-failed"
     end
     return setmetatable({ paging = remote_paging.new(config.base_url, config.page_size), storage = opened }, Core)
+end
+
+--- A core storing products through `port`, the host's storage, instead of a database of its own, handing over
+-- each ingested page as `calls` says: "batched" or "chatty" (`storage_port.new`).
+function shared_core.with_port(config, port, calls)
+    local paging = remote_paging.new(config.base_url, config.page_size)
+    return setmetatable({ paging = paging, storage = storage_port.new(port, calls) }, Core)
 end
 
 --- The request the host should make next: `{ request_id, url }`.

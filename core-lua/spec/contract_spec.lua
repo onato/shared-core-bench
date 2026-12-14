@@ -1,13 +1,13 @@
 local runner = require("spec.contract.runner")
 local shared_core = require("shared_core")
+local sqlite_port = require("spec.support.sqlite_port")
 
 local NOT_IMPLEMENTED = { error = "not-implemented" }
 local CONFIG = { base_url = "https://dummyjson.com/products", page_size = 20 }
 
---- Maps the contract's JSON onto the Lua core: the twin of core-rust's `RustContractCore`.
+--- Maps the contract's JSON onto `core`: the twin of core-rust's `RustContractCore`.
 -- A step the core doesn't have yet answers `not-implemented`, so its pending cases fail without aborting the run.
-local function lua_contract_core()
-    local core = shared_core.open_core(":memory:", CONFIG)
+local function lua_contract_core(core)
     local steps = {}
 
     function steps.ingest(_, args)
@@ -90,12 +90,37 @@ local function lua_contract_core()
     })
 end
 
+--- The failures of the contract cases on the cores `new_core` makes, or nil.
+local function failures_on(new_core)
+    return runner.run_all("../contract/cases", "contract-pending", function(path)
+        local _, problem = shared_core.open_core(path, CONFIG)
+        return { error = problem }
+    end, function()
+        return lua_contract_core(new_core())
+    end)
+end
+
 describe("the Lua core", function()
     it("passes every contract case but the pending ones", function()
-        local failures = runner.run_all("../contract/cases", "contract-pending", function(path)
-            local _, problem = shared_core.open_core(path, CONFIG)
-            return { error = problem }
-        end, lua_contract_core)
+        local failures = failures_on(function()
+            return shared_core.open_core(":memory:", CONFIG)
+        end)
+
+        assert.are.equal(nil, failures)
+    end)
+
+    it("passes every contract case on the batched storage port", function()
+        local failures = failures_on(function()
+            return shared_core.with_port(CONFIG, sqlite_port(), "batched")
+        end)
+
+        assert.are.equal(nil, failures)
+    end)
+
+    it("passes every contract case on the chatty storage port", function()
+        local failures = failures_on(function()
+            return shared_core.with_port(CONFIG, sqlite_port(), "chatty")
+        end)
 
         assert.are.equal(nil, failures)
     end)
