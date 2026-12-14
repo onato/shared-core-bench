@@ -40,7 +40,26 @@ loosened gate.
 The pinned lua-cjson reads `3` and `3.0` alike as the float `3.0`, and has no option that keeps
 integers, so `math.type` can't tell an integer field from a whole-number float. `product.lua` takes
 any number with an integer value (`math.tointeger`) as an `id` or `stock`; #651 is where `3.0` gets
-rejected. It decodes JSON `null` to `cjson.null`, a userdata, never `nil`.
+rejected.
+
+## What else lua-cjson does by default
+
+- JSON `null` decodes to `cjson.null`, a userdata. It is truthy and never equal to `nil`, so
+  `if page.total then` and `page.total ~= nil` both let it through. Test for the type wanted
+  (`type(value) == "number"`).
+- `[]` and `{}` both decode to an empty table with no metatable. `ingest.lua` calls
+  `decode_array_with_array_mt(true)` on its own `cjson.new()` instance, and from then on an array,
+  and only an array, carries the metatable `cjson.array_mt`. Encoding reads the same mark: an empty
+  table encodes as `{}` unless it carries `array_mt`.
+- `NaN`, `Infinity` and hex numbers decode as numbers, though none is JSON, unless the instance
+  sets `decode_invalid_numbers(false)`.
+- `cjson.safe` returns `nil` and a message for a body that isn't JSON. Plain `cjson` raises.
+
+## A spec compares a call that returns nothing through a local
+
+`assert.are.equal(nil, f())` errors with "the 'equals' function requires a minimum of 2 arguments"
+when `f` returns no value, as `run_case` does on a pass: the call adds no argument.
+Assign the result to a local and compare that, as `spec/contract/runner_spec.lua` does.
 
 ## Storage: the schema grows with the issues, and how a spec makes it fail
 
