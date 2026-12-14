@@ -1,0 +1,40 @@
+{
+  "steps": [
+    {
+      "step": "ingest",
+      "args": {
+        "requestId": 1,
+        "status": 200,
+        "body": "{\"products\": [], \"total\": 1.}"
+      },
+      "expect": { "error": "invalid-json" }
+    },
+    {
+      "step": "ingest",
+      "args": {
+        "requestId": 1,
+        "status": 200,
+        "body": "{\"products\": [], \"total\": -.5}"
+      },
+      "expect": { "error": "invalid-json" }
+    },
+    {
+      "step": "ingest",
+      "args": {
+        "requestId": 1,
+        "status": 200,
+        "body": "{\"products\": [], \"total\": 1.e2}"
+      },
+      "expect": { "error": "invalid-json" }
+    },
+    {
+      "step": "ingest",
+      "args": {
+        "requestId": 1,
+        "status": 200,
+        "body": "1."
+      },
+      "expect": { "error": "invalid-json" }
+    }
+  ]
+}

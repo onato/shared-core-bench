@@ -77,8 +77,7 @@ rejected.
   and only an array, carries the metatable `cjson.array_mt`. Encoding reads the same mark: an empty
   table encodes as `{}` unless it carries `array_mt`.
 - `NaN`, `Infinity` and hex numbers decode as numbers, though none is JSON, unless the instance
-  sets `decode_invalid_numbers(false)`, as `ingest.lua` does. Even then `1.`, `-.5` and `1.e2`
-  decode (`strtod` reads them), where serde_json and the KMP core answer `invalid-json`: #664.
+  sets `decode_invalid_numbers(false)`, as `ingest.lua` does.
 - `cjson.safe` returns `nil` and a message for a body that isn't JSON. Plain `cjson` raises.
 
 ## A spec compares a call that returns nothing through a local
