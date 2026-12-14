@@ -70,7 +70,9 @@ Two loops, as in *Growing Object-Oriented Software, Guided by Tests*:
   Inline Variable, …), running the tests after each. The refactor step reshapes only code this
   branch added. Extracting from, renaming or moving code already on `main` is a structural change:
   stop and open it as a `Structural:` PR first (next bullet), or leave the new code inline.
-- One test at a time. Run all tests (except benchmarks) each time.
+- One test at a time. Run all tests (except benchmarks) each time. On iOS a red run may be limited
+  to the new test's suite (`make test-ios ONLY=<Target>/<Suite>`); every green step runs all tests,
+  and an item is ticked or committed only after that full run.
 - Structural changes (rename, extract, move) and behavioural changes never share a PR. PRs are
   squash-merged, so a PR is the unit of history: when an issue needs a structural change first,
   open it as its own small PR (title starts `Structural:`), merge it, then branch the behavioural
