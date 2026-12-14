@@ -36,6 +36,15 @@ local BY_ID = [[
 SELECT id, title, description, category, brand, price, discount_percentage, discounted_price, rating, stock, thumbnail
 FROM product WHERE id = ? AND deleted = 0]]
 local TAGS_OF = "SELECT tag FROM product_tag WHERE product_id = ? ORDER BY position"
+local SUMMARIES_AFTER = [[
+SELECT id, title, price, discounted_price, rating, thumbnail
+FROM product WHERE deleted = 0 AND (?1 IS NULL OR id > ?1)
+  AND (?3 IS NULL OR title LIKE ?3 ESCAPE '\' OR brand LIKE ?3 ESCAPE '\')
+  AND (?4 IS NULL OR category = ?4)
+  AND (?5 IS NULL OR discounted_price >= ?5)
+  AND (?6 IS NULL OR discounted_price <= ?6)
+ORDER BY id LIMIT ?2]]
+local CATEGORIES = "SELECT DISTINCT category FROM product WHERE deleted = 0 ORDER BY category"
 local COUNTS = "SELECT count(*), count(*) FILTER (WHERE deleted = 1) FROM product"
 
 --- The products in a SQLite database the core opens itself.
@@ -54,6 +63,8 @@ function storage.open(path)
         insert_tag = db:prepare(INSERT_TAG),
         by_id = db:prepare(BY_ID),
         tags_of = db:prepare(TAGS_OF),
+        summaries = db:prepare(SUMMARIES_AFTER),
+        distinct_categories = db:prepare(CATEGORIES),
         counts = db:prepare(COUNTS),
         db = db,
     }, storage)
@@ -128,6 +139,48 @@ function storage:get(id)
         return nil, "storage-failed"
     end
     return found
+end
+
+--- A `LIKE` pattern matching `text` anywhere, with its wildcards taken literally.
+local function like_pattern(text)
+    return "%" .. text:gsub("[\\%%_]", "\\%0") .. "%"
+end
+
+--- The first `limit` products that aren't soft-deleted, that `filters` keeps, with an id above `cursor`, or from
+-- the lowest id when it is nil, in id order: each one's summary columns by name; nil and "storage-failed" when
+-- they can't be read. `filters` is `{ text, category, min_price, max_price }`, and a nil one keeps every product:
+-- `text` is a substring of the title or brand, ignoring ASCII case, and the prices bound the discounted price,
+-- inclusive.
+function storage:summaries_after(cursor, limit, filters)
+    local summaries = {}
+    self.summaries:bind_values(
+        cursor,
+        limit,
+        filters.text and like_pattern(filters.text),
+        filters.category,
+        filters.min_price,
+        filters.max_price
+    )
+    while self.summaries:step() == sqlite3.ROW do
+        summaries[#summaries + 1] = self.summaries:get_named_values()
+    end
+    if self.summaries:reset() ~= sqlite3.OK then
+        return nil, "storage-failed"
+    end
+    return summaries
+end
+
+--- The distinct categories of the products that aren't soft-deleted, sorted; nil and "storage-failed" when they
+-- can't be read.
+function storage:categories()
+    local categories = {}
+    while self.distinct_categories:step() == sqlite3.ROW do
+        categories[#categories + 1] = self.distinct_categories:get_value(0)
+    end
+    if self.distinct_categories:reset() ~= sqlite3.OK then
+        return nil, "storage-failed"
+    end
+    return categories
 end
 
 --- How many products are stored, and how many of them are soft-deleted; nil and "storage-failed" when they

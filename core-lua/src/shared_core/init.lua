@@ -1,5 +1,6 @@
 local ingest = require("shared_core.ingest")
 local product = require("shared_core.product")
+local query = require("shared_core.query")
 local remote_paging = require("shared_core.remote_paging")
 local storage = require("shared_core.storage")
 
@@ -63,6 +64,18 @@ function Core:detail(id)
     found.rating_bucket = product.rating_bucket(found.rating)
     found.stock_status = product.stock_status(found.stock)
     return found
+end
+
+--- A page of product summaries, as `query.page` gives it.
+function Core:page(cursor, size, filters)
+    return query.page(self.storage, cursor, size, filters)
+end
+
+--- The categories of the stored products that aren't soft-deleted, sorted and distinct;
+-- `{ error = "storage-failed" }` when they can't be read.
+function Core:categories()
+    local categories, failure = self.storage:categories()
+    return categories or { error = failure }
 end
 
 --- `{ product_count, deleted_count }`: the products stored, and how many of them are soft-deleted.
