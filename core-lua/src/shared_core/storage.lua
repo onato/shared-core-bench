@@ -36,6 +36,9 @@ local BY_ID = [[
 SELECT id, title, description, category, brand, price, discount_percentage, discounted_price, rating, stock, thumbnail
 FROM product WHERE id = ? AND deleted = 0]]
 local TAGS_OF = "SELECT tag FROM product_tag WHERE product_id = ? ORDER BY position"
+local SUMMARIES_AFTER = [[
+SELECT id, title, price, discounted_price, rating, thumbnail
+FROM product WHERE deleted = 0 AND (?1 IS NULL OR id > ?1) ORDER BY id LIMIT ?2]]
 local COUNTS = "SELECT count(*), count(*) FILTER (WHERE deleted = 1) FROM product"
 
 --- The products in a SQLite database the core opens itself.
@@ -54,6 +57,7 @@ function storage.open(path)
         insert_tag = db:prepare(INSERT_TAG),
         by_id = db:prepare(BY_ID),
         tags_of = db:prepare(TAGS_OF),
+        summaries = db:prepare(SUMMARIES_AFTER),
         counts = db:prepare(COUNTS),
         db = db,
     }, storage)
@@ -128,6 +132,20 @@ function storage:get(id)
         return nil, "storage-failed"
     end
     return found
+end
+
+--- The first `limit` products that aren't soft-deleted with an id above `cursor`, or from the lowest id when it
+-- is nil, in id order: each one's summary columns by name; nil and "storage-failed" when they can't be read.
+function storage:summaries_after(cursor, limit)
+    local summaries = {}
+    self.summaries:bind_values(cursor, limit)
+    while self.summaries:step() == sqlite3.ROW do
+        summaries[#summaries + 1] = self.summaries:get_named_values()
+    end
+    if self.summaries:reset() ~= sqlite3.OK then
+        return nil, "storage-failed"
+    end
+    return summaries
 end
 
 --- How many products are stored, and how many of them are soft-deleted; nil and "storage-failed" when they
