@@ -60,7 +60,9 @@ test has failed (`CLAUDE.md` → TDD).
   `From<UnexpectedUniFFICallbackError>` turns into `Failed`. The core then reports
   `StorageFailed`, the answer a failure arm gives, so a `TODO()` left in a Kotlin callback fails no
   core-level test (#535). Test a port's failure arms at the port's own interface, not through the
-  core. Swift's generated protocol does the same in M5.
+  core. A throw from a Swift callback reads the same: while every method of #596's
+  `RustStoragePort` threw a placeholder error that is no `StorageError`, each port variant failed
+  42 of 46 contract cases with `storage-failed`.
 - **`cargo test` leaves the cdylib in `target/<profile>/deps`.** Only `cargo build` copies it
   beside the binaries, so a test that runs `uniffi-bindgen` looks for it in `deps`.
 

@@ -6,6 +6,7 @@ import sys
 from typing import TextIO
 
 # The scripts leg always runs: its tests read docs such as SPEC.md (#222).
+# No other leg's tests read a repo .md, so a Markdown file reaches scripts alone wherever it sits.
 # Every core and app reads contract/; android includes core-kmp's build and ios links its framework.
 # android/rust builds core-rust and generates its Kotlin bindings (#544); ios links it too.
 # ci-ios skips its build unless this prints ios, so a change to that job reaches ios too.
@@ -30,8 +31,9 @@ REACHED_BY = {
 
 
 def legs(paths: list[str]) -> list[str]:
+    built = [p for p in paths if not p.endswith(".md")]
     return ["scripts"] + [
-        leg for leg, prefixes in REACHED_BY.items() if any(p.startswith(prefixes) for p in paths)
+        leg for leg, prefixes in REACHED_BY.items() if any(p.startswith(prefixes) for p in built)
     ]
 
 

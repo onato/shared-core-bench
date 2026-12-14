@@ -55,7 +55,7 @@ def test_an_unreachable_serial_stops_the_run_before_gradle(target, tmp_path):
 
 
 def test_ios_builds_the_release_framework_then_runs_bench_tests_on_the_simulator_and_collects_it():
-    commands = bench_commands("PLATFORM=ios", "STORAGE=embedded", "SIM_UDID=SIM-1234")
+    commands = bench_commands("PLATFORM=ios", "CORE=kmp", "STORAGE=embedded", "SIM_UDID=SIM-1234")
 
     steps = re.findall(
         r"(ios-framework CONFIG=Release"
@@ -72,7 +72,7 @@ def test_ios_builds_the_release_framework_then_runs_bench_tests_on_the_simulator
 
 
 def test_every_ios_storage_runs_its_benchmarks_on_that_variant_and_labels_its_rows_with_it():
-    commands = bench_commands("PLATFORM=ios", "STORAGE=all", "SIM_UDID=SIM-1234")
+    commands = bench_commands("PLATFORM=ios", "CORE=kmp", "STORAGE=all", "SIM_UDID=SIM-1234")
 
     runs = [
         (storage, " ".join(options.split()))
@@ -117,7 +117,7 @@ def test_ios_without_a_simulator_or_device_stops_before_building():
 
 
 def test_ios_app_suite_runs_the_bench_ui_tests_scheme_once_and_collects_it():
-    commands = bench_commands("PLATFORM=ios", "SUITE=app", "SIM_UDID=SIM-1234")
+    commands = bench_commands("PLATFORM=ios", "CORE=kmp", "SUITE=app", "SIM_UDID=SIM-1234")
 
     steps = re.findall(
         r"(xcodebuild test .*?-scheme \w+|bench_collect\.py --platform ios .*?--storage \w+)",
@@ -130,7 +130,7 @@ def test_ios_app_suite_runs_the_bench_ui_tests_scheme_once_and_collects_it():
 
 
 def test_ios_boundary_suite_runs_only_the_boundary_benchmark():
-    commands = bench_commands("PLATFORM=ios", "SUITE=boundary", "SIM_UDID=SIM-1234")
+    commands = bench_commands("PLATFORM=ios", "CORE=kmp", "SUITE=boundary", "SIM_UDID=SIM-1234")
 
     assert re.findall(r"xcodebuild test .*?(-(?:only|skip)-testing:\S+)", commands) == [
         "-only-testing:BenchTests/BoundaryBenchmark"
@@ -138,7 +138,9 @@ def test_ios_boundary_suite_runs_only_the_boundary_benchmark():
 
 
 def test_ios_core_suite_skips_the_boundary_benchmark():
-    commands = bench_commands("PLATFORM=ios", "SUITE=core", "STORAGE=embedded", "SIM_UDID=SIM-1234")
+    commands = bench_commands(
+        "PLATFORM=ios", "CORE=kmp", "SUITE=core", "STORAGE=embedded", "SIM_UDID=SIM-1234"
+    )
 
     assert re.findall(r"xcodebuild test .*?(-(?:only|skip)-testing:\S+)", commands) == [
         "-skip-testing:BenchTests/BoundaryBenchmark"
@@ -165,20 +167,11 @@ def test_android_on_every_core_runs_kmp_then_rust_into_one_results_directory():
     assert len({out for _, out in collected}) == 1
 
 
-def test_ios_on_the_rust_core_is_not_implemented_yet():
-    run = subprocess.run(
-        [
-            "make",
-            "--no-print-directory",
-            "bench",
-            "PLATFORM=ios",
-            "CORE=rust",
-            "SIM_UDID=SIM-1234",
-            "GRADLE=false",
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    )
+@pytest.mark.parametrize("suite", ["SUITE=all", "SUITE=app"])
+def test_ios_on_the_rust_core_runs_and_labels_every_run_with_it(suite):
+    commands = bench_commands("PLATFORM=ios", "CORE=rust", suite, "SIM_UDID=SIM-1234")
 
-    assert (run.returncode, run.stderr.splitlines()[0]) == (2, "bench: not implemented: rust")
+    runs = re.findall(r"xcodebuild test ", commands)
+    cores = re.findall(r"TEST_RUNNER_BENCH_CORE=(\w+) \S+ xcodebuild test ", commands)
+    labels = re.findall(r"bench_collect\.py --platform ios --core (\w+)", commands)
+    assert (cores, labels) == (["rust"] * len(runs), ["rust"] * len(runs))

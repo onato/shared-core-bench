@@ -13,6 +13,10 @@ def test_a_docs_only_change_reaches_only_the_scripts_leg():
     assert legs(["ISSUES.md"]) == ["scripts"]
 
 
+def test_a_markdown_file_beside_code_every_build_reads_reaches_only_the_scripts_leg():
+    assert legs(["contract/README.md"]) == ["scripts"]
+
+
 def test_a_change_under_android_reaches_scripts_and_android():
     assert legs(["ISSUES.md", "android/app/build.gradle.kts"]) == ["scripts", "android"]
 

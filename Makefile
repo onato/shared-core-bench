@@ -141,7 +141,7 @@ ios_missing_cases = xcrun xcresulttool get test-results tests --path $(1) \
 
 # The SharedCoreBench scheme leaves the UI test and benchmark schemes out, so test-ios's builds of them are the
 # only check that they compile; Debug links the framework ios-framework just built instead of a Release one.
-test-ios: ## iOS app unit tests on SIM_UDID
+test-ios: ## iOS app unit tests on SIM_UDID; ONLY=<Target>/<Suite>[/<test>] runs just that one
 	@test -n "$(SIM_UDID)" || { echo "test-ios: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
 	$(MAKE) rust-xcframework
@@ -149,6 +149,7 @@ test-ios: ## iOS app unit tests on SIM_UDID
 	rm -rf $(IOS_TESTS).xcresult
 	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBench \
 		-destination id=$(SIM_UDID) -resultBundlePath $(IOS_TESTS).xcresult \
+		$(if $(ONLY),'-only-testing:$(ONLY)') \
 		|| { $(call ios_failures,$(IOS_TESTS).xcresult); exit 1; }
 	$(call ios_missing_cases,$(IOS_TESTS).xcresult)
 	xcodebuild build-for-testing -quiet -project ios/SharedCoreBench.xcodeproj -scheme BenchTests \
@@ -161,14 +162,14 @@ test-ios: ## iOS app unit tests on SIM_UDID
 IOS_UI_TESTS := ios/build/ui-tests
 
 # The app keeps its database across launches, so rows from an earlier run would show before the fixture pages.
-test-ios-ui: ## XCUITests in fixture mode on SIM_UDID (not part of make test)
+test-ios-ui: ## XCUITests in fixture mode on SIM_UDID, on CORE=kmp|rust (default kmp; not part of make test)
 	@test -n "$(SIM_UDID)" || { echo "test-ios-ui: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
 	$(MAKE) rust-xcframework
 	cd ios && xcodegen generate --quiet
 	xcrun simctl uninstall $(SIM_UDID) bench.ios.SharedCoreBench
 	rm -rf $(IOS_UI_TESTS).xcresult
-	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBenchUITests \
+	$(if $(CORE),TEST_RUNNER_CORE=$(CORE) )xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBenchUITests \
 		-destination id=$(SIM_UDID) -resultBundlePath $(IOS_UI_TESTS).xcresult \
 		|| { $(call ios_failures,$(IOS_UI_TESTS).xcresult); exit 1; }
 
@@ -198,7 +199,7 @@ coverage-android:
 	$(ANDROID_GRADLE) :app:koverXmlReportApp :app:koverVerifyApp :app:koverLogApp
 
 PLATFORM ?= all
-BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp $(if $(BENCH_ON_IOS),,rust),$(CORE)) \
+BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp rust,$(CORE)) \
 	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)))
 
 BOUNDARY_BENCHMARK = bench.benchmark.BoundaryBenchmark
@@ -257,19 +258,20 @@ define BENCH_IOS_BUILD
 
 endef
 
-# $(2) is the scheme. xcodebuild hands the test process each TEST_RUNNER_ variable without its prefix.
+# $(2) is the scheme, $(3) the core. xcodebuild hands the test process each TEST_RUNNER_ variable without its prefix.
 define BENCH_IOS
 	rm -rf $(IOS_BENCH).xcresult
-	TEST_RUNNER_BENCH_STORAGE=$(1) xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme $(2) \
+	TEST_RUNNER_BENCH_CORE=$(3) TEST_RUNNER_BENCH_STORAGE=$(1) xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme $(2) \
 		-destination id=$(IOS_DESTINATION) $(IOS_BENCH_ONLY_$(1)) \
 		-resultBundlePath $(IOS_BENCH).xcresult > $(IOS_BENCH).log \
 		|| { $(call ios_failures,$(IOS_BENCH).xcresult); exit 1; }
-	uv run python scripts/bench_collect.py --platform ios --core kmp --storage $(1) --build-type release \
+	uv run python scripts/bench_collect.py --platform ios --core $(3) --storage $(1) --build-type release \
 		--git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) $(IOS_BENCH).log
 
 endef
 
 BENCH_ANDROID_CORES = $(or $(filter-out all,$(CORE)),kmp rust)
+BENCH_IOS_CORES = $(or $(filter-out all,$(CORE)),kmp rust)
 BENCH_ON_ANDROID = $(filter all android,$(PLATFORM))
 BENCH_ON_IOS = $(filter all ios,$(PLATFORM))
 
@@ -285,7 +287,7 @@ ifneq ($(BENCH_ON_ANDROID),)
 endif
 ifneq ($(BENCH_ON_IOS),)
 	$(BENCH_IOS_BUILD)
-	$(if $(filter app,$(SUITE)),$(call BENCH_IOS,embedded,BenchUITests),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_IOS,$(storage),BenchTests)))
+	$(foreach core,$(BENCH_IOS_CORES),$(if $(filter app,$(SUITE)),$(call BENCH_IOS,embedded,BenchUITests,$(core)),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_IOS,$(storage),BenchTests,$(core)))))
 endif
 
 bench-report: ## Not implemented yet

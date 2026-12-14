@@ -91,3 +91,40 @@ def test_the_rust_xcframework_is_built_before_xcodegen_reads_its_generated_bindi
 
     steps = re.findall(r"make rust-xcframework|xcodegen generate", run.stdout)
     assert steps == ["make rust-xcframework", "xcodegen generate"]
+
+
+def test_make_test_ios_ui_hands_the_ui_tests_the_core_it_is_given():
+    run = subprocess.run(
+        ["make", "--no-print-directory", "-n", "test-ios-ui", "SIM_UDID=sim-1", "CORE=rust"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert [
+        line.split(" xcodebuild ")[0]
+        for line in run.stdout.replace("\\\n", " ").splitlines()
+        if "-scheme SharedCoreBenchUITests" in line and "xcodebuild test " in line
+    ] == ["TEST_RUNNER_CORE=rust"]
+
+
+@pytest.mark.parametrize(
+    ("only", "flags"),
+    [
+        (["ONLY=SharedCoreBenchTests/Foo"], ["'-only-testing:SharedCoreBenchTests/Foo'"]),
+        ([], []),
+    ],
+)
+def test_make_test_ios_runs_only_the_suite_or_test_it_is_given(only, flags):
+    run = subprocess.run(
+        ["make", "--no-print-directory", "-n", "test-ios", "SIM_UDID=sim-1", *only],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert [
+        re.findall(r"'-only-testing:[^']*'", line)
+        for line in run.stdout.replace("\\\n", " ").splitlines()
+        if "xcodebuild test " in line
+    ] == [flags]

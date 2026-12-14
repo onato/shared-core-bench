@@ -19,6 +19,15 @@ make test-ios SIM_UDID=$SIM_UDID
 simpool release $SIM_UDID
 ```
 
+A red step may run one suite or one test (`CLAUDE.md` → TDD and Tidy First):
+
+```bash
+make test-ios SIM_UDID=$SIM_UDID ONLY=SharedCoreBenchTests/SettingsTests
+```
+
+`ONLY=<Target>/<Suite>/<test>()` narrows it to one test. Such a run can skip building the app target and so miss
+a compile error there (#370, #401; Testing traps, below), so every green step is the whole `make test-ios`.
+
 The app links core-kmp as `SharedCore.xcframework`, which `make test-ios` builds first through
 `make ios-framework` (`CONFIG=Release` for benchmarks). SKIE shapes its Swift API: sealed results
 switch with `onEnum(of:)`, and a Kotlin property named `description` reads as `description_`, since
@@ -54,7 +63,8 @@ so the writes between the Rust core's `begin` and `commit` wait in `RustStorageP
 
 `make test-ios-ui SIM_UDID=…` runs the XCUITests in `SharedCoreBenchUITests` in fixture mode, outside
 `make test` like Android's `test-android-device`. It uninstalls the app first, so no database from an earlier
-launch shows before the fixture pages. `make test-ios` builds that scheme for testing without running it, so a
+launch shows before the fixture pages. `CORE=rust` runs them on the Rust core (`kmp` by default): the target passes it
+as `TEST_RUNNER_CORE`, and the tests launch the app with `-core` on it. `make test-ios` builds that scheme for testing without running it, so a
 UI test that stops compiling fails `make test`.
 
 Benchmarks live in the `BenchTests` target and scheme, which test Release against the Release framework
@@ -71,15 +81,17 @@ through `Core/RustDecodeWorkload.swift`, and the others go through `SharedCore` 
 `SharedCoreBench/Bench/`, whose counts on a tiny input `SharedCoreBenchTests` checks.
 `BoundaryBenchmark` (benchmarks 1–5) calls the KMP `Boundary` object through `Core/KmpBoundaryWorkload.swift` or the
 Rust probes through `Core/RustBoundaryWorkload.swift`; the scheme runs it alongside the core workloads, and
-`-only-testing:BenchTests/BoundaryBenchmark` runs it alone. Boundary and decode run on the core named by
-`TEST_RUNNER_BENCH_CORE` (`kmp` or `rust`, `BENCH_CORE` inside the tests; `kmp` when unset), and an unknown name
-fails the run.
+`-only-testing:BenchTests/BoundaryBenchmark` runs it alone. Boundary, decode, ingest and catalogue run on the core
+named by `TEST_RUNNER_BENCH_CORE` (`kmp` or `rust`, `BENCH_CORE` inside the tests; `kmp` when unset), and an unknown
+name fails the run. Ingest and catalogue open it on the `BENCH_STORAGE` variant through `BenchRun.open`, so Rust runs
+embedded or on `RustStoragePort`.
 
 The app-level benchmarks (10–11, `SUITE=app`) are XCUITests in the `BenchUITests` target and scheme, also Release:
 `StartupBenchmark` times cold starts with `XCTApplicationLaunchMetric` and the app's `firstPage` signpost interval
 (subsystem `bench.ios.SharedCoreBench`, category `launch`), which runs from app start until the list shows its first
 page; `ScrollBenchmark` swipes through 1 000 fixture products under `scrollDecelerationMetric`. Test names match
-Android's Macrobenchmark. `-emptyCache YES` opens the core on an empty database, as `pm clear` does on Android. XCTest
+Android's Macrobenchmark. Both launch the app with `-core` on `TEST_RUNNER_BENCH_CORE` (`AppBenchLaunch`), which has no
+default: a run without it, or with a name no core has, fails saying so rather than measure another core. `-emptyCache YES` opens the core on an empty database, as `pm clear` does on Android. XCTest
 prints a `measured [<metric>, <unit>] … values: […]` line per metric; `bench_collect.py --platform ios` turns those in
 `s` or `ms` into `<workload> <metric>` rows, labelled by the `BENCH-CONTEXT` line the target prints first. A simulator
 reports scroll duration only; hitches need a device. `make bench PLATFORM=ios SUITE=app` runs the scheme once, as
@@ -96,6 +108,13 @@ tests with coverage and fails below 100% lines for the app target, naming each f
 
 ## Testing traps
 
+`TODO()` in Swift is `fatalError("TODO")`: a body or arm that waits for its own test. It crashes the test host,
+and the rest of the run goes with it. Tests that were already green show as crashed beside the one that hit the
+stub, and a parameterized suite such as the contract tests reports a single "Exceeded max restart count" crash
+instead of a count of failing cases (#589, #594). Either counts as a red run. A stub in a method that `throws`
+can throw a placeholder error instead (`struct Unimplemented: Error {}`), which keeps the run alive and gives a
+per-case count: #596's `RustStoragePort` methods did, and each port variant failed 42 of 46 cases.
+
 ViewInspector, which the view tests drive screens with:
 
 - It can drive `navigationDestination(isPresented:)` but not `navigationDestination(for:)` or
@@ -105,6 +124,20 @@ ViewInspector, which the view tests drive screens with:
 - `attributes().isStrikethrough()` throws on a `Text` without the modifier rather than returning
   `false`. When filtering mixed texts, wrap it: `(try? $0.attributes().isStrikethrough()) == true`.
 - `callTask(id:)` matches on the id's exact type: pass an `Int` for `.task(id: products.count)`.
+
+Swift Testing, SwiftLint and the coverage gate:
+
+- A `??` default is an autoclosure, and xccov counts it as code of its own. Written before a test takes the `nil`
+  path, it is a missed line under the 100% gate, so `query.text ?? ""` waits for that test like any other arm
+  (`RustStoragePort`'s `kmpQuery`, #596).
+- A trailing closure inside `#require(…)`, as in `try #require(CatalogueWorkload(…) { … })`, stops the compiler
+  with "failed to produce diagnostic for expression". Bind the value first, then `#require` it (#601).
+- SwiftLint's `large_tuple` rules out tuples of more than two members as `@Test(arguments:)`. Use a small struct,
+  as `RustSharedCoreTests`' `IngestCall` is (#588).
+- `BenchUITests` is a UI-testing bundle: it can't link the app's types, and only `make bench` runs it. Logic it
+  needs, such as an argument builder, goes in a file under `SharedCoreBench/Bench/` that uses only Swift's standard
+  library and that `project.yml` also lists in `BenchUITests`' sources. `SharedCoreBenchTests` then unit-tests it
+  in `make test` (`AppBenchLaunch.swift`, #602).
 
 SwiftUI already has a `Settings` scene, so the app's types avoid that name (`AppSettings`).
 
