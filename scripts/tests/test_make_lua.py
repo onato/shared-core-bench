@@ -3,46 +3,81 @@
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
+ROCKS = "luarocks --lua-version 5.4 --tree lua_modules"
 
 
-def lua_commands(*targets, is_macos=""):
+def lua_commands(*targets, stamp, is_macos=""):
     dry_run = ["make", "--no-print-directory", "-n", *targets, f"IS_MACOS={is_macos}"]
+    dry_run.append(f"LUA_ROCKS_STAMP={stamp}")
     run = subprocess.run(dry_run, cwd=ROOT, capture_output=True, text=True, check=True)
-    return [line for line in run.stdout.splitlines() if "core-lua" in line]
+    return [line for line in run.stdout.splitlines() if "core-lua" in line or "touch" in line]
 
 
-def test_the_lua_core_tests_run_with_the_busted_installed_for_lua_5_4():
-    rocks = "luarocks --lua-version 5.4 --tree lua_modules"
+@pytest.fixture
+def installed(tmp_path):
+    """A stamp newer than the rockspec: the rocks are up to date."""
+    stamp = tmp_path / "installed"
+    stamp.touch()
+    return stamp
 
-    assert lua_commands("lua-rocks", "test-core", "CORE=lua") == [
-        f"cd core-lua && {rocks} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
+
+@pytest.fixture
+def missing(tmp_path):
+    return tmp_path / "missing"
+
+
+def test_the_lua_core_tests_first_install_the_rocks_a_fresh_worktree_lacks(missing):
+    assert lua_commands("test-core", "CORE=lua", stamp=missing) == [
+        f"cd core-lua && {ROCKS} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
+        f"touch {missing}",
         "cd core-lua && lua_modules/bin/busted",
     ]
 
 
-def test_lint_runs_luacheck_with_no_config_to_quiet_a_warning_and_busted_globals_only_in_specs():
-    assert lua_commands("lint") == [
+def test_lint_runs_luacheck_with_no_config_to_quiet_a_warning_and_busted_globals_only_in_specs(
+    installed,
+):
+    assert lua_commands("lint", stamp=installed) == [
         "cd core-lua && lua_modules/bin/luacheck src --no-config --std lua54",
         "cd core-lua && lua_modules/bin/luacheck spec --no-config --std lua54+busted",
     ]
 
 
-def test_coverage_measures_one_busted_run_then_fails_below_every_line_covered():
-    assert lua_commands("coverage") == [
+def test_coverage_measures_one_busted_run_then_fails_below_every_line_covered(installed):
+    assert lua_commands("coverage", stamp=installed) == [
         "cd core-lua && rm -f luacov.stats.out && lua_modules/bin/busted --coverage",
         "cd core-lua && lua_modules/bin/luacov",
         "uv run python scripts/coverage_lua.py core-lua/luacov.report.out --fail-under-lines 100",
     ]
 
 
-def test_make_test_runs_the_lua_core_tests():
-    assert lua_commands("test") == ["cd core-lua && lua_modules/bin/busted"]
+def test_make_test_runs_the_lua_core_tests(installed):
+    assert lua_commands("test", stamp=installed) == ["cd core-lua && lua_modules/bin/busted"]
 
 
-def test_on_macos_luarocks_is_pointed_at_the_keg_only_lua_5_4_not_the_default_lua():
+def test_on_macos_luarocks_is_pointed_at_the_keg_only_lua_5_4_not_the_default_lua(missing):
     rocks = 'luarocks --lua-version 5.4 --lua-dir "$(brew --prefix lua@5.4)" --tree lua_modules'
 
-    assert lua_commands("lua-rocks", is_macos="Darwin") == [
+    assert lua_commands("lua-rocks", stamp=missing, is_macos="Darwin") == [
         f"cd core-lua && {rocks} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
+        f"touch {missing}",
+    ]
+
+
+def test_lint_first_installs_the_rocks_a_fresh_worktree_lacks(missing):
+    assert lua_commands("lint", stamp=missing)[:3] == [
+        f"cd core-lua && {ROCKS} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
+        f"touch {missing}",
+        "cd core-lua && lua_modules/bin/luacheck src --no-config --std lua54",
+    ]
+
+
+def test_coverage_first_installs_the_rocks_a_fresh_worktree_lacks(missing):
+    assert lua_commands("coverage", stamp=missing)[:3] == [
+        f"cd core-lua && {ROCKS} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
+        f"touch {missing}",
+        "cd core-lua && rm -f luacov.stats.out && lua_modules/bin/busted --coverage",
     ]
