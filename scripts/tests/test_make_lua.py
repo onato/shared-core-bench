@@ -1,5 +1,6 @@
 """The Lua core's make targets, read with `make -n` so nothing runs."""
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -29,10 +30,27 @@ def missing(tmp_path):
     return tmp_path / "missing"
 
 
+@pytest.fixture
+def stale(tmp_path):
+    """A stamp older than the rockspec: a pin was added since the rocks were installed."""
+    stamp = tmp_path / "stale"
+    stamp.touch()
+    os.utime(stamp, (0, 0))
+    return stamp
+
+
 def test_the_lua_core_tests_first_install_the_rocks_a_fresh_worktree_lacks(missing):
     assert lua_commands("test-core", "CORE=lua", stamp=missing) == [
         f"cd core-lua && {ROCKS} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
         f"touch {missing}",
+        "cd core-lua && lua_modules/bin/busted",
+    ]
+
+
+def test_the_lua_core_tests_reinstall_the_rocks_once_the_rockspec_is_newer(stale):
+    assert lua_commands("test-core", "CORE=lua", stamp=stale) == [
+        f"cd core-lua && {ROCKS} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
+        f"touch {stale}",
         "cd core-lua && lua_modules/bin/busted",
     ]
 
@@ -68,16 +86,19 @@ def test_on_macos_luarocks_is_pointed_at_the_keg_only_lua_5_4_not_the_default_lu
 
 
 def test_lint_first_installs_the_rocks_a_fresh_worktree_lacks(missing):
-    assert lua_commands("lint", stamp=missing)[:3] == [
+    assert lua_commands("lint", stamp=missing) == [
         f"cd core-lua && {ROCKS} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
         f"touch {missing}",
         "cd core-lua && lua_modules/bin/luacheck src --no-config --std lua54",
+        "cd core-lua && lua_modules/bin/luacheck spec --no-config --std lua54+busted",
     ]
 
 
 def test_coverage_first_installs_the_rocks_a_fresh_worktree_lacks(missing):
-    assert lua_commands("coverage", stamp=missing)[:3] == [
+    assert lua_commands("coverage", stamp=missing) == [
         f"cd core-lua && {ROCKS} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
         f"touch {missing}",
         "cd core-lua && rm -f luacov.stats.out && lua_modules/bin/busted --coverage",
+        "cd core-lua && lua_modules/bin/luacov",
+        "uv run python scripts/coverage_lua.py core-lua/luacov.report.out --fail-under-lines 100",
     ]
