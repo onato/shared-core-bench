@@ -52,7 +52,10 @@ static int contains(const char *test, const char *actual, const char *expected) 
     return 1;
 }
 
-static int fails_to_open(const char *test, const char *cores, const char *core, const char *reason) {
+typedef int (*comparison)(const char *test, const char *actual, const char *expected);
+
+static int fails_to_open(const char *test, const char *cores, const char *core, comparison compare,
+                         const char *reason) {
     char core_dir[1024];
     snprintf(core_dir, sizeof core_dir, "%s/%s", cores, core);
     lua_State *state = scb_open(core_dir);
@@ -61,13 +64,17 @@ static int fails_to_open(const char *test, const char *cores, const char *core, 
         scb_close(state);
         return 1;
     }
-    return contains(test, scb_last_error(), reason);
+    return compare(test, scb_last_error(), reason);
 }
 
 int open_test_failures(const char *core_dir, const char *cores, const char *version) {
     return the_core_loads_with_the_rockspecs_version(core_dir, version) + the_c_modules_load_from_preload(core_dir) +
-           fails_to_open("a directory without the core", cores, "missing", "module 'shared_core' not found") +
-           fails_to_open("a core with a syntax error", cores, "syntax-error",
+           fails_to_open("a directory without the core", cores, "missing", contains,
+                         "module 'shared_core' not found") +
+           fails_to_open("a core with a syntax error", cores, "syntax-error", contains,
                          "syntax-error/shared_core/init.lua:2: unexpected symbol near <eof>") +
-           fails_to_open("a core that raises a value that is no string", cores, "raises", "the core refuses to load");
+           fails_to_open("a core that raises a value that is no string", cores, "raises", differs,
+                         "the core refuses to load") +
+           fails_to_open("a core that raises a value whose __tostring raises", cores, "raises-unprintable", differs,
+                         "no message for this one");
 }

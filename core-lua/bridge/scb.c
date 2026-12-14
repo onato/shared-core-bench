@@ -21,6 +21,12 @@ static void preload(lua_State *state, const char *module, lua_CFunction open) {
     lua_setfield(state, -2, module);
 }
 
+/* As the message handler of lua_pcall, so that a __tostring that raises is an error status and not a panic. */
+static int message_of_error(lua_State *state) {
+    luaL_tolstring(state, 1, NULL);
+    return 1;
+}
+
 lua_State *scb_open(const char *core_dir) {
     lua_State *state = luaL_newstate();
     luaL_openlibs(state);
@@ -31,10 +37,12 @@ lua_State *scb_open(const char *core_dir) {
     preload(state, "cjson", luaopen_cjson);
     preload(state, "cjson.safe", luaopen_cjson_safe);
     preload(state, "lsqlite3complete", luaopen_lsqlite3);
+    lua_settop(state, 0);
+    lua_pushcfunction(state, message_of_error);
     lua_getglobal(state, "require");
     lua_pushliteral(state, "shared_core");
-    if (lua_pcall(state, 1, 0, 0) != LUA_OK) {
-        snprintf(last_error, sizeof last_error, "%s", luaL_tolstring(state, -1, NULL));
+    if (lua_pcall(state, 1, 0, 1) != LUA_OK) {
+        snprintf(last_error, sizeof last_error, "%s", lua_tostring(state, -1));
         lua_close(state);
         return NULL;
     }
