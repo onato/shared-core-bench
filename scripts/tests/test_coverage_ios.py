@@ -63,16 +63,20 @@ def test_files_the_exclusions_list_are_left_out_of_the_gate(tmp_path, capsys):
     assert (status, capsys.readouterr().out) == (0, "coverage-ios: 8/8 lines (100.0%)\n")
 
 
-def with_root_view_body_covered(report, covered_lines):
+def app_file(report, name):
     (app,) = (target for target in report["targets"] if target["name"] == "SharedCoreBench.app")
-    (root_view,) = (file for file in app["files"] if file["name"] == "RootView.swift")
-    (body,) = root_view["functions"]
-    body["coveredLines"] = covered_lines
-    return with_root_view_covered(report, covered_lines)
+    (file,) = (file for file in app["files"] if file["name"] == name)
+    return file
 
 
 def test_a_function_below_the_gate_is_named_under_its_file_with_its_lines(tmp_path, capsys):
-    status = run(tmp_path, with_root_view_body_covered(sample(), 3))
+    report = sample()
+    root_view = app_file(report, "RootView.swift")
+    root_view["coveredLines"] = 3
+    (body,) = root_view["functions"]
+    body["coveredLines"] = 3
+
+    status = run(tmp_path, report)
 
     assert (status, capsys.readouterr().out) == (
         1,
@@ -84,10 +88,9 @@ def test_a_function_below_the_gate_is_named_under_its_file_with_its_lines(tmp_pa
 
 def test_a_function_at_the_gate_is_not_named_beside_one_below_it(tmp_path, capsys):
     report = sample()
-    (app,) = (target for target in report["targets"] if target["name"] == "SharedCoreBench.app")
-    (app_file,) = (file for file in app["files"] if file["name"] == "SharedCoreBenchApp.swift")
-    app_file["coveredLines"] = 7
-    (closure,) = (fn for fn in app_file["functions"] if fn["name"].startswith("closure #1"))
+    app = app_file(report, "SharedCoreBenchApp.swift")
+    app["coveredLines"] = 7
+    (closure,) = (fn for fn in app["functions"] if fn["name"].startswith("closure #1"))
     closure["coveredLines"] = 2
 
     status = run(tmp_path, report)

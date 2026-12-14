@@ -25,14 +25,6 @@ def gated_files(report: dict, root: Path, exclusions: list[str]) -> dict[Path, d
     }
 
 
-def below_gate(measured: dict) -> bool:
-    return measured["coveredLines"] < measured["executableLines"]
-
-
-def lines_covered(measured: dict) -> str:
-    return f"{measured['coveredLines']}/{measured['executableLines']} lines covered"
-
-
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
@@ -47,11 +39,16 @@ def main(argv: list[str]) -> int:
     covered = sum(file["coveredLines"] for file in files.values())
     total = sum(file["executableLines"] for file in files.values())
     print(f"coverage-ios: {covered}/{total} lines ({100 * covered / total:.1f}%)")
-    under = {name: file for name, file in files.items() if below_gate(file)}
+    under = {
+        name: file for name, file in files.items() if file["coveredLines"] < file["executableLines"]
+    }
     for name, file in under.items():
-        print(f"coverage-ios: {name} has {lines_covered(file)}")
-        for function in filter(below_gate, file["functions"]):
-            print(f"coverage-ios:   {function['name']} has {lines_covered(function)}")
+        lines = f"{file['coveredLines']}/{file['executableLines']}"
+        print(f"coverage-ios: {name} has {lines} lines covered")
+        for function in file["functions"]:
+            if function["coveredLines"] < function["executableLines"]:
+                lines = f"{function['coveredLines']}/{function['executableLines']}"
+                print(f"coverage-ios:   {function['name']} has {lines} lines covered")
     return 1 if under else 0
 
 
