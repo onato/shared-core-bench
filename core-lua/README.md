@@ -8,8 +8,10 @@ and `make coverage` runs luacov with a 100% line gate.
 The contract cases don't reach everything core-rust tests, and the line gate can't tell: a guard or
 a character class on one line counts as covered whichever way it goes. Before writing a feature
 that core-rust already has, read its tests in `core-rust/tests/`: `storage.rs` (a failed write,
-commit, soft delete and read, one per call), `query.rs` (search escaping, a sort cursor),
-`storage_port.rs`, `ingest.rs`, `product.rs`, `boundary.rs` and `workloads.rs`.
+soft delete and read, one read per call), `query.rs` (search escaping, a sort cursor),
+`storage_port.rs`, `ingest.rs`, `product.rs`, `boundary.rs` and `workloads.rs`. A Lua module's
+twins are in the file of its name; `remote_paging.lua` and `init.lua` have none, and theirs are in
+`ingest.rs`.
 
 Each test there that no contract case stands in for gets a Lua spec in the inner loop, red before
 its code, also when the issue says "Tests to write first: none". Every new storage read needs its
