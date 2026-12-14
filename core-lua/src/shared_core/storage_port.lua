@@ -14,8 +14,12 @@ local storage_port = {}
 storage_port.__index = storage_port
 
 --- The storage behind `port`, with `storage`'s methods. `calls` is how it hands over an ingested page:
--- "batched", one `upsert` with every row, or "chatty", an `upsert_one` for each.
+-- "batched", one `upsert` with every row, or "chatty", an `upsert_one` for each. Any other `calls` is the
+-- caller's error and raises: a misspelt variant would otherwise be measured as batched.
 function storage_port.new(port, calls)
+    if calls ~= "batched" and calls ~= "chatty" then
+        error(('calls is "%s": neither "batched" nor "chatty"'):format(calls), 0)
+    end
     return setmetatable({ port = port, chatty = calls == "chatty" }, storage_port)
 end
 

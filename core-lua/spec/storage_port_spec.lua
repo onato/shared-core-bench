@@ -48,3 +48,11 @@ describe("an ingest of a three-product page", function()
         assert.are.same({ "begin", "upsert_one", "upsert_one", "upsert_one", "end" }, calls)
     end)
 end)
+
+describe("a core on a port", function()
+    it("raises on calls that are neither batched nor chatty", function()
+        local raised, problem = pcall(shared_core.with_port, CONFIG, sqlite_port(), "Chatty")
+
+        assert.are.same({ false, 'calls is "Chatty": neither "batched" nor "chatty"' }, { raised, problem })
+    end)
+end)
