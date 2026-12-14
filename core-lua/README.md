@@ -3,6 +3,18 @@
 The Lua core, on Lua 5.4. `make test-core CORE=lua` runs its busted specs, `make lint` runs luacheck
 and `make coverage` runs luacov with a 100% line gate.
 
+## A ported feature takes the twins of core-rust's own tests
+
+The contract cases don't reach everything core-rust tests, and the line gate can't tell: a guard or
+a character class on one line counts as covered whichever way it goes. Before writing a feature
+that core-rust already has, read its tests in `core-rust/tests/`: `storage.rs` (a failed write,
+commit, soft delete and read, one per call), `query.rs` (search escaping, a sort cursor),
+`storage_port.rs`, `ingest.rs`, `product.rs`, `boundary.rs` and `workloads.rs`.
+
+Each test there that no contract case stands in for gets a Lua spec in the inner loop, red before
+its code, also when the issue says "Tests to write first: none". Every new storage read needs its
+`storage-failed` spec this way. The review asked for these twins on #660 and #666.
+
 ## The rocks live in `lua_modules`, built for Lua 5.4
 
 `make lua-rocks` installs the rocks `shared-core-dev-1.rockspec` pins into `core-lua/lua_modules`,
