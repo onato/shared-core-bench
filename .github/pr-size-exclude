@@ -20,5 +20,5 @@ gradle/wrapper/
 .claude/skills/compose-ui-testing-patterns/
 .claude/skills/compose-animations/
 .claude/skills/compose-focus-navigation/
-# Third-party sources vendored unchanged; each folder's SOURCE.md names where from.
-core-lua/vendor/
+# Third-party sources vendored unchanged, in any folder named vendor; each one's SOURCE.md names where from.
+**/vendor/**
