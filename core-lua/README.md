@@ -45,6 +45,15 @@ earlier run's `luacov.stats.out`, so `make coverage` deletes it first. luacov ha
 its own; `scripts/coverage_lua.py` reads the report's Total row and fails below the gate in
 `gates.mk`.
 
+luacov reports a `return` that opens a multi-line long string and calls a method on it as missed,
+though it runs: `return ([[` … `]]):format(key)` cost #669 a red gate at 99.6%. Hold the string in
+a local and format that, as `storage.lua` does with `SUMMARIES_AFTER`.
+
+## The specs run from `core-lua/`
+
+The Makefile runs busted inside `core-lua/`, so a spec opens a file by its path from there: a
+contract fixture is `../contract/fixtures/<name>.json`, as in `spec/workloads_spec.lua`.
+
 ## luacheck reads no `.luacheckrc`
 
 `make lint` passes `--no-config`, so a warning is fixed, not ignored in a config file. `spec/` is
@@ -69,8 +78,7 @@ rejected.
   and only an array, carries the metatable `cjson.array_mt`. Encoding reads the same mark: an empty
   table encodes as `{}` unless it carries `array_mt`.
 - `NaN`, `Infinity` and hex numbers decode as numbers, though none is JSON, unless the instance
-  sets `decode_invalid_numbers(false)`, as `ingest.lua` does. Even then `1.`, `-.5` and `1.e2`
-  decode (`strtod` reads them), where serde_json and the KMP core answer `invalid-json`: #664.
+  sets `decode_invalid_numbers(false)`, as `ingest.lua` does.
 - `cjson.safe` returns `nil` and a message for a body that isn't JSON. Plain `cjson` raises.
 
 ## A spec compares a call that returns nothing through a local

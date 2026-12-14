@@ -32,14 +32,21 @@ function remote_paging:restart()
     self.generation = self.generation + 1
 end
 
---- Whether a page reporting `reported_total` for the pending request ends the walk.
-function remote_paging:is_last_page(reported_total)
-    return type(reported_total) == "number" and self.skip + self.page_size >= reported_total
+--- The total to go by after a page reporting `reported_total`: one that isn't a number keeps the total
+--- an earlier page reported.
+function remote_paging:total_after(reported_total)
+    return type(reported_total) == "number" and reported_total or self.total
 end
 
---- Moves to the request after a stored page. A `reported_total` that isn't a number is an unknown total.
+--- Whether a page reporting `reported_total` for the pending request ends the walk.
+function remote_paging:is_last_page(reported_total)
+    local total = self:total_after(reported_total)
+    return total ~= nil and self.skip + self.page_size >= total
+end
+
+--- Moves to the request after a stored page.
 function remote_paging:advance(reported_total)
-    self.total = type(reported_total) == "number" and reported_total or nil
+    self.total = self:total_after(reported_total)
     self.pending_id = self.pending_id + 1
     self.skip = self.skip + self.page_size
 end
