@@ -16,7 +16,7 @@ DEVICE_CHECK = uv run python scripts/device_check.py --serial $(ANDROID_SERIAL) 
 IS_MACOS := $(filter Darwin,$(shell uname -s))
 
 help: ## List targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
 
 bootstrap: ## Install tools and configure the clone
 	uv sync
