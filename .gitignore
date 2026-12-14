@@ -19,3 +19,5 @@ coverage.xml
 .ralph/logs/
 ios/*.xcodeproj/
 ios/SharedCoreRust/
+core-lua/lua_modules/
+luacov.*.out

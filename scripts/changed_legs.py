@@ -20,6 +20,7 @@ REACHED_BY = {
         "scripts/coverage_ios.py",
         "scripts/xcresult_failures.py",
         "scripts/coverage_summary.py",
+        "scripts/coverage_lua.py",
         "pyproject.toml",
         "uv.lock",
         ".github/workflows/ci.yml",
@@ -27,6 +28,7 @@ REACHED_BY = {
         *KMP_BUILD,
     ),
     "rust": ("core-rust/", *EVERY_BUILD),
+    "lua": ("core-lua/", *EVERY_BUILD),
 }
 
 

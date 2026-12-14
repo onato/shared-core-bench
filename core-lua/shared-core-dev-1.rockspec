@@ -1,0 +1,17 @@
+package = "shared-core"
+version = "dev-1"
+source = { url = "git+https://github.com/onato/shared-core-bench.git" }
+dependencies = {
+    "lua ~> 5.4",
+    -- The core's runtime: JSON and SQLite in C (SPEC.md → Per-technology stack).
+    "lua-cjson == 2.1.0.10-1",
+    "lsqlite3complete == 0.9.7-1",
+    -- The dev tools, here too because `luarocks install --only-deps` skips test_dependencies.
+    "busted == 2.3.0-1",
+    "luacov == 0.17.0-1",
+    "luacheck == 1.2.0-1",
+}
+build = {
+    type = "builtin",
+    modules = { shared_core = "src/shared_core/init.lua" },
+}

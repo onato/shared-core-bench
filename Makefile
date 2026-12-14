@@ -1,5 +1,5 @@
 .PHONY: help bootstrap test lint coverage test-core test-scripts lint-scripts coverage-scripts \
-	check-changed test-kmp lint-kmp coverage-kmp test-rust lint-rust coverage-rust ios-framework rust-xcframework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
+	check-changed test-kmp lint-kmp coverage-kmp test-rust lint-rust coverage-rust lua-rocks test-lua lint-lua coverage-lua ios-framework rust-xcframework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
 
 # uv would warn about, then ignore, a VIRTUAL_ENV inherited from another checkout's shell.
 unexport VIRTUAL_ENV
@@ -26,17 +26,19 @@ bootstrap: ## Install tools and configure the clone
 	$(if $(IS_MACOS),brew install xcodegen swiftlint)
 	$(if $(IS_MACOS),$(MAKE) rust-xcframework)
 	$(if $(IS_MACOS),cd ios && xcodegen generate --quiet && xcodebuild -resolvePackageDependencies -quiet)
+	$(if $(IS_MACOS),brew install lua@5.4 luarocks)
+	$(MAKE) lua-rocks
 	git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 # test-ios's guard would otherwise fire only after the other legs have run for minutes.
-test: $(if $(IS_MACOS),sim-udid) test-scripts test-kmp test-rust test-android $(if $(IS_MACOS),test-ios) ## All tests except benchmarks; SIM_UDID on macOS
+test: $(if $(IS_MACOS),sim-udid) test-scripts test-kmp test-rust test-lua test-android $(if $(IS_MACOS),test-ios) ## All tests except benchmarks; SIM_UDID on macOS
 
 sim-udid:
 	@test -n "$(SIM_UDID)" || { echo "test: set SIM_UDID to a simulator from \`simpool acquire\` (test-ios runs on macOS)" >&2; exit 1; }
 
-lint: lint-scripts lint-kmp lint-rust lint-android $(if $(IS_MACOS),lint-ios) ## All linters; warnings are errors
+lint: lint-scripts lint-kmp lint-rust lint-lua lint-android $(if $(IS_MACOS),lint-ios) ## All linters; warnings are errors
 
-coverage: coverage-scripts coverage-kmp coverage-rust coverage-android $(if $(IS_MACOS),coverage-ios) ## Tests with coverage gates
+coverage: coverage-scripts coverage-kmp coverage-rust coverage-lua coverage-android $(if $(IS_MACOS),coverage-ios) ## Tests with coverage gates
 
 # Everything the branch changes since it left main, committed or not. ci-ios reads
 # the same map to skip the iOS build; ci still runs every other leg.
@@ -61,8 +63,8 @@ fmt: ## Apply ktlint's, ruff's and cargo fmt's fixes; detekt's findings still ne
 	uv run ruff format scripts
 	cd core-rust && cargo fmt
 
-test-core: ## One core's tests: CORE=kmp|rust
-	@test -n "$(CORE)" || { echo "test-core: set CORE=kmp|rust" >&2; exit 1; }
+test-core: ## One core's tests: CORE=kmp|rust|lua
+	@test -n "$(CORE)" || { echo "test-core: set CORE=kmp|rust|lua" >&2; exit 1; }
 	$(MAKE) test-$(CORE)
 
 test-scripts:
@@ -95,6 +97,27 @@ lint-rust:
 coverage-rust:
 	cd core-rust && cargo llvm-cov --workspace --json --output-path target/llvm-cov.json
 	cd core-rust && cargo llvm-cov report --workspace $(RUST_COVERAGE_FLAGS)
+
+# luarocks defaults to the newest Lua it finds, and Homebrew's lua@5.4 is keg-only, so it is pointed at the keg.
+# --deps-mode one: a rock in the system tree would otherwise satisfy a pin and be left out of lua_modules.
+LUAROCKS = luarocks --lua-version 5.4 $(if $(IS_MACOS),--lua-dir "$$(brew --prefix lua@5.4)" )--tree lua_modules
+
+lua-rocks: ## Install the rockspec's pinned rocks into core-lua/lua_modules
+	cd core-lua && $(LUAROCKS) install --deps-mode one --only-deps shared-core-dev-1.rockspec
+
+# lua_modules/bin's wrappers name the Lua 5.4 that lua-rocks installed them for.
+test-lua:
+	cd core-lua && lua_modules/bin/busted
+
+lint-lua:
+	cd core-lua && lua_modules/bin/luacheck src $(LUACHECK_FLAGS)
+	cd core-lua && lua_modules/bin/luacheck spec $(LUACHECK_SPEC_FLAGS)
+
+# luacov adds to the stats an earlier run left, so a line only that run reached would still count.
+coverage-lua:
+	cd core-lua && rm -f luacov.stats.out && lua_modules/bin/busted --coverage
+	cd core-lua && lua_modules/bin/luacov
+	uv run python scripts/coverage_lua.py core-lua/luacov.report.out $(LUA_COVERAGE_FLAGS)
 
 # Only a device runs the benchmark's androidTest sources, uitest and macrobenchmark, so compiling them here is the only
 # check that they still build.

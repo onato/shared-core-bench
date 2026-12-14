@@ -1,0 +1,5 @@
+return {
+    include = { "^src/" },
+    -- A file no spec loads would otherwise be missing from the report instead of counted as missed.
+    includeuntestedfiles = true,
+}
