@@ -54,34 +54,21 @@ local CATEGORIES = "SELECT DISTINCT category FROM product WHERE deleted = 0 ORDE
 local COUNTS = [[
 SELECT count(*) AS product_count, count(*) FILTER (WHERE deleted = 1) AS deleted_count FROM product]]
 
---- `call`, answering `nil, err` where it raises: a port never raises across the boundary.
-local function returning_errors(call)
-    return function(...)
-        local ok, result = pcall(call, ...)
-        if ok then
-            return result
-        end
-        return nil, result
-    end
-end
-
 --- A storage port on an in-memory database of its own, standing in for the app's port: the twin of core-rust's
 -- `rusqlite_test_port`.
 return function()
     local db = sqlite3.open_memory()
     assert(db:exec(SCHEMA) == sqlite3.OK, db:errmsg())
 
-    --- The rows `sql` gives with the values bound, each with its columns by name; raises when it fails.
+    --- The rows `sql` gives with the values bound, each with its columns by name.
     local function run(sql, ...)
-        local statement = db:prepare(sql) or error(db:errmsg())
+        local statement = db:prepare(sql)
         statement:bind_values(...)
         local rows = {}
         for row in statement:nrows() do
             rows[#rows + 1] = row
         end
-        if statement:finalize() ~= sqlite3.OK then
-            error(db:errmsg())
-        end
+        statement:finalize()
         return rows
     end
 
@@ -89,13 +76,9 @@ return function()
 
     function port.transaction(block)
         db:exec("BEGIN")
-        local done, problem = block()
-        if done and db:exec("COMMIT") == sqlite3.OK then
-            return true
-        end
-        problem = problem or db:errmsg()
-        db:exec("ROLLBACK")
-        return nil, problem
+        block()
+        db:exec("COMMIT")
+        return true
     end
 
     local function upsert_one(row, generation)
@@ -166,10 +149,5 @@ return function()
         return run(COUNTS)[1]
     end
 
-    for name, call in pairs(port) do
-        if name ~= "transaction" then
-            port[name] = returning_errors(call)
-        end
-    end
     return port
 end
