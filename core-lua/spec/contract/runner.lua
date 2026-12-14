@@ -1,8 +1,9 @@
 --- Runs contract cases against a core, by the rules in contract/README.md → Runners.
 -- A core is a table with one method per contract step, each taking the step's `args` and returning its result.
 local json = require("dkjson")
+local lfs = require("lfs")
 
-local runner = {}
+local runner = { null = json.null }
 
 local STEPS = { ingest = 1, page = 1, detail = 1, nextFetch = 1, refresh = 1, categories = 1, stats = 1 }
 
@@ -143,6 +144,47 @@ function runner.run_case(path, core, shapes)
             return differs(what, step.expect, actual)
         end
     end
+end
+
+--- Hands `open` a path no core can create a database at (its parent is a regular file),
+-- comparing what it returns with the `expectOpen` of the case in `file`.
+local function run_open(file, case, open)
+    local parent = os.tmpname()
+    local actual = open(parent .. "/products.db")
+    os.remove(parent)
+    if not equal(case.expectOpen, actual) then
+        return differs(file .. " open", case.expectOpen, actual)
+    end
+end
+
+--- Runs every `.json` case in `cases_dir` in name order: one with `open` through `open`, the others on a fresh
+-- core from `new_core`, checking `detail` products against the `shapes.json` above the cases. A case named in
+-- the file at `pending_path` may fail, but must not pass. Returns the failures one to a line, or nil.
+function runner.run_all(cases_dir, pending_path, open, new_core)
+    local shapes = read_json(cases_dir .. "/../shapes.json").detail
+    local pending, files, failures = {}, {}, {}
+    for name in io.lines(pending_path) do
+        pending[name] = true
+    end
+    for file in lfs.dir(cases_dir) do
+        files[#files + 1] = file:match("%.json$") and file
+    end
+    table.sort(files)
+    for _, file in ipairs(files) do
+        local path, name = cases_dir .. "/" .. file, file:match("^(.*)%.json$")
+        local case = read_json(path)
+        local failure
+        if case.open then
+            failure = run_open(file, case, open)
+        else
+            failure = runner.run_case(path, new_core(), shapes)
+        end
+        if pending[name] then
+            failure = not failure and name .. " passes: delete it from contract-pending" or nil
+        end
+        failures[#failures + 1] = failure
+    end
+    return #failures > 0 and table.concat(failures, "\n") or nil
 end
 
 return runner
