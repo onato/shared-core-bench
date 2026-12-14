@@ -1,13 +1,5 @@
 categories-leaves-out-a-category-whose-products-are-all-soft-deleted
 categories-returns-the-stored-categories-sorted-and-distinct
-detail-discounted-price-is-rounded-to-cents-half-up
-detail-of-a-product-without-a-brand-shows-a-null-brand
-detail-of-an-id-it-does-not-store-is-null
-detail-rating-bucket-starts-at-each-threshold
-detail-returns-every-field-of-an-ingested-product
-detail-stock-status-starts-at-each-threshold
-ingest-replaces-the-tags-of-a-product-it-already-stores
-ingest-updates-a-product-it-already-stores
 page-by-id-starts-after-a-cursor-that-is-not-a-stored-id
 page-filter-category-price-range-and-text-return-their-intersection
 page-filter-category-returns-only-that-category
