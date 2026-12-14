@@ -53,6 +53,18 @@ function Core:ingest(request_id, status, body)
     return { accepted = #valid, rejected = #page.products - #valid }
 end
 
+--- The stored product with `id`, as `storage:get` reads it, with its `rating_bucket` and `stock_status`; nil
+-- when there is none or it is soft-deleted, `{ error = "storage-failed" }` when it can't be read.
+function Core:detail(id)
+    local found, failure = self.storage:get(id)
+    if not found then
+        return failure and { error = failure }
+    end
+    found.rating_bucket = product.rating_bucket(found.rating)
+    found.stock_status = product.stock_status(found.stock)
+    return found
+end
+
 --- `{ product_count, deleted_count }`: the products stored, and how many of them are soft-deleted.
 function Core:stats()
     local stats, failure = self.storage:stats()

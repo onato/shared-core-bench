@@ -19,6 +19,29 @@ local function lua_contract_core()
         return request and { requestId = request.request_id, url = request.url } or runner.null
     end
 
+    function steps.detail(_, args)
+        local detail = core:detail(args.id)
+        if not detail or detail.error then
+            return detail or runner.null
+        end
+        return {
+            id = detail.id,
+            title = detail.title,
+            description = detail.description,
+            category = detail.category,
+            brand = detail.brand or runner.null,
+            price = detail.price,
+            discountPercentage = detail.discount_percentage,
+            discountedPrice = detail.discounted_price,
+            rating = detail.rating,
+            ratingBucket = detail.rating_bucket,
+            stock = detail.stock,
+            stockStatus = detail.stock_status,
+            thumbnail = detail.thumbnail,
+            tags = detail.tags,
+        }
+    end
+
     function steps.stats()
         local stats = core:stats()
         return { productCount = stats.product_count, deletedCount = stats.deleted_count }

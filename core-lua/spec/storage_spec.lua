@@ -64,6 +64,38 @@ describe("stats", function()
     end)
 end)
 
+describe("detail", function()
+    local db_path, core
+
+    before_each(function()
+        db_path = os.tmpname()
+        core = shared_core.open_core(db_path, CONFIG)
+        core:ingest(1, 200, ('{"products": [%s]}'):format(product(1)))
+    end)
+
+    after_each(function()
+        os.remove(db_path)
+    end)
+
+    local function drop(table_name)
+        local other = sqlite3.open(db_path)
+        other:exec("DROP TABLE " .. table_name)
+        other:close()
+    end
+
+    it("is storage-failed when the product can't be read", function()
+        drop("product")
+
+        assert.are.same({ error = "storage-failed" }, core:detail(1))
+    end)
+
+    it("is storage-failed when the product's tags can't be read", function()
+        drop("product_tag")
+
+        assert.are.same({ error = "storage-failed" }, core:detail(1))
+    end)
+end)
+
 describe("an ingest", function()
     it("stores a product whose brand is null", function()
         local core = shared_core.open_core(":memory:", CONFIG)
