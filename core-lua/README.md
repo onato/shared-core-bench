@@ -86,3 +86,11 @@ Assign the result to a local and compare that, as `spec/contract/runner_spec.lua
 so the rows before it are written first), and a commit with another connection's open read transaction:
 its shared lock lets the ingest write but not commit. lsqlite3 raises nothing on either: `exec` and a
 statement's `reset` return the result code, and `prepare` returns nil.
+
+## The storage port is a table of plain functions
+
+`storage_port.lua` gives a port `storage.lua`'s methods, so the core runs the same either way. It calls a port
+function without `self` (`port.upsert(rows, generation)`), as a host function registered from C is called. The
+specs' port is `spec/support/sqlite_port.lua`, over lsqlite3 with its own copy of the schema and SQL, as the
+app's ports have. No spec makes a port fail until #619, so that port has no failure path yet (no `nil, err`,
+no rollback), and the core doesn't read what a write returns inside the transaction.

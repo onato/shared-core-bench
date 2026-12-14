@@ -1,13 +1,14 @@
 local runner = require("spec.contract.runner")
 local shared_core = require("shared_core")
+local sqlite_port = require("spec.support.sqlite_port")
 
 local NOT_IMPLEMENTED = { error = "not-implemented" }
 local CONFIG = { base_url = "https://dummyjson.com/products", page_size = 20 }
 
 --- Maps the contract's JSON onto the Lua core: the twin of core-rust's `RustContractCore`.
 -- A step the core doesn't have yet answers `not-implemented`, so its pending cases fail without aborting the run.
-local function lua_contract_core()
-    local core = shared_core.open_core(":memory:", CONFIG)
+local function lua_contract_core(core)
+    core = core or shared_core.open_core(":memory:", CONFIG)
     local steps = {}
 
     function steps.ingest(_, args)
@@ -96,6 +97,28 @@ describe("the Lua core", function()
             local _, problem = shared_core.open_core(path, CONFIG)
             return { error = problem }
         end, lua_contract_core)
+
+        assert.are.equal(nil, failures)
+    end)
+
+    --- The failures of the contract cases on cores whose storage is the test port, written to as `calls` says.
+    local function failures_on_port(calls)
+        return runner.run_all("../contract/cases", "contract-pending", function(path)
+            local _, problem = shared_core.open_core(path, CONFIG)
+            return { error = problem }
+        end, function()
+            return lua_contract_core(shared_core.with_port(CONFIG, sqlite_port(), calls))
+        end)
+    end
+
+    it("passes every contract case on the batched storage port", function()
+        local failures = failures_on_port("batched")
+
+        assert.are.equal(nil, failures)
+    end)
+
+    it("passes every contract case on the chatty storage port", function()
+        local failures = failures_on_port("chatty")
 
         assert.are.equal(nil, failures)
     end)
