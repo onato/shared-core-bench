@@ -17,16 +17,23 @@ static int rockspec_version(const char *path, char version[64]) {
     return found;
 }
 
+int open_test_failures(const char *core_dir, const char *cores, const char *version);
+
 int main(int argc, char **argv) {
     char expected[64];
-    if (argc != 2 || !rockspec_version(argv[1], expected)) {
-        fprintf(stderr, "usage: tests <rockspec with a version line>\n");
+    if (argc != 4 || !rockspec_version(argv[1], expected)) {
+        fprintf(stderr, "usage: tests <rockspec with a version line> <core directory> <failing cores directory>\n");
         return 2;
     }
+    int failures = open_test_failures(argv[2], argv[3], expected);
     if (strcmp(scb_version(), expected) != 0) {
         fprintf(stderr, "scb_version() returns \"%s\", the rockspec says \"%s\"\n", scb_version(), expected);
+        failures++;
+    }
+    if (failures > 0) {
+        fprintf(stderr, "%d failed\n", failures);
         return 1;
     }
-    printf("1 test passed\n");
+    printf("all tests passed\n");
     return 0;
 }
