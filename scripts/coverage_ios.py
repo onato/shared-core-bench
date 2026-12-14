@@ -45,6 +45,10 @@ def main(argv: list[str]) -> int:
     for name, file in under.items():
         lines = f"{file['coveredLines']}/{file['executableLines']}"
         print(f"coverage-ios: {name} has {lines} lines covered")
+        for function in file["functions"]:
+            if function["coveredLines"] < function["executableLines"]:
+                lines = f"{function['coveredLines']}/{function['executableLines']}"
+                print(f"coverage-ios:   {function['name']} has {lines} lines covered")
     return 1 if under else 0
 
 
