@@ -183,30 +183,30 @@ actual:
         )
     end)
 
-    it("compares a detail step returning null or an error whole", function()
-        local case = write_case(
-            "error.json",
+    it("compares a detail step whose expect or result is null or an error whole", function()
+        local absent = write_case(
+            "absent.json",
             [[{"steps": [
               {"step": "detail", "args": {"returns": null}, "expect": null},
-              {"step": "detail", "args": {"returns": {"error": "storage-failed"}},
-               "expect": {"error": "storage-failed"}},
-              {"step": "detail", "args": {"returns": {"error": "storage-failed", "status": 500}},
-               "expect": {"error": "storage-failed"}}
+              {"step": "detail", "args": {"returns": {"error": "failed"}}, "expect": {"error": "failed"}},
+              {"step": "detail", "args": {"returns": null}, "expect": {"id": 1}}
             ]}]]
         )
 
         assert.are.equal(
-            [[error.json step 2 (detail) returned a different result
-expected:
-{
-  "error": "storage-failed"
-}
-actual:
-{
-  "error": "storage-failed",
-  "status": 500
-}]],
-            runner.run_case(case, returning_core, { "id", "stock" })
+            'absent.json step 2 (detail) returned a different result\nexpected:\n{\n  "id": 1\n}\nactual:\nnull',
+            runner.run_case(absent, returning_core, { "id", "stock" })
+        )
+
+        local deleted = write_case(
+            "deleted.json",
+            [[{"steps": [{"step": "detail", "args": {"returns": {"id": 1, "stock": 2}}, "expect": null}]}]]
+        )
+
+        assert.are.equal(
+            'deleted.json step 0 (detail) returned a different result\nexpected:\nnull\n'
+                .. 'actual:\n{\n  "id": 1,\n  "stock": 2\n}',
+            runner.run_case(deleted, returning_core, { "id", "stock" })
         )
     end)
 
