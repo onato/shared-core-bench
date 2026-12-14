@@ -19,6 +19,7 @@ build = {
     modules = {
         shared_core = "src/shared_core/init.lua",
         ["shared_core.ingest"] = "src/shared_core/ingest.lua",
+        ["shared_core.product"] = "src/shared_core/product.lua",
         ["shared_core.remote_paging"] = "src/shared_core/remote_paging.lua",
     },
 }

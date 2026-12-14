@@ -1,4 +1,5 @@
 local ingest = require("shared_core.ingest")
+local product = require("shared_core.product")
 local remote_paging = require("shared_core.remote_paging")
 
 local shared_core = {}
@@ -26,8 +27,14 @@ function Core:ingest(_, _, body)
     if not page then
         return { error = problem }
     end
+    local accepted = 0
+    for _, item in ipairs(page.products) do
+        if product.is_valid(item) then
+            accepted = accepted + 1
+        end
+    end
     self.paging:advance(page.total)
-    return { accepted = #page.products, rejected = 0 }
+    return { accepted = accepted, rejected = #page.products - accepted }
 end
 
 return shared_core

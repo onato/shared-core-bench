@@ -34,3 +34,10 @@ its own; `scripts/coverage_lua.py` reads the report's Total row and fails below 
 checked apart from `src/`, with busted's globals allowed (`gates.mk`). luacheck 1.2.0 can't be told
 to skip inline options, so don't write a `-- luacheck:` comment: the review treats one as a
 loosened gate.
+
+## lua-cjson decodes every number as a float
+
+The pinned lua-cjson reads `3` and `3.0` alike as the float `3.0`, and has no option that keeps
+integers, so `math.type` can't tell an integer field from a whole-number float. `product.lua` takes
+any number with an integer value (`math.tointeger`) as an `id` or `stock`; #651 is where `3.0` gets
+rejected. It decodes JSON `null` to `cjson.null`, a userdata, never `nil`.
