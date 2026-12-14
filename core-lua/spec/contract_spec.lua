@@ -43,7 +43,13 @@ local function lua_contract_core()
     end
 
     function steps.page(_, args)
-        local page = core:page(args.cursor ~= runner.null and args.cursor or nil, args.size)
+        local asked = args.query or {}
+        local page = core:page(args.cursor ~= runner.null and args.cursor or nil, args.size, {
+            text = asked.text,
+            category = asked.category,
+            min_price = asked.minPrice,
+            max_price = asked.maxPrice,
+        })
         if page.error then
             return page
         end
@@ -59,6 +65,10 @@ local function lua_contract_core()
             }
         end
         return { items = items, nextCursor = page.next_cursor or runner.null }
+    end
+
+    function steps.categories()
+        return core:categories()
     end
 
     function steps.stats()
