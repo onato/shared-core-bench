@@ -39,7 +39,10 @@ What to do:
    merge: don't merge it yourself, and never push to `main`. When the PR touches an owned path or
    is over the size limit, request the review and post the `## Needs your approval` comment
    (step 6) straight after opening it: the Claude review starts at once and reads both.
-6. Wait for CI and the Claude review (`gh pr checks <n> --watch`). Run the watch with the Bash
+6. Wait for CI and the Claude review:
+   `until [ "$(gh pr checks <n> --json bucket -q 'map(select(.bucket=="pending"))|length')" = 0 ]; do sleep 30; done; gh pr checks <n>`.
+   `gh pr checks <n> --watch` won't do: it returns at once, exit 0, while the checks are only
+   queued. Run the wait with the Bash
    tool's `run_in_background`: a queued `ci-ios` outlasts the 10-minute foreground limit, and
    macOS has no `timeout` to wrap it in. Fix what they report with new
    commits, never force pushes. After three failed rounds of either, stop.
