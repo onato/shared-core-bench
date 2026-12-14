@@ -28,7 +28,13 @@ function Core:next_fetch()
     return self.paging:next()
 end
 
---- Takes the response to the pending request, storing its valid products: `{ accepted, rejected }`.
+--- Starts a new walk of the remote API from its first page.
+function Core:refresh()
+    self.paging:restart()
+end
+
+--- Takes the response to the pending request, storing its valid products: `{ accepted, rejected }`. The page
+-- that ends a walk also soft-deletes every product the walk didn't return.
 function Core:ingest(request_id, status, body)
     if not self.paging:is_pending(request_id) then
         return { error = "unknown-request" }
@@ -46,7 +52,7 @@ function Core:ingest(request_id, status, body)
             valid[#valid + 1] = item
         end
     end
-    local stored, failure = self.storage:upsert(valid)
+    local stored, failure = self.storage:upsert(valid, self.paging.generation, self.paging:is_last_page(page.total))
     if not stored then
         return { error = failure }
     end
@@ -67,8 +73,8 @@ function Core:detail(id)
 end
 
 --- A page of product summaries, as `query.page` gives it.
-function Core:page(cursor, size, filters)
-    return query.page(self.storage, cursor, size, filters)
+function Core:page(cursor, size, filters, sort)
+    return query.page(self.storage, cursor, size, filters, sort)
 end
 
 --- The categories of the stored products that aren't soft-deleted, sorted and distinct;

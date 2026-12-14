@@ -1,7 +1,7 @@
 local product = require("shared_core.product")
 local sqlite3 = require("lsqlite3complete")
 
--- core-rust's schema (`src/storage.rs`), less the columns whose values later issues bring.
+-- core-rust's schema (`src/storage.rs`).
 local SCHEMA = [[
 CREATE TABLE IF NOT EXISTS product (
     id INTEGER NOT NULL PRIMARY KEY,
@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS product (
     rating REAL NOT NULL,
     stock INTEGER NOT NULL,
     thumbnail TEXT NOT NULL,
+    seen_generation INTEGER NOT NULL,
     deleted INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS product_tag (
@@ -28,22 +29,44 @@ CREATE TABLE IF NOT EXISTS product_tag (
 local UPSERT = [[
 INSERT OR REPLACE INTO product (
     id, title, description, category, brand, price, discount_percentage, discounted_price, rating, stock, thumbnail,
-    deleted
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)]]
+    seen_generation, deleted
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)]]
+local SOFT_DELETE_UNSEEN_BEFORE = "UPDATE product SET deleted = 1 WHERE seen_generation < ?"
 local DELETE_TAGS_OF = "DELETE FROM product_tag WHERE product_id = ?"
 local INSERT_TAG = "INSERT INTO product_tag (product_id, position, tag) VALUES (?, ?, ?)"
 local BY_ID = [[
 SELECT id, title, description, category, brand, price, discount_percentage, discounted_price, rating, stock, thumbnail
 FROM product WHERE id = ? AND deleted = 0]]
 local TAGS_OF = "SELECT tag FROM product_tag WHERE product_id = ? ORDER BY position"
+-- What each sort orders by, ascending, ahead of the id.
+local SORT_KEYS = {
+    ["price-asc"] = "discounted_price",
+    ["price-desc"] = "-discounted_price",
+    ["rating-desc"] = "-rating",
+}
+
+-- A page ordered by a key then id, starting after the row whose key and id are the cursor's key and `?1`:
+-- formatted with the key, the cursor's key and the key again.
 local SUMMARIES_AFTER = [[
 SELECT id, title, price, discounted_price, rating, thumbnail
-FROM product WHERE deleted = 0 AND (?1 IS NULL OR id > ?1)
+FROM product WHERE deleted = 0 AND (?1 IS NULL OR (%s, id) > (%s, ?1))
   AND (?3 IS NULL OR title LIKE ?3 ESCAPE '\' OR brand LIKE ?3 ESCAPE '\')
   AND (?4 IS NULL OR category = ?4)
   AND (?5 IS NULL OR discounted_price >= ?5)
   AND (?6 IS NULL OR discounted_price <= ?6)
-ORDER BY id LIMIT ?2]]
+ORDER BY %s, id LIMIT ?2]]
+
+--- A statement per sort. The cursor's key is read from its row, so a cursor that isn't a stored product's id
+-- compares as NULL and the page is empty; the id sort compares the cursor itself.
+local function prepare_summaries(db)
+    local statements = { id = db:prepare(SUMMARIES_AFTER:format("id", "?1", "id")) }
+    for sort, key in pairs(SORT_KEYS) do
+        local cursor_key = ("(SELECT %s FROM product WHERE id = ?1)"):format(key)
+        statements[sort] = db:prepare(SUMMARIES_AFTER:format(key, cursor_key, key))
+    end
+    return statements
+end
+
 local CATEGORIES = "SELECT DISTINCT category FROM product WHERE deleted = 0 ORDER BY category"
 local COUNTS = "SELECT count(*), count(*) FILTER (WHERE deleted = 1) FROM product"
 
@@ -59,11 +82,12 @@ function storage.open(path)
     end
     return setmetatable({
         upsert_product = db:prepare(UPSERT),
+        soft_delete_unseen_before = db:prepare(SOFT_DELETE_UNSEEN_BEFORE),
         delete_tags_of = db:prepare(DELETE_TAGS_OF),
         insert_tag = db:prepare(INSERT_TAG),
         by_id = db:prepare(BY_ID),
         tags_of = db:prepare(TAGS_OF),
-        summaries = db:prepare(SUMMARIES_AFTER),
+        summaries = prepare_summaries(db),
         distinct_categories = db:prepare(CATEGORIES),
         counts = db:prepare(COUNTS),
         db = db,
@@ -76,7 +100,7 @@ local function write(statement, ...)
     return statement:reset() == sqlite3.OK
 end
 
-local function upsert_one(self, item)
+local function upsert_one(self, item, generation)
     -- lua-cjson decodes a JSON null to `cjson.null`, a userdata no statement can bind.
     local brand = type(item.brand) == "string" and item.brand or nil
     local written = write(
@@ -91,7 +115,8 @@ local function upsert_one(self, item)
         product.discounted_price(item.price, item.discountPercentage),
         item.rating,
         item.stock,
-        item.thumbnail
+        item.thumbnail,
+        generation
     ) and write(self.delete_tags_of, item.id)
     for position, tag in ipairs(item.tags) do
         written = written and write(self.insert_tag, item.id, position - 1, tag)
@@ -99,20 +124,23 @@ local function upsert_one(self, item)
     return written
 end
 
-local function upsert_all(self, products)
+local function upsert_all(self, products, generation)
     for _, item in ipairs(products) do
-        if not upsert_one(self, item) then
+        if not upsert_one(self, item, generation) then
             return false
         end
     end
     return true
 end
 
---- Stores `products`, valid ones from a decoded page, by `id` in one transaction, replacing their tags.
--- Returns true, or nil and "storage-failed" with none of them stored.
-function storage:upsert(products)
+--- Stores `products`, valid ones from a decoded page, by `id` in one transaction, replacing their tags and
+-- marking each as seen by the walk of `generation`. A page that `ends_walk` also soft-deletes, in that
+-- transaction, every product the walk didn't see. Returns true, or nil and "storage-failed" with nothing changed.
+function storage:upsert(products, generation, ends_walk)
     self.db:exec("BEGIN")
-    if upsert_all(self, products) and self.db:exec("COMMIT") == sqlite3.OK then
+    local stored = upsert_all(self, products, generation)
+        and (not ends_walk or write(self.soft_delete_unseen_before, generation))
+    if stored and self.db:exec("COMMIT") == sqlite3.OK then
         return true
     end
     self.db:exec("ROLLBACK")
@@ -146,14 +174,17 @@ local function like_pattern(text)
     return "%" .. text:gsub("[\\%%_]", "\\%0") .. "%"
 end
 
---- The first `limit` products that aren't soft-deleted, that `filters` keeps, with an id above `cursor`, or from
--- the lowest id when it is nil, in id order: each one's summary columns by name; nil and "storage-failed" when
--- they can't be read. `filters` is `{ text, category, min_price, max_price }`, and a nil one keeps every product:
--- `text` is a substring of the title or brand, ignoring ASCII case, and the prices bound the discounted price,
--- inclusive.
-function storage:summaries_after(cursor, limit, filters)
+--- The first `limit` products that aren't soft-deleted and that `filters` keeps, in `sort` order, after the
+-- product with the id `cursor`, or from the first when it is nil: each one's summary columns by name; nil and
+-- "storage-failed" when they can't be read. `filters` is `{ text, category, min_price, max_price }`, and a nil
+-- one keeps every product: `text` is a substring of the title or brand, ignoring ASCII case, and the prices
+-- bound the discounted price, inclusive. `sort` is "id", "price-asc" or "price-desc" (by discounted price) or
+-- "rating-desc"; ties order by ascending id. Any other `sort` is the caller's error and raises: the contract has
+-- no result for it, and a bridge maps its own enum onto these names.
+function storage:summaries_after(cursor, limit, filters, sort)
     local summaries = {}
-    self.summaries:bind_values(
+    local statement = self.summaries[sort]
+    statement:bind_values(
         cursor,
         limit,
         filters.text and like_pattern(filters.text),
@@ -161,10 +192,10 @@ function storage:summaries_after(cursor, limit, filters)
         filters.min_price,
         filters.max_price
     )
-    while self.summaries:step() == sqlite3.ROW do
-        summaries[#summaries + 1] = self.summaries:get_named_values()
+    while statement:step() == sqlite3.ROW do
+        summaries[#summaries + 1] = statement:get_named_values()
     end
-    if self.summaries:reset() ~= sqlite3.OK then
+    if statement:reset() ~= sqlite3.OK then
         return nil, "storage-failed"
     end
     return summaries
