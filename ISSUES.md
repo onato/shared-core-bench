@@ -274,7 +274,8 @@ seven choices the drafts make.
 3. **Lua core** — remote paging (#610), decoding (#611), the store (#612), detail (#613), page by id
    (#614), search, filters and categories (#615), sort (#616), refresh with soft delete (#617).
 4. **Storage port in Lua**, batched and chatty (#618), and its failures as results (#619).
-5. **Boundary probes and the decode workload**, cjson and dkjson (#620).
+5. **Boundary probes and the decode workload** on lua-cjson (#620), then on vendored dkjson (#674,
+   over the size limit).
 6. **C bridge** — its llvm-cov gate (#621, owned) and a Lua state with the core loaded (#622).
 7. **The XCFramework** in a `SharedCoreLua` target, its SQLite kept private (#623).
 8. **Swift `LuaSharedCore`** — writes (#624), then reads and the contract suite through it (#625).
