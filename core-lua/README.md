@@ -92,5 +92,9 @@ statement's `reset` return the result code, and `prepare` returns nil.
 `storage_port.lua` gives a port `storage.lua`'s methods, so the core runs the same either way. It calls a port
 function without `self` (`port.upsert(rows, generation)`), as a host function registered from C is called. The
 specs' port is `spec/support/sqlite_port.lua`, over lsqlite3 with its own copy of the schema and SQL, as the
-app's ports have. No spec makes a port fail until #619, so that port has no failure path yet (no `nil, err`,
-no rollback), and the core doesn't read what a write returns inside the transaction.
+app's ports have.
+
+A port function that returns `nil` and a message, or raises, is `storage-failed` from the call that made it:
+`storage_port.lua` makes every port call through `pcall`. A failed write ends the transaction's block with
+`nil` and the message, and the port rolls back. `spec/storage_port_spec.lua`'s `failing_port` makes one
+function of the spec port fail from its nth call on, either way.

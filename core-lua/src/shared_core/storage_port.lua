@@ -2,7 +2,8 @@ local product = require("shared_core.product")
 
 --- The products in storage the host owns, reached through a port: a table of host functions that run the
 -- embedded schema and SQL (`SPEC.md` → Storage port). Each returns its value, or nil and a message.
---   transaction(block)                 runs `block` between begin and commit: true
+--   transaction(block)                 runs `block` between begin and commit: true. When `block` returns nil
+--                                      and a message, or the commit fails, it rolls back and returns them
 --   upsert(rows, generation)           writes the rows, each as seen by the walk of `generation`: true
 --   upsert_one(row, generation)        writes one row so: true
 --   mark_missing_deleted(generation)   soft-deletes every product that walk didn't see: true
@@ -41,30 +42,63 @@ local function row_of(item)
     }
 end
 
---- As `storage:upsert`, in one transaction of the port's.
+--- What `port_function` returns for the arguments, or nil and a message when it raises instead: a failure is
+-- a result to the core (`SPEC.md` → Storage port), whatever the host function does.
+local function call(port_function, ...)
+    local returned, value, problem = pcall(port_function, ...)
+    if not returned then
+        return nil, tostring(value)
+    end
+    return value, problem
+end
+
+--- As `storage:upsert`, in one transaction of the port's, which rolls back when a write in it fails.
 function storage_port:upsert(products, generation, ends_walk)
     local rows = {}
     for index, item in ipairs(products) do
         rows[index] = row_of(item)
     end
     local port = self.port
-    return port.transaction(function()
+    local stored = call(port.transaction, function()
         if self.chatty then
             for _, row in ipairs(rows) do
-                port.upsert_one(row, generation)
+                local written, problem = call(port.upsert_one, row, generation)
+                if not written then
+                    return nil, problem
+                end
             end
         else
-            port.upsert(rows, generation)
+            local written, problem = call(port.upsert, rows, generation)
+            if not written then
+                return nil, problem
+            end
         end
         if ends_walk then
-            port.mark_missing_deleted(generation)
+            return call(port.mark_missing_deleted, generation)
         end
         return true
     end)
+    if not stored then
+        return nil, "storage-failed"
+    end
+    return true
+end
+
+--- A read's value as `call` returns it, or nil and "storage-failed" when it has none.
+local function read(value)
+    if value == nil then
+        return nil, "storage-failed"
+    end
+    return value
 end
 
 function storage_port:get(id)
-    return self.port.get(id)
+    local found, problem = call(self.port.get, id)
+    -- No product is nil too, but comes without a message.
+    if found == nil and problem then
+        return nil, "storage-failed"
+    end
+    return found
 end
 
 function storage_port:summaries_after(cursor, limit, filters, sort)
@@ -75,15 +109,15 @@ function storage_port:summaries_after(cursor, limit, filters, sort)
         max_price = filters.max_price,
         sort = sort,
     }
-    return self.port.query(query, cursor, limit)
+    return read(call(self.port.query, query, cursor, limit))
 end
 
 function storage_port:categories()
-    return self.port.categories()
+    return read(call(self.port.categories))
 end
 
 function storage_port:stats()
-    return self.port.stats()
+    return read(call(self.port.stats))
 end
 
 return storage_port
