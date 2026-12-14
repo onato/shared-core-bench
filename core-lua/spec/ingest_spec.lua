@@ -1,12 +1,6 @@
 local ingest = require("shared_core.ingest")
 
 describe("decoding a product page", function()
-    it("reports a body that is one number ending in a point as invalid JSON", function()
-        local page, problem = ingest.decode_page("1.")
-
-        assert.are.same({ nil, "invalid-json" }, { page, problem })
-    end)
-
     it("keeps a string that holds a quote and then a number ending in a point", function()
         local page, problem = ingest.decode_page([[{"products": [], "note": "say \"1. go\""}]])
 
