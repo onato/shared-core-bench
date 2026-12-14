@@ -27,4 +27,5 @@ coverage-exclusions @onato
 /core-kmp/build.gradle.kts @onato
 /scripts/coverage_ios.py @onato
 /scripts/coverage_lua.py @onato
+/scripts/coverage_llvm.py @onato
 /core-lua/.luacov @onato
