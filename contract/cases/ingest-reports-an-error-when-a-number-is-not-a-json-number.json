@@ -17,6 +17,15 @@
         "body": "{\"products\": [], \"total\": 0x28}"
       },
       "expect": { "error": "invalid-json" }
+    },
+    {
+      "step": "ingest",
+      "args": {
+        "requestId": 1,
+        "status": 200,
+        "body": "{\"products\": [{\"id\": 01}]}"
+      },
+      "expect": { "error": "invalid-json" }
     }
   ]
 }
