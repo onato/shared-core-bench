@@ -76,7 +76,11 @@ return function()
 
     function port.transaction(block)
         db:exec("BEGIN")
-        block()
+        local done, problem = block()
+        if not done then
+            db:exec("ROLLBACK")
+            return nil, problem
+        end
         db:exec("COMMIT")
         return true
     end
