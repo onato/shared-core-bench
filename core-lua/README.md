@@ -5,9 +5,11 @@ and `make coverage` runs luacov with a 100% line gate.
 
 ## The rocks live in `lua_modules`, built for Lua 5.4
 
-`make lua-rocks` (part of `make bootstrap`) installs the rocks `shared-core-dev-1.rockspec` pins into
-`core-lua/lua_modules`, which is gitignored. Run the tools from there (`lua_modules/bin/busted`), as
-the Makefile does: each wrapper names the Lua 5.4 interpreter it was installed for.
+`make lua-rocks` installs the rocks `shared-core-dev-1.rockspec` pins into `core-lua/lua_modules`,
+which is gitignored. The test, lint and coverage targets run it first when the tree is missing or
+older than the rockspec, so a fresh worktree needs no setup beyond `make bootstrap`'s Lua 5.4 and
+luarocks. Run the tools from there (`lua_modules/bin/busted`), as the Makefile does: each wrapper
+names the Lua 5.4 interpreter it was installed for.
 
 Never the default `lua` or a bare `luarocks`. Homebrew's `lua` is 5.5 and its `luarocks` targets
 that; `lua@5.4` is keg-only, so the Makefile points luarocks at the keg. It also passes
