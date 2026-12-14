@@ -49,7 +49,7 @@ local function lua_contract_core()
             category = asked.category,
             min_price = asked.minPrice,
             max_price = asked.maxPrice,
-        })
+        }, asked.sort)
         if page.error then
             return page
         end
