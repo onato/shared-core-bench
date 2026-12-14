@@ -41,3 +41,13 @@ The pinned lua-cjson reads `3` and `3.0` alike as the float `3.0`, and has no op
 integers, so `math.type` can't tell an integer field from a whole-number float. `product.lua` takes
 any number with an integer value (`math.tointeger`) as an `id` or `stock`; #651 is where `3.0` gets
 rejected. It decodes JSON `null` to `cjson.null`, a userdata, never `nil`.
+
+## Storage: the schema grows with the issues, and how a spec makes it fail
+
+`storage.lua` translates core-rust's schema and SQL, but a column arrives with the issue that gives it a
+value: `discounted_price` with `detail` (#613), `seen_generation` with `refresh` (#617).
+
+`spec/storage_spec.lua` fails a write with a trigger another connection creates (`RAISE(ABORT)` on one `id`,
+so the rows before it are written first), and a commit with another connection's open read transaction:
+its shared lock lets the ingest write but not commit. lsqlite3 raises nothing on either: `exec` and a
+statement's `reset` return the result code, and `prepare` returns nil.

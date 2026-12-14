@@ -1,6 +1,7 @@
 local ingest = require("shared_core.ingest")
 local product = require("shared_core.product")
 local remote_paging = require("shared_core.remote_paging")
+local storage = require("shared_core.storage")
 
 local shared_core = {}
 
@@ -11,9 +12,14 @@ function shared_core.version()
     return "dev-1"
 end
 
---- A core over the API at `config.base_url`, fetched `config.page_size` products at a time.
-function shared_core.new(config)
-    return setmetatable({ paging = remote_paging.new(config.base_url, config.page_size) }, Core)
+--- A core storing products in the SQLite database at `path`, over the API at `config.base_url`, fetched
+-- `config.page_size` products at a time; nil and "open-failed" when the database can't be opened.
+function shared_core.open_core(path, config)
+    local opened = storage.open(path)
+    if not opened then
+        return nil, "open-failed"
+    end
+    return setmetatable({ paging = remote_paging.new(config.base_url, config.page_size), storage = opened }, Core)
 end
 
 --- The request the host should make next: `{ request_id, url }`.
@@ -21,20 +27,35 @@ function Core:next_fetch()
     return self.paging:next()
 end
 
---- Takes the response to the pending request: `{ accepted, rejected }`.
-function Core:ingest(_, _, body)
+--- Takes the response to the pending request, storing its valid products: `{ accepted, rejected }`.
+function Core:ingest(request_id, status, body)
+    if not self.paging:is_pending(request_id) then
+        return { error = "unknown-request" }
+    end
+    if status < 200 or status >= 300 then
+        return { error = "http-status", status = status }
+    end
     local page, problem = ingest.decode_page(body)
     if not page then
         return { error = problem }
     end
-    local accepted = 0
+    local valid = {}
     for _, item in ipairs(page.products) do
         if product.is_valid(item) then
-            accepted = accepted + 1
+            valid[#valid + 1] = item
         end
     end
+    local stored, failure = self.storage:upsert(valid)
+    if not stored then
+        return { error = failure }
+    end
     self.paging:advance(page.total)
-    return { accepted = accepted, rejected = #page.products - accepted }
+    return { accepted = #valid, rejected = #page.products - #valid }
+end
+
+--- `{ product_count, deleted_count }`: the products stored, and how many of them are soft-deleted.
+function Core:stats()
+    return self.storage:stats()
 end
 
 return shared_core

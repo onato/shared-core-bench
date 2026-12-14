@@ -34,7 +34,7 @@ local function ingest_valid_product_and(variants)
     for _, variant in ipairs(variants) do
         products[#products + 1] = product_with(variant[1], variant[2])
     end
-    local core = shared_core.new({ base_url = "https://dummyjson.com/products", page_size = 20 })
+    local core = shared_core.open_core(":memory:", { base_url = "https://dummyjson.com/products", page_size = 20 })
     return core:ingest(1, 200, '{"products": [' .. table.concat(products, ", ") .. "]}")
 end
 

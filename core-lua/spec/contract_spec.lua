@@ -2,11 +2,12 @@ local runner = require("spec.contract.runner")
 local shared_core = require("shared_core")
 
 local NOT_IMPLEMENTED = { error = "not-implemented" }
+local CONFIG = { base_url = "https://dummyjson.com/products", page_size = 20 }
 
 --- Maps the contract's JSON onto the Lua core: the twin of core-rust's `RustContractCore`.
 -- A step the core doesn't have yet answers `not-implemented`, so its pending cases fail without aborting the run.
 local function lua_contract_core()
-    local core = shared_core.new({ base_url = "https://dummyjson.com/products", page_size = 20 })
+    local core = shared_core.open_core(":memory:", CONFIG)
     local steps = {}
 
     function steps.ingest(_, args)
@@ -16,6 +17,11 @@ local function lua_contract_core()
     function steps.nextFetch()
         local request = core:next_fetch()
         return request and { requestId = request.request_id, url = request.url } or runner.null
+    end
+
+    function steps.stats()
+        local stats = core:stats()
+        return { productCount = stats.product_count, deletedCount = stats.deleted_count }
     end
 
     return setmetatable(steps, {
@@ -29,8 +35,9 @@ end
 
 describe("the Lua core", function()
     it("passes every contract case but the pending ones", function()
-        local failures = runner.run_all("../contract/cases", "contract-pending", function()
-            return NOT_IMPLEMENTED
+        local failures = runner.run_all("../contract/cases", "contract-pending", function(path)
+            local _, problem = shared_core.open_core(path, CONFIG)
+            return { error = problem }
         end, lua_contract_core)
 
         assert.are.equal(nil, failures)
