@@ -42,10 +42,32 @@ internal fun decodePage(body: ByteArray): PageDecoding {
 
 private fun parseOrNull(body: ByteArray): JsonElement? =
     try {
-        Json.parseToJsonElement(body.decodeToString())
+        Json.parseToJsonElement(body.decodeToString()).takeIf(::hasOnlyJsonLiterals)
     } catch (_: SerializationException) {
         null
     }
+
+private val JSON_KEYWORDS = setOf("true", "false", "null")
+private val JSON_NUMBER = Regex("""-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?""")
+
+/**
+ * `parseToJsonElement` takes any unquoted token as a literal, so `NaN` and `0x28` parse.
+ * A work list, not recursion: the parser returns trees nested deeper than the stack is.
+ */
+private fun hasOnlyJsonLiterals(root: JsonElement): Boolean {
+    val pending = ArrayDeque(listOf(root))
+    while (pending.isNotEmpty()) {
+        when (val element = pending.removeLast()) {
+            is JsonObject -> pending.addAll(element.values)
+            is JsonArray -> pending.addAll(element)
+            is JsonPrimitive -> if (!isJsonLiteral(element)) return false
+        }
+    }
+    return true
+}
+
+private fun isJsonLiteral(primitive: JsonPrimitive): Boolean =
+    primitive.isString || primitive.content in JSON_KEYWORDS || JSON_NUMBER.matches(primitive.content)
 
 private fun decodeProducts(
     products: JsonArray,
