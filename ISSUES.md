@@ -279,9 +279,10 @@ seven choices the drafts make.
     `make bench PLATFORM=ios CORE=lua|all` (#632).
 11. **Checkpoint** with the Lua verdict on iOS (#633).
 
-#327, the recorded bench run, waits for the owner's ruling at M5's checkpoint: the owner ruled that
-the benchmarks run once, on a quiet host, after every OS × core build. Until then a checkpoint's
-table is a smoke run.
+#327, the recorded bench run, waits for Lua: at M5's checkpoint the owner ruled that one run covers
+all six OS × core combinations, on a quiet host, rather than KMP and Rust now and Lua later. It is
+blocked by M6's checkpoint (#633), which re-points it to M7's checkpoint when it files that issue.
+Until the run, a checkpoint's table is a smoke run.
 
 ---
 
