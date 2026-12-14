@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {
+      "step": "ingest",
+      "args": {
+        "requestId": 1,
+        "status": 200,
+        "body": "NaN"
+      },
+      "expect": { "error": "invalid-json" }
+    },
+    {
+      "step": "ingest",
+      "args": {
+        "requestId": 1,
+        "status": 200,
+        "body": "{\"products\": [], \"total\": 0x28}"
+      },
+      "expect": { "error": "invalid-json" }
+    }
+  ]
+}
