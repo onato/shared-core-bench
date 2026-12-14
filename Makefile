@@ -102,19 +102,25 @@ coverage-rust:
 # --deps-mode one: a rock in the system tree would otherwise satisfy a pin and be left out of lua_modules.
 LUAROCKS = luarocks --lua-version 5.4 $(if $(IS_MACOS),--lua-dir "$$(brew --prefix lua@5.4)" )--tree lua_modules
 
-lua-rocks: ## Install the rockspec's pinned rocks into core-lua/lua_modules
+# lua_modules is gitignored, so a fresh worktree has none, and a tree that predates a new pin lacks its rock.
+LUA_ROCKS_STAMP := core-lua/lua_modules/.installed
+
+lua-rocks: $(LUA_ROCKS_STAMP) ## Install the rockspec's pinned rocks into core-lua/lua_modules
+
+$(LUA_ROCKS_STAMP): core-lua/shared-core-dev-1.rockspec
 	cd core-lua && $(LUAROCKS) install --deps-mode one --only-deps shared-core-dev-1.rockspec
+	touch $@
 
 # lua_modules/bin's wrappers name the Lua 5.4 that lua-rocks installed them for.
-test-lua:
+test-lua: $(LUA_ROCKS_STAMP)
 	cd core-lua && lua_modules/bin/busted
 
-lint-lua:
+lint-lua: $(LUA_ROCKS_STAMP)
 	cd core-lua && lua_modules/bin/luacheck src $(LUACHECK_FLAGS)
 	cd core-lua && lua_modules/bin/luacheck spec $(LUACHECK_SPEC_FLAGS)
 
 # luacov adds to the stats an earlier run left, so a line only that run reached would still count.
-coverage-lua:
+coverage-lua: $(LUA_ROCKS_STAMP)
 	cd core-lua && rm -f luacov.stats.out && lua_modules/bin/busted --coverage
 	cd core-lua && lua_modules/bin/luacov
 	uv run python scripts/coverage_lua.py core-lua/luacov.report.out $(LUA_COVERAGE_FLAGS)
