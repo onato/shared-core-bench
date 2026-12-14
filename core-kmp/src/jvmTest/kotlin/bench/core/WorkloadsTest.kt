@@ -18,4 +18,12 @@ class WorkloadsTest {
     fun decodeReportsABodyThatIsNotJson() {
         assertEquals(IngestResult.InvalidJson, Workloads.decode("not json".encodeToByteArray()))
     }
+
+    @Test
+    fun decodeReportsADeeplyNestedBodyAsAResult() {
+        val depth = 100_000
+        val body = """{"a":""".repeat(depth) + "1" + "}".repeat(depth)
+
+        assertEquals(IngestResult.NotAProductPage, Workloads.decode(body.encodeToByteArray()))
+    }
 }

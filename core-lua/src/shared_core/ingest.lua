@@ -2,6 +2,8 @@ local cjson = require("cjson.safe").new()
 
 -- Marks decoded arrays, which are otherwise tables like objects: `[]` and `{}` both decode to `{}`.
 cjson.decode_array_with_array_mt(true)
+-- lua-cjson otherwise reads `NaN`, `Infinity` and hex as numbers, which JSON has none of.
+cjson.decode_invalid_numbers(false)
 
 local ingest = {}
 
