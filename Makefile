@@ -141,7 +141,7 @@ ios_missing_cases = xcrun xcresulttool get test-results tests --path $(1) \
 
 # The SharedCoreBench scheme leaves the UI test and benchmark schemes out, so test-ios's builds of them are the
 # only check that they compile; Debug links the framework ios-framework just built instead of a Release one.
-test-ios: ## iOS app unit tests on SIM_UDID
+test-ios: ## iOS app unit tests on SIM_UDID; ONLY=<Target>/<Suite>[/<test>] runs just that one
 	@test -n "$(SIM_UDID)" || { echo "test-ios: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
 	$(MAKE) rust-xcframework
@@ -149,6 +149,7 @@ test-ios: ## iOS app unit tests on SIM_UDID
 	rm -rf $(IOS_TESTS).xcresult
 	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBench \
 		-destination id=$(SIM_UDID) -resultBundlePath $(IOS_TESTS).xcresult \
+		$(if $(ONLY),'-only-testing:$(ONLY)') \
 		|| { $(call ios_failures,$(IOS_TESTS).xcresult); exit 1; }
 	$(call ios_missing_cases,$(IOS_TESTS).xcresult)
 	xcodebuild build-for-testing -quiet -project ios/SharedCoreBench.xcodeproj -scheme BenchTests \

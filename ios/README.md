@@ -19,6 +19,15 @@ make test-ios SIM_UDID=$SIM_UDID
 simpool release $SIM_UDID
 ```
 
+A red step may run one suite or one test (`CLAUDE.md` → TDD and Tidy First):
+
+```bash
+make test-ios SIM_UDID=$SIM_UDID ONLY=SharedCoreBenchTests/SettingsTests
+```
+
+`ONLY=<Target>/<Suite>/<test>()` narrows it to one test. Such a run can skip building the app target and so miss
+a compile error there (#370, #401; Testing traps, below), so every green step is the whole `make test-ios`.
+
 The app links core-kmp as `SharedCore.xcframework`, which `make test-ios` builds first through
 `make ios-framework` (`CONFIG=Release` for benchmarks). SKIE shapes its Swift API: sealed results
 switch with `onEnum(of:)`, and a Kotlin property named `description` reads as `description_`, since
