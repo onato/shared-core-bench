@@ -1,5 +1,5 @@
 .PHONY: help bootstrap test lint coverage test-core test-scripts lint-scripts coverage-scripts \
-	check-changed test-kmp lint-kmp coverage-kmp test-rust lint-rust coverage-rust lua-rocks test-lua lint-lua coverage-lua ios-framework rust-xcframework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
+	check-changed test-kmp lint-kmp coverage-kmp test-rust lint-rust coverage-rust lua-rocks test-lua test-lua-bridge lint-lua coverage-lua coverage-lua-bridge ios-framework rust-xcframework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
 
 # uv would warn about, then ignore, a VIRTUAL_ENV inherited from another checkout's shell.
 unexport VIRTUAL_ENV
@@ -112,18 +112,54 @@ $(LUA_ROCKS_STAMP): core-lua/shared-core-dev-1.rockspec
 	touch $@
 
 # lua_modules/bin's wrappers name the Lua 5.4 that lua-rocks installed them for.
-test-lua: $(LUA_ROCKS_STAMP)
+test-lua: $(LUA_ROCKS_STAMP) test-lua-bridge
 	cd core-lua && lua_modules/bin/busted
+
+BRIDGE := core-lua/bridge
+IN_BRIDGE_BUILD := cd $(BRIDGE)/build &&
+BRIDGE_CC := clang $(LUA_BRIDGE_WARNING_FLAGS) -fprofile-instr-generate
+
+VENDOR := core-lua/vendor
+VENDOR_LIB := $(VENDOR)/build/libvendor.a
+BRIDGE_INCLUDES := -I.. -I../../vendor/lua
+
+# Lua, lua-cjson and lsqlite3 over its SQLite, as upstream wrote them: built without the bridge's warning flags
+# and without coverage. LUA_USE_POSIX keeps Lua off tmpnam, which the linker warns about on Linux.
+VENDOR_SOURCES := $(wildcard $(VENDOR)/*/*.c $(VENDOR)/*/*.h)
+
+$(VENDOR_LIB): $(VENDOR_SOURCES)
+	rm -rf $(VENDOR)/build && mkdir $(VENDOR)/build
+	cd $(VENDOR)/build && clang -DLUA_USE_POSIX -I../lua -c ../*/*.c
+	cd $(VENDOR)/build && ar rcs libvendor.a *.o
+
+# Only the bridge's own sources carry coverage mapping, so llvm-cov measures them and not their tests.
+# A stale object would link a source that has since been deleted, so the build starts empty.
+# The tests' arguments: the rockspec, the core's directory, and the directory of cores that fail to load.
+test-lua-bridge: $(VENDOR_LIB)
+	rm -rf $(BRIDGE)/build && mkdir $(BRIDGE)/build
+	$(IN_BRIDGE_BUILD) $(BRIDGE_CC) -fcoverage-mapping $(BRIDGE_INCLUDES) -c ../*.c
+	$(IN_BRIDGE_BUILD) $(BRIDGE_CC) $(BRIDGE_INCLUDES) *.o ../tests/*.c ../../vendor/build/libvendor.a -lm -lpthread -ldl -o tests
+	$(IN_BRIDGE_BUILD) LLVM_PROFILE_FILE=tests.profraw ./tests ../../shared-core-dev-1.rockspec ../../src ../tests/cores
 
 lint-lua: $(LUA_ROCKS_STAMP)
 	cd core-lua && lua_modules/bin/luacheck src $(LUACHECK_FLAGS)
 	cd core-lua && lua_modules/bin/luacheck spec $(LUACHECK_SPEC_FLAGS)
 
 # luacov adds to the stats an earlier run left, so a line only that run reached would still count.
-coverage-lua: $(LUA_ROCKS_STAMP)
+coverage-lua: $(LUA_ROCKS_STAMP) coverage-lua-bridge
 	cd core-lua && rm -f luacov.stats.out && lua_modules/bin/busted --coverage
 	cd core-lua && lua_modules/bin/luacov
 	uv run python scripts/coverage_lua.py core-lua/luacov.report.out $(LUA_COVERAGE_FLAGS)
+
+# The profile's format is the compiler's own, so its tools come from the clang that built the tests.
+LLVM_TOOL = $$(clang -print-prog-name=llvm-$(1))
+BRIDGE_PROFILE := -instr-profile=tests.profdata
+
+coverage-lua-bridge: test-lua-bridge
+	$(IN_BRIDGE_BUILD) $(call LLVM_TOOL,profdata) merge tests.profraw -o tests.profdata
+	$(IN_BRIDGE_BUILD) $(call LLVM_TOOL,cov) report tests $(BRIDGE_PROFILE)
+	$(IN_BRIDGE_BUILD) $(call LLVM_TOOL,cov) export tests $(BRIDGE_PROFILE) -summary-only > coverage.json
+	uv run python scripts/coverage_llvm.py $(BRIDGE)/build/coverage.json $(LUA_BRIDGE_COVERAGE_FLAGS)
 
 # Only a device runs the benchmark's androidTest sources, uitest and macrobenchmark, so compiling them here is the only
 # check that they still build.

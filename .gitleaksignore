@@ -1,0 +1,5 @@
+# The SQLite amalgamation's own identifiers (sqlite3_api->…heap_limit64, FTS5_AVERAGES_ROWID), not keys.
+84506a1206690177165b071f4e65394bc1e77bd8:core-lua/vendor/lsqlite3/sqlite3.c:generic-api-key:142620
+84506a1206690177165b071f4e65394bc1e77bd8:core-lua/vendor/lsqlite3/sqlite3.c:generic-api-key:142776
+84506a1206690177165b071f4e65394bc1e77bd8:core-lua/vendor/lsqlite3/sqlite3.c:generic-api-key:142868
+84506a1206690177165b071f4e65394bc1e77bd8:core-lua/vendor/lsqlite3/sqlite3.c:generic-api-key:258814

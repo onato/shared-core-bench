@@ -9,3 +9,5 @@ IOS_COVERAGE_FLAGS := --exclusions ios/coverage-exclusions
 LUACHECK_FLAGS := --no-config --std lua54
 LUACHECK_SPEC_FLAGS := --no-config --std lua54+busted
 LUA_COVERAGE_FLAGS := --fail-under-lines 100
+LUA_BRIDGE_COVERAGE_FLAGS := --fail-under-lines 100
+LUA_BRIDGE_WARNING_FLAGS := -Wall -Wextra -Werror

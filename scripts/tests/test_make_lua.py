@@ -8,13 +8,28 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 ROCKS = "luarocks --lua-version 5.4 --tree lua_modules"
+BRIDGE = "core-lua/bridge"
+IN_BUILD = f"cd {BRIDGE}/build &&"
+PROFILED = "-Wall -Wextra -Werror -fprofile-instr-generate"
+INCLUDES = "-I.. -I../../vendor/lua"
+BRIDGE_TESTS = [
+    f"rm -rf {BRIDGE}/build && mkdir {BRIDGE}/build",
+    f"{IN_BUILD} clang {PROFILED} -fcoverage-mapping {INCLUDES} -c ../*.c",
+    f"{IN_BUILD} clang {PROFILED} {INCLUDES} *.o ../tests/*.c ../../vendor/build/libvendor.a"
+    " -lm -lpthread -ldl -o tests",
+    f"{IN_BUILD} LLVM_PROFILE_FILE=tests.profraw ./tests ../../shared-core-dev-1.rockspec"
+    " ../../src ../tests/cores",
+]
 
 
-def lua_commands(*targets, stamp, is_macos=""):
+def lua_commands(*targets, stamp, is_macos="", bridge=False):
     dry_run = ["make", "--no-print-directory", "-n", *targets, f"IS_MACOS={is_macos}"]
-    dry_run.append(f"LUA_ROCKS_STAMP={stamp}")
+    # The Makefile stands in for the vendored library: it exists, and with no sources it is never
+    # out of date, so a dry run prints the same whether or not the library has been built.
+    dry_run += [f"LUA_ROCKS_STAMP={stamp}", "VENDOR_LIB=Makefile", "VENDOR_SOURCES="]
     run = subprocess.run(dry_run, cwd=ROOT, capture_output=True, text=True, check=True)
-    return [line for line in run.stdout.splitlines() if "core-lua" in line or "touch" in line]
+    lines = [line for line in run.stdout.splitlines() if "core-lua" in line or "touch" in line]
+    return [line for line in lines if (BRIDGE in line) == bridge]
 
 
 @pytest.fixture
@@ -101,4 +116,22 @@ def test_coverage_first_installs_the_rocks_a_fresh_worktree_lacks(missing):
         "cd core-lua && rm -f luacov.stats.out && lua_modules/bin/busted --coverage",
         "cd core-lua && lua_modules/bin/luacov",
         "uv run python scripts/coverage_lua.py core-lua/luacov.report.out --fail-under-lines 100",
+    ]
+
+
+def test_the_lua_core_tests_build_the_bridge_for_coverage_and_run_its_c_tests(installed):
+    assert lua_commands("test-core", "CORE=lua", stamp=installed, bridge=True) == BRIDGE_TESTS
+
+
+def test_coverage_runs_llvm_cov_on_the_bridge_and_fails_below_every_line_covered(installed):
+    profile = "-instr-profile=tests.profdata"
+
+    assert lua_commands("coverage", stamp=installed, bridge=True) == [
+        *BRIDGE_TESTS,
+        f"{IN_BUILD} $(clang -print-prog-name=llvm-profdata) merge tests.profraw -o tests.profdata",
+        f"{IN_BUILD} $(clang -print-prog-name=llvm-cov) report tests {profile}",
+        f"{IN_BUILD} $(clang -print-prog-name=llvm-cov) export tests {profile} -summary-only"
+        " > coverage.json",
+        f"uv run python scripts/coverage_llvm.py {BRIDGE}/build/coverage.json"
+        " --fail-under-lines 100",
     ]

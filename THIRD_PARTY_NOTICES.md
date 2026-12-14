@@ -11,6 +11,10 @@ but the last section are under the MIT License, with the permission notice below
   [AvdLee/Swift-Testing-Agent-Skill](https://github.com/AvdLee/Swift-Testing-Agent-Skill):
   Copyright (c) 2026 Antoine van der Lee
 - [leonardomso/rust-skills](https://github.com/leonardomso/rust-skills): Copyright (c) 2025 Leonardo Maldonado
+- [Lua](https://www.lua.org/) 5.4.9: Copyright (C) 1994-2026 Lua.org, PUC-Rio
+- [openresty/lua-cjson](https://github.com/openresty/lua-cjson) 2.1.0.10: Copyright (c) 2010-2012 Mark Pulford
+- [lsqlite3](https://lua.sqlite.org/) 0.9.7: Copyright (C) 2002-2016 Tiago Dionizio, Doug Currie. The
+  [SQLite](https://www.sqlite.org/copyright.html) 3.53.0 amalgamation it bundles is in the public domain.
 
 ```
 Permission is hereby granted, free of charge, to any person obtaining a copy
