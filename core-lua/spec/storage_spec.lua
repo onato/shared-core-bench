@@ -111,6 +111,32 @@ describe("page", function()
     end)
 end)
 
+describe("a page's search text", function()
+    local function titles_matching(text, ...)
+        local core = shared_core.open_core(":memory:", CONFIG)
+        local products = {}
+        for id, title in ipairs({ ... }) do
+            products[id] = product(id):gsub("Essence Mascara", function()
+                return title
+            end)
+        end
+        core:ingest(1, 200, ('{"products": [%s]}'):format(table.concat(products, ", ")))
+        local titles = {}
+        for index, item in ipairs(core:page(nil, 20, { text = text }).items) do
+            titles[index] = item.title
+        end
+        return titles
+    end
+
+    it("matches an underscore only as a literal underscore", function()
+        assert.are.same({ "snake_case" }, titles_matching("e_c", "snake_case", "snakeXcase"))
+    end)
+
+    it("matches a backslash only as a literal backslash", function()
+        assert.are.same({ [[a\b]] }, titles_matching([[a\b]], [[a\\b]], "ab"))
+    end)
+end)
+
 describe("categories", function()
     it("is storage-failed when the products can't be read", function()
         local db_path = os.tmpname()
