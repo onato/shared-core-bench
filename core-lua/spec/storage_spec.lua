@@ -96,6 +96,21 @@ describe("detail", function()
     end)
 end)
 
+describe("page", function()
+    it("is storage-failed when the products can't be read", function()
+        local db_path = os.tmpname()
+        local core = shared_core.open_core(db_path, CONFIG)
+        local other = sqlite3.open(db_path)
+        other:exec("DROP TABLE product")
+        other:close()
+
+        local page = core:page(nil, 20)
+        os.remove(db_path)
+
+        assert.are.same({ error = "storage-failed" }, page)
+    end)
+end)
+
 describe("an ingest", function()
     it("stores a product whose brand is null", function()
         local core = shared_core.open_core(":memory:", CONFIG)

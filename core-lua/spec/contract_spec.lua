@@ -42,6 +42,25 @@ local function lua_contract_core()
         }
     end
 
+    function steps.page(_, args)
+        local page = core:page(args.cursor ~= runner.null and args.cursor or nil, args.size)
+        if page.error then
+            return page
+        end
+        local items = {}
+        for index, item in ipairs(page.items) do
+            items[index] = {
+                id = item.id,
+                title = item.title,
+                price = item.price,
+                discountedPrice = item.discounted_price,
+                rating = item.rating,
+                thumbnail = item.thumbnail,
+            }
+        end
+        return { items = items, nextCursor = page.next_cursor or runner.null }
+    end
+
     function steps.stats()
         local stats = core:stats()
         return { productCount = stats.product_count, deletedCount = stats.deleted_count }
