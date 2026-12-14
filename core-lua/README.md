@@ -58,5 +58,5 @@ rejected.
 ## A spec compares a call that returns nothing through a local
 
 `assert.are.equal(nil, f())` errors with "the 'equals' function requires a minimum of 2 arguments"
-when `f` returns no value, as `run_case` and `run_all` do on a pass: the call adds no argument.
-Assign the result to a local and compare that, as `spec/contract_spec.lua` does.
+when `f` returns no value, as `run_case` does on a pass: the call adds no argument.
+Assign the result to a local and compare that, as `spec/contract/runner_spec.lua` does.
