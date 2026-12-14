@@ -72,5 +72,8 @@ Parts of the agent instructions are adapted from MIT-licensed work. The notices 
 - **`.claude/skills/kotlin-*`, `compose-*`:** nine skills vendored unchanged from Chris Banes'
   [skills](https://github.com/chrisbanes/skills) (commit 01b92ce), under the Apache License
   2.0. His `gradle-run` skill, which they link to, isn't vendored.
+- **`core-lua/vendor/dkjson`:** vendored unchanged from David Heiko Kolf's
+  [dkjson](https://dkolf.de/dkjson-lua/) (2.11), the pure-Lua JSON module the Lua core's second
+  decode workload measures.
 
 Each vendored folder's `SOURCE.md` names its upstream and how to update it.

@@ -80,6 +80,23 @@ rejected.
   sets `decode_invalid_numbers(false)`, as `ingest.lua` does.
 - `cjson.safe` returns `nil` and a message for a body that isn't JSON. Plain `cjson` raises.
 
+## dkjson is vendored, and the specs load that copy
+
+`vendor/dkjson/dkjson.lua` is the file the framework will ship for `workloads.decode_dkjson`, so `.busted`'s
+`lpath` puts it ahead of the rock in `lua_modules`: the contract runner's `require("dkjson")` gets it too. Keep
+the rockspec's pin on the vendored version. luacov and luacheck read `src/` and `spec/`, so neither sees it.
+
+What it does differently from lua-cjson:
+
+- An array carries the metatable passed as `decode`'s fifth argument, or by default a fresh one whose
+  `__jsontype` is `"array"`. `decode_dkjson` passes `cjson.array_mt`, the mark `product.is_valid` looks for.
+- `3` decodes as an integer and `3.0` as a float. JSON `null` decodes to `nil`, or to the third argument.
+- A body that isn't JSON answers `nil`, a position and a message. A body of `null` answers `nil` and a
+  position alone, so test the message, not the value.
+- It stops at the end of the first value and is looser inside one: `{"products": []} junk`, a trailing comma
+  (`[1,]`) and a bare decimal point (`1.`) all decode. `decode_dkjson` counts those pages where `decode`
+  answers `invalid-json`; no benchmark page has any of them.
+
 ## A spec compares a call that returns nothing through a local
 
 `assert.are.equal(nil, f())` errors with "the 'equals' function requires a minimum of 2 arguments"

@@ -1,3 +1,4 @@
 return {
-    default = { lpath = "src/?.lua;src/?/init.lua" },
+    -- dkjson resolves to the vendored copy, ahead of the rock in lua_modules.
+    default = { lpath = "src/?.lua;src/?/init.lua;vendor/dkjson/?.lua" },
 }

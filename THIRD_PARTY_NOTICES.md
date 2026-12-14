@@ -11,6 +11,7 @@ but the last section are under the MIT License, with the permission notice below
   [AvdLee/Swift-Testing-Agent-Skill](https://github.com/AvdLee/Swift-Testing-Agent-Skill):
   Copyright (c) 2026 Antoine van der Lee
 - [leonardomso/rust-skills](https://github.com/leonardomso/rust-skills): Copyright (c) 2025 Leonardo Maldonado
+- [dkjson](https://dkolf.de/dkjson-lua/): Copyright (C) 2010-2026 David Heiko Kolf
 
 ```
 Permission is hereby granted, free of charge, to any person obtaining a copy
