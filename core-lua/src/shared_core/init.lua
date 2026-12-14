@@ -55,7 +55,8 @@ end
 
 --- `{ product_count, deleted_count }`: the products stored, and how many of them are soft-deleted.
 function Core:stats()
-    return self.storage:stats()
+    local stats, failure = self.storage:stats()
+    return stats or { error = failure }
 end
 
 return shared_core

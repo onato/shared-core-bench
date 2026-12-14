@@ -57,6 +57,7 @@ local function write(statement, ...)
 end
 
 local function upsert_one(self, item)
+    -- lua-cjson decodes a JSON null to `cjson.null`, a userdata no statement can bind.
     local brand = type(item.brand) == "string" and item.brand or nil
     local written = write(
         self.upsert_product,
@@ -97,9 +98,13 @@ function storage:upsert(products)
     return nil, "storage-failed"
 end
 
---- How many products are stored, and how many of them are soft-deleted.
+--- How many products are stored, and how many of them are soft-deleted; nil and "storage-failed" when they
+-- can't be counted.
 function storage:stats()
-    self.counts:step()
+    if self.counts:step() ~= sqlite3.ROW then
+        self.counts:reset()
+        return nil, "storage-failed"
+    end
     local product_count, deleted_count = self.counts:get_uvalues()
     self.counts:reset()
     return { product_count = product_count, deleted_count = deleted_count }

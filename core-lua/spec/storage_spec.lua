@@ -34,6 +34,7 @@ describe("an ingest whose storage fails", function()
 
         assert.are.same({ error = "storage-failed" }, result)
         assert.are.same({ product_count = 0, deleted_count = 0 }, core:stats())
+        assert.are.same({ request_id = 1, url = "https://dummyjson.com/products?limit=20&skip=0" }, core:next_fetch())
     end)
 
     it("rolls back and is storage-failed when its commit fails", function()
@@ -45,6 +46,31 @@ describe("an ingest whose storage fails", function()
 
         assert.are.same({ error = "storage-failed" }, result)
         assert.are.same({ product_count = 0, deleted_count = 0 }, core:stats())
+    end)
+end)
+
+describe("stats", function()
+    it("is storage-failed when the products can't be counted", function()
+        local db_path = os.tmpname()
+        local core = shared_core.open_core(db_path, CONFIG)
+        local other = sqlite3.open(db_path)
+        other:exec("DROP TABLE product")
+        other:close()
+
+        local stats = core:stats()
+        os.remove(db_path)
+
+        assert.are.same({ error = "storage-failed" }, stats)
+    end)
+end)
+
+describe("an ingest", function()
+    it("stores a product whose brand is null", function()
+        local core = shared_core.open_core(":memory:", CONFIG)
+        local page = ('{"products": [%s]}'):format(product(1):gsub('"tags"', '"brand": null, "tags"'))
+
+        assert.are.same({ accepted = 1, rejected = 0 }, core:ingest(1, 200, page))
+        assert.are.same({ product_count = 1, deleted_count = 0 }, core:stats())
     end)
 end)
 
