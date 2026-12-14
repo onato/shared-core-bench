@@ -67,8 +67,8 @@ function Core:detail(id)
 end
 
 --- A page of product summaries, as `query.page` gives it.
-function Core:page(cursor, size, filters)
-    return query.page(self.storage, cursor, size, filters)
+function Core:page(cursor, size, filters, sort)
+    return query.page(self.storage, cursor, size, filters, sort)
 end
 
 --- The categories of the stored products that aren't soft-deleted, sorted and distinct;

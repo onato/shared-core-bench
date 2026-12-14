@@ -36,14 +36,35 @@ local BY_ID = [[
 SELECT id, title, description, category, brand, price, discount_percentage, discounted_price, rating, stock, thumbnail
 FROM product WHERE id = ? AND deleted = 0]]
 local TAGS_OF = "SELECT tag FROM product_tag WHERE product_id = ? ORDER BY position"
+-- What each sort orders by, ascending, ahead of the id.
+local SORT_KEYS = {
+    ["price-asc"] = "discounted_price",
+    ["price-desc"] = "-discounted_price",
+    ["rating-desc"] = "-rating",
+}
+
+-- A page ordered by a key then id, starting after the row whose key and id are the cursor's key and `?1`:
+-- formatted with the key, the cursor's key and the key again.
 local SUMMARIES_AFTER = [[
 SELECT id, title, price, discounted_price, rating, thumbnail
-FROM product WHERE deleted = 0 AND (?1 IS NULL OR id > ?1)
+FROM product WHERE deleted = 0 AND (?1 IS NULL OR (%s, id) > (%s, ?1))
   AND (?3 IS NULL OR title LIKE ?3 ESCAPE '\' OR brand LIKE ?3 ESCAPE '\')
   AND (?4 IS NULL OR category = ?4)
   AND (?5 IS NULL OR discounted_price >= ?5)
   AND (?6 IS NULL OR discounted_price <= ?6)
-ORDER BY id LIMIT ?2]]
+ORDER BY %s, id LIMIT ?2]]
+
+--- A statement per sort. The cursor's key is read from its row, so a cursor that isn't a stored product's id
+-- compares as NULL and the page is empty; the id sort compares the cursor itself.
+local function prepare_summaries(db)
+    local statements = { id = db:prepare(SUMMARIES_AFTER:format("id", "?1", "id")) }
+    for sort, key in pairs(SORT_KEYS) do
+        local cursor_key = ("(SELECT %s FROM product WHERE id = ?1)"):format(key)
+        statements[sort] = db:prepare(SUMMARIES_AFTER:format(key, cursor_key, key))
+    end
+    return statements
+end
+
 local CATEGORIES = "SELECT DISTINCT category FROM product WHERE deleted = 0 ORDER BY category"
 local COUNTS = "SELECT count(*), count(*) FILTER (WHERE deleted = 1) FROM product"
 
@@ -63,7 +84,7 @@ function storage.open(path)
         insert_tag = db:prepare(INSERT_TAG),
         by_id = db:prepare(BY_ID),
         tags_of = db:prepare(TAGS_OF),
-        summaries = db:prepare(SUMMARIES_AFTER),
+        summaries = prepare_summaries(db),
         distinct_categories = db:prepare(CATEGORIES),
         counts = db:prepare(COUNTS),
         db = db,
@@ -146,14 +167,17 @@ local function like_pattern(text)
     return "%" .. text:gsub("[\\%%_]", "\\%0") .. "%"
 end
 
---- The first `limit` products that aren't soft-deleted, that `filters` keeps, with an id above `cursor`, or from
--- the lowest id when it is nil, in id order: each one's summary columns by name; nil and "storage-failed" when
--- they can't be read. `filters` is `{ text, category, min_price, max_price }`, and a nil one keeps every product:
--- `text` is a substring of the title or brand, ignoring ASCII case, and the prices bound the discounted price,
--- inclusive.
-function storage:summaries_after(cursor, limit, filters)
+--- The first `limit` products that aren't soft-deleted and that `filters` keeps, in `sort` order, after the
+-- product with the id `cursor`, or from the first when it is nil: each one's summary columns by name; nil and
+-- "storage-failed" when they can't be read. `filters` is `{ text, category, min_price, max_price }`, and a nil
+-- one keeps every product: `text` is a substring of the title or brand, ignoring ASCII case, and the prices
+-- bound the discounted price, inclusive. `sort` is "id", "price-asc" or "price-desc" (by discounted price) or
+-- "rating-desc"; ties order by ascending id. Any other `sort` is the caller's error and raises: the contract has
+-- no result for it, and a bridge maps its own enum onto these names.
+function storage:summaries_after(cursor, limit, filters, sort)
     local summaries = {}
-    self.summaries:bind_values(
+    local statement = self.summaries[sort]
+    statement:bind_values(
         cursor,
         limit,
         filters.text and like_pattern(filters.text),
@@ -161,10 +185,10 @@ function storage:summaries_after(cursor, limit, filters)
         filters.min_price,
         filters.max_price
     )
-    while self.summaries:step() == sqlite3.ROW do
-        summaries[#summaries + 1] = self.summaries:get_named_values()
+    while statement:step() == sqlite3.ROW do
+        summaries[#summaries + 1] = statement:get_named_values()
     end
-    if self.summaries:reset() ~= sqlite3.OK then
+    if statement:reset() ~= sqlite3.OK then
         return nil, "storage-failed"
     end
     return summaries

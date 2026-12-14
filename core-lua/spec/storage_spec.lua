@@ -111,6 +111,16 @@ describe("page", function()
     end)
 end)
 
+describe("a price-sorted page", function()
+    it("is empty after a cursor that is not a stored id", function()
+        local core = shared_core.open_core(":memory:", CONFIG)
+        core:ingest(1, 200, TWO_PRODUCTS)
+
+        -- Below every stored id, so only the cursor's missing sort key keeps the products out.
+        assert.are.same({ items = {} }, core:page(0, 20, nil, "price-asc"))
+    end)
+end)
+
 describe("a page's search text", function()
     local function titles_matching(text, ...)
         local core = shared_core.open_core(":memory:", CONFIG)
