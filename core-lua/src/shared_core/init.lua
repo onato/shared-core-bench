@@ -67,8 +67,15 @@ function Core:detail(id)
 end
 
 --- A page of product summaries, as `query.page` gives it.
-function Core:page(cursor, size)
-    return query.page(self.storage, cursor, size)
+function Core:page(cursor, size, filters)
+    return query.page(self.storage, cursor, size, filters)
+end
+
+--- The categories of the stored products that aren't soft-deleted, sorted and distinct;
+-- `{ error = "storage-failed" }` when they can't be read.
+function Core:categories()
+    local categories, failure = self.storage:categories()
+    return categories or { error = failure }
 end
 
 --- `{ product_count, deleted_count }`: the products stored, and how many of them are soft-deleted.

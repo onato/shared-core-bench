@@ -1,13 +1,4 @@
 categories-leaves-out-a-category-whose-products-are-all-soft-deleted
-categories-returns-the-stored-categories-sorted-and-distinct
-page-filter-category-price-range-and-text-return-their-intersection
-page-filter-category-returns-only-that-category
-page-filter-price-range-is-inclusive-and-uses-the-discounted-price
-page-search-matching-ignores-case
-page-search-paging-through-a-result-has-no-overlap-or-gap
-page-search-percent-in-the-text-matches-a-literal-percent-sign
-page-search-text-matching-a-brand-returns-that-brands-products
-page-search-text-matching-a-title-returns-only-those-products
 page-sort-paging-across-equal-sort-keys-has-no-overlap-or-gap
 page-sort-price-asc-orders-by-discounted-price-then-id
 page-sort-price-desc-and-rating-desc-order-downwards-ties-by-ascending-id
