@@ -1,4 +1,3 @@
--- luacheck: std +busted
 local shared_core = require("shared_core")
 
 describe("version", function()

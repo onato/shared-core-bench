@@ -28,7 +28,9 @@ earlier run's `luacov.stats.out`, so `make coverage` deletes it first. luacov ha
 its own; `scripts/coverage_lua.py` reads the report's Total row and fails below the gate in
 `gates.mk`.
 
-## A spec file starts with `-- luacheck: std +busted`
+## luacheck reads no `.luacheckrc`
 
-`make lint` runs luacheck with `--no-config`, so a `.luacheckrc` can't quiet a warning. That also
-means busted's globals (`describe`, `it`) are declared per spec file, with that first line.
+`make lint` passes `--no-config`, so a warning is fixed, not ignored in a config file. `spec/` is
+checked apart from `src/`, with busted's globals allowed (`gates.mk`). luacheck 1.2.0 can't be told
+to skip inline options, so don't write a `-- luacheck:` comment: the review treats one as a
+loosened gate.

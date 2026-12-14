@@ -31,6 +31,7 @@ def test_a_change_under_ios_reaches_scripts_and_ios():
         "scripts/coverage_ios.py",
         "scripts/xcresult_failures.py",
         "scripts/coverage_summary.py",
+        "scripts/coverage_lua.py",
         "pyproject.toml",
         "uv.lock",
         ".github/workflows/ci.yml",

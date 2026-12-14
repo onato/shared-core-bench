@@ -110,7 +110,8 @@ test-lua:
 	cd core-lua && lua_modules/bin/busted
 
 lint-lua:
-	cd core-lua && lua_modules/bin/luacheck src spec $(LUACHECK_FLAGS)
+	cd core-lua && lua_modules/bin/luacheck src $(LUACHECK_FLAGS)
+	cd core-lua && lua_modules/bin/luacheck spec $(LUACHECK_SPEC_FLAGS)
 
 # luacov adds to the stats an earlier run left, so a line only that run reached would still count.
 coverage-lua:
