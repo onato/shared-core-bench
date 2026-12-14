@@ -25,10 +25,15 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-llvm-cov
+      - name: Install Lua 5.4 and the rockspec's rocks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.4 liblua5.4-dev luarocks
+          make lua-rocks
       - run: make lint test coverage
       - name: Coverage summary
         if: ${{ !cancelled() }}
-        run: python3 scripts/coverage_summary.py scripts=coverage.xml kmp=core-kmp/build/reports/kover/report.xml rust=core-rust/target/llvm-cov.json android=android/app/build/reports/kover/reportApp.xml
+        run: python3 scripts/coverage_summary.py scripts=coverage.xml kmp=core-kmp/build/reports/kover/report.xml rust=core-rust/target/llvm-cov.json lua=core-lua/luacov.report.out android=android/app/build/reports/kover/reportApp.xml
   # Decided on Linux so a change that can't reach ios/ never waits for a macOS runner. A job skipped
   # by its `if` reports success, so ci-ios still satisfies the required check.
   ios-reached:

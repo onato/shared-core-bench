@@ -27,6 +27,7 @@ REACHED_BY = {
         *KMP_BUILD,
     ),
     "rust": ("core-rust/", *EVERY_BUILD),
+    "lua": ("core-lua/", *EVERY_BUILD),
 }
 
 

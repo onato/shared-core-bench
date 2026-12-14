@@ -159,3 +159,37 @@ def test_a_cargo_llvm_cov_report_gets_the_rust_lines_and_branches(tmp_path, caps
         "::notice title=Coverage rust::lines 3/4 (75.0%), branches none",
     ]
     assert "| rust | 3/4 (75.0%) | none |\n" in summary.read_text()
+
+
+# The end of a luacov.report.out, after its per-file listings.
+LUACOV = (
+    "File                     Hits Missed Coverage\n"
+    "---------------------------------------------\n"
+    "src/shared_core/init.lua 5    1      83.33%\n"
+    "---------------------------------------------\n"
+    "Total                    5    1      83.33%\n"
+)
+
+
+def test_a_luacov_report_gets_the_lua_lines_and_no_branches(tmp_path, capsys):
+    report = write(tmp_path, "luacov.report.out", LUACOV)
+    summary = tmp_path / "summary.md"
+
+    code = main([f"lua={report}"], summary_path=summary, repo=tmp_path)
+
+    assert code == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "::notice title=Coverage lua::lines 5/6 (83.3%), branches none",
+    ]
+    assert "| lua | 5/6 (83.3%) | none |\n" in summary.read_text()
+
+
+def test_a_luacov_report_cut_short_of_its_total_is_a_warning(tmp_path, capsys):
+    report = write(tmp_path, "luacov.report.out", LUACOV.split("Total")[0])
+
+    code = main([f"lua={report}"], summary_path=None, repo=tmp_path)
+
+    assert code == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"::warning title=Coverage lua::no coverage report at {report}",
+    ]

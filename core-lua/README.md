@@ -1,0 +1,34 @@
+# core-lua
+
+The Lua core, on Lua 5.4. `make test-core CORE=lua` runs its busted specs, `make lint` runs luacheck
+and `make coverage` runs luacov with a 100% line gate.
+
+## The rocks live in `lua_modules`, built for Lua 5.4
+
+`make lua-rocks` (part of `make bootstrap`) installs the rocks `shared-core-dev-1.rockspec` pins into
+`core-lua/lua_modules`, which is gitignored. Run the tools from there (`lua_modules/bin/busted`), as
+the Makefile does: each wrapper names the Lua 5.4 interpreter it was installed for.
+
+Never the default `lua` or a bare `luarocks`. Homebrew's `lua` is 5.5 and its `luarocks` targets
+that; `lua@5.4` is keg-only, so the Makefile points luarocks at the keg. It also passes
+`--deps-mode one`: without it a rock in the system tree satisfies a pin, is left out of
+`lua_modules`, and the tool that needs it fails at `require`.
+
+## Pinned SQLite
+
+`lsqlite3complete` compiles its own SQLite amalgamation. 0.9.7-1 bundles SQLite 3.53.0, the release
+nearest the 3.54.1 that the Rust core's rusqlite bundles (0.9.5-1, the only other release with a
+source rock, is older). Check with `sqlite3.version()` after changing the pin, and update this line.
+
+## Coverage counts every file under `src/`
+
+luacov reports only the files a run loads unless told otherwise, so `.luacov` sets
+`includeuntestedfiles`: a module no spec requires counts as missed lines. luacov also adds to an
+earlier run's `luacov.stats.out`, so `make coverage` deletes it first. luacov has no threshold of
+its own; `scripts/coverage_lua.py` reads the report's Total row and fails below the gate in
+`gates.mk`.
+
+## A spec file starts with `-- luacheck: std +busted`
+
+`make lint` runs luacheck with `--no-config`, so a `.luacheckrc` can't quiet a warning. That also
+means busted's globals (`describe`, `it`) are declared per spec file, with that first line.

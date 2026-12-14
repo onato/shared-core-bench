@@ -5,6 +5,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from coverage_ios import APP_TARGET, gated_files, read_exclusions
+from coverage_lua import total_lines
 
 USAGE = "usage: coverage_summary.py NAME=REPORT.xml ..."
 NO_REPORT = "no report"
@@ -25,8 +26,10 @@ def ratio(covered: int, total: int) -> str:
 def read_report(path: Path, root: Path) -> tuple[str, str]:
     """Line and branch coverage from a Cobertura (coverage.py) or JaCoCo (Kover) XML report or
     an llvm-cov (cargo-llvm-cov) JSON export, or line coverage from an xccov JSON report, its
-    files named from root."""
+    files named from root, or from a luacov report."""
     try:
+        if path.suffix == ".out":
+            return ratio(*total_lines(path.read_text())), NONE
         if path.suffix == ".json":
             report = json.loads(path.read_text())
             if report.get("type") == LLVM_COV_EXPORT:
