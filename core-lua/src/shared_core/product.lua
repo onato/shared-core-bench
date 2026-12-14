@@ -2,10 +2,6 @@ local cjson = require("cjson.safe")
 
 local product = {}
 
-local function is_object(value)
-    return type(value) == "table" and getmetatable(value) ~= cjson.array_mt
-end
-
 -- `math.tointeger` alone would take the string "2".
 local function is_integer(value)
     return type(value) == "number" and math.tointeger(value) ~= nil
@@ -34,7 +30,7 @@ end
 
 --- Whether `item`, an entry of a decoded page's `products`, is a product `ingest` accepts.
 function product.is_valid(item)
-    return is_object(item)
+    return type(item) == "table"
         and is_integer(item.id)
         and is_integer(item.stock)
         and has_fields_of("string", item, { "title", "description", "category", "thumbnail" })
