@@ -17,6 +17,11 @@ function remote_paging:next()
     }
 end
 
+--- Whether `request_id` is the pending request's.
+function remote_paging:is_pending(request_id)
+    return request_id == self.pending_id
+end
+
 --- Moves to the request after a stored page. A `reported_total` that isn't a number is an unknown total.
 function remote_paging:advance(reported_total)
     self.total = type(reported_total) == "number" and reported_total or nil
