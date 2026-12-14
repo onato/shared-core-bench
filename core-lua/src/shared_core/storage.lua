@@ -1,7 +1,7 @@
 local product = require("shared_core.product")
 local sqlite3 = require("lsqlite3complete")
 
--- core-rust's schema (`src/storage.rs`), less the columns whose values later issues bring.
+-- core-rust's schema (`src/storage.rs`).
 local SCHEMA = [[
 CREATE TABLE IF NOT EXISTS product (
     id INTEGER NOT NULL PRIMARY KEY,
@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS product (
     rating REAL NOT NULL,
     stock INTEGER NOT NULL,
     thumbnail TEXT NOT NULL,
+    seen_generation INTEGER NOT NULL,
     deleted INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS product_tag (
@@ -28,8 +29,9 @@ CREATE TABLE IF NOT EXISTS product_tag (
 local UPSERT = [[
 INSERT OR REPLACE INTO product (
     id, title, description, category, brand, price, discount_percentage, discounted_price, rating, stock, thumbnail,
-    deleted
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)]]
+    seen_generation, deleted
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)]]
+local SOFT_DELETE_UNSEEN_BEFORE = "UPDATE product SET deleted = 1 WHERE seen_generation < ?"
 local DELETE_TAGS_OF = "DELETE FROM product_tag WHERE product_id = ?"
 local INSERT_TAG = "INSERT INTO product_tag (product_id, position, tag) VALUES (?, ?, ?)"
 local BY_ID = [[
@@ -80,6 +82,7 @@ function storage.open(path)
     end
     return setmetatable({
         upsert_product = db:prepare(UPSERT),
+        soft_delete_unseen_before = db:prepare(SOFT_DELETE_UNSEEN_BEFORE),
         delete_tags_of = db:prepare(DELETE_TAGS_OF),
         insert_tag = db:prepare(INSERT_TAG),
         by_id = db:prepare(BY_ID),
@@ -97,7 +100,7 @@ local function write(statement, ...)
     return statement:reset() == sqlite3.OK
 end
 
-local function upsert_one(self, item)
+local function upsert_one(self, item, generation)
     -- lua-cjson decodes a JSON null to `cjson.null`, a userdata no statement can bind.
     local brand = type(item.brand) == "string" and item.brand or nil
     local written = write(
@@ -112,7 +115,8 @@ local function upsert_one(self, item)
         product.discounted_price(item.price, item.discountPercentage),
         item.rating,
         item.stock,
-        item.thumbnail
+        item.thumbnail,
+        generation
     ) and write(self.delete_tags_of, item.id)
     for position, tag in ipairs(item.tags) do
         written = written and write(self.insert_tag, item.id, position - 1, tag)
@@ -120,20 +124,23 @@ local function upsert_one(self, item)
     return written
 end
 
-local function upsert_all(self, products)
+local function upsert_all(self, products, generation)
     for _, item in ipairs(products) do
-        if not upsert_one(self, item) then
+        if not upsert_one(self, item, generation) then
             return false
         end
     end
     return true
 end
 
---- Stores `products`, valid ones from a decoded page, by `id` in one transaction, replacing their tags.
--- Returns true, or nil and "storage-failed" with none of them stored.
-function storage:upsert(products)
+--- Stores `products`, valid ones from a decoded page, by `id` in one transaction, replacing their tags and
+-- marking each as seen by the walk of `generation`. A page that `ends_walk` also soft-deletes, in that
+-- transaction, every product the walk didn't see. Returns true, or nil and "storage-failed" with nothing changed.
+function storage:upsert(products, generation, ends_walk)
     self.db:exec("BEGIN")
-    if upsert_all(self, products) and self.db:exec("COMMIT") == sqlite3.OK then
+    local stored = upsert_all(self, products, generation)
+        and (not ends_walk or write(self.soft_delete_unseen_before, generation))
+    if stored and self.db:exec("COMMIT") == sqlite3.OK then
         return true
     end
     self.db:exec("ROLLBACK")
