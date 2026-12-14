@@ -118,13 +118,10 @@ actual:
     end)
 
     it("tells a null result from an empty object", function()
-        local case = write_case(
-            "nothing.json",
-            [[{"steps": [{"step": "nextFetch", "args": {"returns": {}}, "expect": null}]}]]
-        )
+        local case = write_case("nil.json", [[{"steps": [{"step": "stats", "args": {"returns": {}}, "expect": null}]}]])
 
         assert.are.equal(
-            "nothing.json step 0 (nextFetch) returned a different result\nexpected:\nnull\nactual:\n{}",
+            "nil.json step 0 (stats) returned a different result\nexpected:\nnull\nactual:\n{}",
             runner.run_case(case, returning_core, ECHO_SHAPE)
         )
     end)
@@ -211,5 +208,40 @@ actual:
 }]],
             runner.run_case(case, returning_core, { "id", "stock" })
         )
+    end)
+
+    it("shows two floats that differ as different text", function()
+        local case = write_case("sum.json", [[{"steps": [
+          {"step": "stats", "args": {"returns": [0.30000000000000004, 10.0]}, "expect": [0.3, 10.0]}
+        ]}]])
+
+        assert.are.equal(
+            "sum.json step 0 (stats) returned a different result\nexpected:\n[\n  0.3,\n  10.0\n]\n"
+                .. "actual:\n[\n  0.30000000000000004,\n  10.0\n]",
+            runner.run_case(case, returning_core, ECHO_SHAPE)
+        )
+    end)
+
+    it("shows an array a core built in Lua as an array", function()
+        local case = write_case("built.json", [[{"steps": [{"step": "categories", "expect": ["a"]}]}]])
+        local core = {
+            categories = function()
+                return { "a", "b" }
+            end,
+        }
+
+        assert.are.equal(
+            'built.json step 0 (categories) returned a different result\nexpected:\n[\n  "a"\n]\n'
+                .. 'actual:\n[\n  "a",\n  "b"\n]',
+            runner.run_case(case, core, ECHO_SHAPE)
+        )
+    end)
+
+    it("raises a case file that isn't JSON with its path and what is wrong", function()
+        local case = write_case("typo.json", [[{"steps": [}]])
+
+        assert.has_error(function()
+            runner.run_case(case, fake_core({}), ECHO_SHAPE)
+        end, case .. ": no valid JSON value at line 1, column 12")
     end)
 end)
