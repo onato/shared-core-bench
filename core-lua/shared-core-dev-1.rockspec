@@ -10,6 +10,9 @@ dependencies = {
     "busted == 2.3.0-1",
     "luacov == 0.17.0-1",
     "luacheck == 1.2.0-1",
+    -- The contract runner's: dkjson reads a case's `10` and `10.0` as different numbers, lua-cjson as one.
+    "dkjson == 2.11-1",
+    "luafilesystem == 1.9.0-1",
 }
 build = {
     type = "builtin",

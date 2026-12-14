@@ -114,6 +114,7 @@ The runner reads `shapes.json` from the directory above the cases.
 |---|---|
 | KMP (JVM) | `core-kmp/contract-runner/src/main/kotlin/bench/contract/ContractRunner.kt`, run over `contract/cases` by `core-kmp/src/jvmTest/kotlin/bench/core/KmpContractTest.kt` |
 | Rust | `core-rust/contract-runner/src/lib.rs`, run over `contract/cases` by `core-rust/tests/contract.rs`; cases the core doesn't pass yet are listed in `core-rust/contract-pending` |
+| Lua | `core-lua/spec/contract/runner.lua`: `run_case` runs one case file; nothing runs it over `contract/cases` yet. It compares results as Lua values, where an integer and a float differ, so a core returns a price as a float |
 | iOS (Swift) | `ios/SharedCoreBenchTests/Contract/ContractRunner.swift`; the test target bundles `contract/cases` as its `cases` folder and `shapes.json` beside it (`ios/project.yml`) |
 
 The KMP runner object has 10 functions, and detekt's `TooManyFunctions` fails at 11
