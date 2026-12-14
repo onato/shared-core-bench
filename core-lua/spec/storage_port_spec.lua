@@ -140,13 +140,35 @@ describe("a core on a port that raises instead of returning", function()
         return shared_core.with_port(CONFIG, failing_port(name, 1, true), "batched")
     end
 
-    for _, name in ipairs({ "transaction", "upsert", "mark_missing_deleted" }) do
-        it(("returns storage-failed from an ingest whose %s raises"):format(name), function()
-            local result = core_raising_from(name):ingest(1, 200, ('{"products": [%s], "total": 1}'):format(product(1)))
+    local ONE_PRODUCT_ENDING_A_WALK = ('{"products": [%s], "total": 1}'):format(product(1))
 
-            assert.are.same({ error = "storage-failed" }, result)
-        end)
-    end
+    it("returns storage-failed from an ingest whose transaction raises", function()
+        local result = core_raising_from("transaction"):ingest(1, 200, ONE_PRODUCT_ENDING_A_WALK)
+
+        assert.are.same({ error = "storage-failed" }, result)
+    end)
+
+    it("rolls back through the port the page a batched upsert wrote before raising", function()
+        local port = sqlite_port()
+        local raising = setmetatable({}, { __index = port })
+        function raising.upsert(...)
+            port.upsert(...)
+            error("disk full")
+        end
+        local core = shared_core.with_port(CONFIG, raising, "batched")
+
+        local result = core:ingest(1, 200, THREE_PRODUCTS)
+
+        assert.are.same({ { error = "storage-failed" }, 0 }, { result, core:stats().product_count })
+    end)
+
+    it("rolls back through the port the page written before a soft delete that raises", function()
+        local core = core_raising_from("mark_missing_deleted")
+
+        local result = core:ingest(1, 200, ONE_PRODUCT_ENDING_A_WALK)
+
+        assert.are.same({ { error = "storage-failed" }, 0 }, { result, core:stats().product_count })
+    end)
 
     it("returns storage-failed from each read", function()
         local results = {
