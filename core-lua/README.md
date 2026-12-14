@@ -90,12 +90,17 @@ What it does differently from lua-cjson:
 
 - An array carries the metatable passed as `decode`'s fifth argument, or by default a fresh one whose
   `__jsontype` is `"array"`. `decode_dkjson` passes `cjson.array_mt`, the mark `product.is_valid` looks for.
-- `3` decodes as an integer and `3.0` as a float. JSON `null` decodes to `nil`, or to the third argument.
-- A body that isn't JSON answers `nil`, a position and a message. A body of `null` answers `nil` and a
-  position alone, so test the message, not the value.
-- It stops at the end of the first value and is looser inside one: `{"products": []} junk`, a trailing comma
-  (`[1,]`) and a bare decimal point (`1.`) all decode. `decode_dkjson` counts those pages where `decode`
-  answers `invalid-json`; no benchmark page has any of them.
+- `3` decodes as an integer and `3.0` as a float.
+- JSON `null` decodes to `decode`'s third argument, `nil` by default, and a `nil` element leaves nothing in
+  its array: `[1, null]` has one element. `decode_dkjson` passes `cjson.null`, so a null among the products
+  or in a product's `tags` is still there to be rejected.
+- A body that isn't JSON answers `nil`, a position and a message. With a `nil` null, a body of `null` answers
+  `nil` and a position alone, so test the message, not the value.
+- It is a looser parser than lua-cjson, and `decode_dkjson` counts pages that `decode` answers `invalid-json`
+  for. No benchmark page is one. Among them: text after the first value (`{"products": []} junk`), a trailing
+  comma (`[1,]`), a missing comma (`[1 2]`, `{"a": 1 "b": 2}`), a bare decimal point (`1.`), `//` and
+  `/* */` comments and a UTF-8 BOM, which it skips as white space, and an unknown escape (`"\x"`), kept as
+  the character itself.
 
 ## A spec compares a call that returns nothing through a local
 

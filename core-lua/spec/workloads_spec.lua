@@ -47,6 +47,12 @@ describe("the decode workload on dkjson", function()
         assert.are.same({ accepted = 1, rejected = 1 }, workloads.decode_dkjson(body))
     end)
 
+    it("counts a null among the products as rejected", function()
+        local body = '{"products": [42, "Eyeshadow Palette", [], null], "total": 4}'
+
+        assert.are.same({ accepted = 0, rejected = 4 }, workloads.decode_dkjson(body))
+    end)
+
     it("reports a body that is not JSON", function()
         assert.are.same({ error = "invalid-json" }, workloads.decode_dkjson("not json"))
     end)

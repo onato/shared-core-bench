@@ -24,7 +24,8 @@ end
 --- Benchmark 6 on pure-Lua dkjson: answers as `decode` does.
 function workloads.decode_dkjson(body)
     -- dkjson marks an array with the metatable it is given, and `product.is_valid` looks for lua-cjson's.
-    local page, _, problem = dkjson.decode(body, 1, nil, nil, cjson.array_mt)
+    -- A null decoded to nil would leave no element in its array, so it is lua-cjson's too.
+    local page, _, problem = dkjson.decode(body, 1, cjson.null, nil, cjson.array_mt)
     if problem then
         return { error = "invalid-json" }
     end
