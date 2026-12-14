@@ -11,17 +11,22 @@ ROCKS = "luarocks --lua-version 5.4 --tree lua_modules"
 BRIDGE = "core-lua/bridge"
 IN_BUILD = f"cd {BRIDGE}/build &&"
 PROFILED = "-Wall -Wextra -Werror -fprofile-instr-generate"
+INCLUDES = "-I.. -I../../vendor/lua"
 BRIDGE_TESTS = [
     f"rm -rf {BRIDGE}/build && mkdir {BRIDGE}/build",
-    f"{IN_BUILD} clang {PROFILED} -fcoverage-mapping -c ../*.c",
-    f"{IN_BUILD} clang {PROFILED} -I.. *.o ../tests/*.c -o tests",
-    f"{IN_BUILD} LLVM_PROFILE_FILE=tests.profraw ./tests ../../shared-core-dev-1.rockspec",
+    f"{IN_BUILD} clang {PROFILED} -fcoverage-mapping {INCLUDES} -c ../*.c",
+    f"{IN_BUILD} clang {PROFILED} {INCLUDES} *.o ../tests/*.c ../../vendor/build/libvendor.a"
+    " -lm -lpthread -ldl -o tests",
+    f"{IN_BUILD} LLVM_PROFILE_FILE=tests.profraw ./tests ../../shared-core-dev-1.rockspec"
+    " ../../src ../tests/cores",
 ]
 
 
 def lua_commands(*targets, stamp, is_macos="", bridge=False):
     dry_run = ["make", "--no-print-directory", "-n", *targets, f"IS_MACOS={is_macos}"]
-    dry_run.append(f"LUA_ROCKS_STAMP={stamp}")
+    # The Makefile stands in for the vendored library: it exists, and with no sources it is never
+    # out of date, so a dry run prints the same whether or not the library has been built.
+    dry_run += [f"LUA_ROCKS_STAMP={stamp}", "VENDOR_LIB=Makefile", "VENDOR_SOURCES="]
     run = subprocess.run(dry_run, cwd=ROOT, capture_output=True, text=True, check=True)
     lines = [line for line in run.stdout.splitlines() if "core-lua" in line or "touch" in line]
     return [line for line in lines if (BRIDGE in line) == bridge]

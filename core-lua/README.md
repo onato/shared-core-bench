@@ -119,3 +119,10 @@ with llvm-cov and `scripts/coverage_llvm.py` fails it below the 100% lines in `g
 - `llvm-profdata` and `llvm-cov` are the ones `clang -print-prog-name` names. A raw profile is read
   only by the LLVM that wrote it, and neither tool is on the `PATH` on macOS.
 - `scb_version()` repeats the rockspec's version; its test reads the rockspec, so the two can't drift.
+- `scb_open` links `vendor/`: Lua 5.4, lua-cjson and lsqlite3 over its SQLite amalgamation, the sources
+  of the rocks the rockspec pins. The Makefile builds them once into `vendor/build/libvendor.a`, without
+  the bridge's warning flags or coverage. That Lua has no `dlopen`, so a state from `scb_open` can't
+  load a rock's `.so`: a C module is there only if `scb_open` put it in `package.preload`.
+- A core that must fail to load is a directory under `bridge/tests/cores/`. luacheck reads only `src`
+  and `spec`, so one with a syntax error doesn't fail the lint.
+- `scb_open` has no test for a state Lua can't allocate, so it doesn't check for one.
