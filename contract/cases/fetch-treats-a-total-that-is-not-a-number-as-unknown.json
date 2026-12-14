@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {
+      "step": "ingest",
+      "args": { "requestId": 1, "status": 200, "body": "{\"products\": [], \"total\": null}" },
+      "expect": { "accepted": 0, "rejected": 0 }
+    },
+    {
+      "step": "nextFetch",
+      "expect": { "requestId": 2, "url": "https://dummyjson.com/products?limit=20&skip=20" }
+    },
+    {
+      "step": "ingest",
+      "args": { "requestId": 2, "status": 200, "body": "{\"products\": [], \"total\": \"40\"}" },
+      "expect": { "accepted": 0, "rejected": 0 }
+    },
+    {
+      "step": "nextFetch",
+      "expect": { "requestId": 3, "url": "https://dummyjson.com/products?limit=20&skip=40" }
+    }
+  ]
+}

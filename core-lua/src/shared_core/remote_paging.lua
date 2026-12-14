@@ -17,9 +17,9 @@ function remote_paging:next()
     }
 end
 
---- Moves to the request after a stored page. A page without a `reported_total` leaves the total as it was.
+--- Moves to the request after a stored page. A `reported_total` that isn't a number is an unknown total.
 function remote_paging:advance(reported_total)
-    self.total = reported_total or self.total
+    self.total = type(reported_total) == "number" and reported_total or nil
     self.pending_id = self.pending_id + 1
     self.skip = self.skip + self.page_size
 end
