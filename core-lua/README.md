@@ -90,7 +90,9 @@ What it does differently from lua-cjson:
 
 - An array carries the metatable passed as `decode`'s fifth argument, or by default a fresh one whose
   `__jsontype` is `"array"`. `decode_dkjson` passes `cjson.array_mt`, the mark `product.is_valid` looks for.
-- `3` decodes as an integer and `3.0` as a float.
+- `3` decodes as an integer and `3.0` as a float. `product.is_valid` takes either, except an `id` or `stock`
+  within 512 of 2^63 (`9223372036854775807`), which lua-cjson's float rounds out of range: `decode` rejects it
+  and `decode_dkjson` accepts it.
 - JSON `null` decodes to `decode`'s third argument, `nil` by default, and a `nil` element leaves nothing in
   its array: `[1, null]` has one element. `decode_dkjson` passes `cjson.null`, so a null among the products
   or in a product's `tags` is still there to be rejected.
