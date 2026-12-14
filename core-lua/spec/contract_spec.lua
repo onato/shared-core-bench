@@ -19,6 +19,11 @@ local function lua_contract_core()
         return request and { requestId = request.request_id, url = request.url } or runner.null
     end
 
+    function steps.refresh()
+        core:refresh()
+        return runner.null
+    end
+
     function steps.detail(_, args)
         local detail = core:detail(args.id)
         if not detail or detail.error then

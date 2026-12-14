@@ -47,6 +47,19 @@ describe("an ingest whose storage fails", function()
         assert.are.same({ error = "storage-failed" }, result)
         assert.are.same({ product_count = 0, deleted_count = 0 }, core:stats())
     end)
+
+    it("stores none of its page and is storage-failed when the soft delete that ends a walk fails", function()
+        core:ingest(1, 200, ('{"products": [%s, %s], "total": 2}'):format(product(1), product(2)))
+        core:refresh()
+        -- The upsert replaces rows, so only the soft delete updates one.
+        other:exec("CREATE TRIGGER no_updates BEFORE UPDATE ON product BEGIN SELECT RAISE(ABORT, 'no updates'); END")
+
+        local result = core:ingest(3, 200, ('{"products": [%s], "total": 1}'):format(product(3)))
+
+        assert.are.same({ error = "storage-failed" }, result)
+        assert.are.equal(nil, (core:detail(3)))
+        assert.are.same({ product_count = 2, deleted_count = 0 }, core:stats())
+    end)
 end)
 
 describe("stats", function()
