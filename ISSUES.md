@@ -81,6 +81,11 @@ learned.
     only the first could fail. When an issue is drafted before its blockers merge, its session
     re-reads the list against `main` first and reports any test already green, rather than
     rewriting it silently: #386's test already passed because a blocker had shipped the behaviour.
+    A guard for behaviour that already holds ("still prints every leg", "no `ONLY` leaves it
+    off", "a report at 100% prints nothing") can't fail before its code. Leave it out, or list the
+    case the simplest code for the previous test gets wrong: #636's no-`ONLY` case went red
+    against a flag that was always on the line, and #638 pinned a function at 100% beside one
+    below it.
   - **How a split stays inside the gates.** When one interface's implementation is split across
     issues, the first part leaves the interface off the class and the last part adds it, since
     an override nothing calls would stay `TODO()` and fail the 100% line gate. Every part lists a
