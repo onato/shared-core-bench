@@ -126,6 +126,19 @@ actual:
         )
     end)
 
+    it("matches an expected null when the core returns runner.null", function()
+        local case = write_case("nothing.json", [[{"steps": [{"step": "nextFetch", "expect": null}]}]])
+        local core = {
+            nextFetch = function()
+                return runner.null
+            end,
+        }
+
+        local failure = runner.run_case(case, core, ECHO_SHAPE)
+
+        assert.are.same({}, { failure = failure })
+    end)
+
     it("fails on a step type it doesn't know, naming the file and step index", function()
         local case = write_case(
             "typo.json",
@@ -243,5 +256,88 @@ actual:
         assert.has_error(function()
             runner.run_case(case, fake_core({}), ECHO_SHAPE)
         end, case .. ": no valid JSON value at line 1, column 12")
+    end)
+end)
+
+describe("run_all", function()
+    local OPEN_CASE = [[{"open": {"dbPath": "<unwritable>"}, "expectOpen": {"error": "open-failed"}}]]
+    local root, cases, pending
+
+    local function write(path, text)
+        local file = assert(io.open(path, "w"))
+        file:write(text)
+        file:close()
+    end
+
+    local function new_core()
+        return returning_core
+    end
+
+    before_each(function()
+        root = os.tmpname()
+        os.remove(root)
+        cases, pending = root .. "/cases", root .. "/contract-pending"
+        assert(lfs.mkdir(root))
+        assert(lfs.mkdir(cases))
+        write(root .. "/shapes.json", [[{"detail": ["id", "stock"]}]])
+        write(pending, "")
+    end)
+
+    after_each(function()
+        for name in lfs.dir(cases) do
+            os.remove(cases .. "/" .. name)
+        end
+        assert(lfs.rmdir(cases))
+        for name in lfs.dir(root) do
+            os.remove(root .. "/" .. name)
+        end
+        assert(lfs.rmdir(root))
+    end)
+
+    it("hands an open case's opener a path under a regular file, passing when it returns expectOpen", function()
+        write(cases .. "/open.json", OPEN_CASE)
+        local parent_mode
+        local function open(path)
+            parent_mode = lfs.attributes(path:match("^(.*)/[^/]+$"), "mode")
+            return { error = "open-failed" }
+        end
+
+        local failures = runner.run_all(cases, pending, open, new_core)
+
+        assert.are.same({ parent_mode = "file" }, { failures = failures, parent_mode = parent_mode })
+    end)
+
+    it("fails an open case whose opener returns something else, naming the file", function()
+        write(cases .. "/open.json", OPEN_CASE)
+        local function open()
+            return runner.null
+        end
+
+        local failures = runner.run_all(cases, pending, open, new_core)
+
+        assert.are.equal(
+            'open.json open returned a different result\nexpected:\n{\n  "error": "open-failed"\n}\nactual:\nnull',
+            failures
+        )
+    end)
+
+    it("reports an unlisted case that fails and a pending one that passes, in name order", function()
+        write(pending, "b-pending-fails\nd-passes\n")
+        write(cases .. "/a-fails.json", [[{"steps": [{"step": "stats", "args": {"returns": 2}, "expect": 1}]}]])
+        write(cases .. "/b-pending-fails.json", [[{"steps": [{"step": "stats", "expect": 1}]}]])
+        write(
+            cases .. "/c-passes.json",
+            [[{"steps": [{"step": "detail", "args": {"returns": {"id": 1, "stock": 2}}, "expect": {"id": 1}}]}]]
+        )
+        write(cases .. "/d-passes.json", [[{"steps": [{"step": "stats", "args": {"returns": 1}, "expect": 1}]}]])
+        write(cases .. "/notes.txt", "not a case")
+
+        local failures = runner.run_all(cases, pending, error, new_core)
+
+        assert.are.equal(
+            "a-fails.json step 0 (stats) returned a different result\nexpected:\n1\nactual:\n2\n"
+                .. "d-passes passes: delete it from contract-pending",
+            failures
+        )
     end)
 end)
