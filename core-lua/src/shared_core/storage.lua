@@ -172,7 +172,8 @@ end
 -- "storage-failed" when they can't be read. `filters` is `{ text, category, min_price, max_price }`, and a nil
 -- one keeps every product: `text` is a substring of the title or brand, ignoring ASCII case, and the prices
 -- bound the discounted price, inclusive. `sort` is "id", "price-asc" or "price-desc" (by discounted price) or
--- "rating-desc"; ties order by ascending id.
+-- "rating-desc"; ties order by ascending id. Any other `sort` is the caller's error and raises: the contract has
+-- no result for it, and a bridge maps its own enum onto these names.
 function storage:summaries_after(cursor, limit, filters, sort)
     local summaries = {}
     local statement = self.summaries[sort]
