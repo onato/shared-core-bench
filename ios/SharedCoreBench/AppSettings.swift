@@ -45,4 +45,12 @@ enum CoreKind: String, CaseIterable {
         case .lua: "Lua"
         }
     }
+
+    /// The name in a sentence, without how the core is bound.
+    var shortLabel: String {
+        switch self {
+        case .rust: "Rust"
+        case .kmp, .lua: label
+        }
+    }
 }

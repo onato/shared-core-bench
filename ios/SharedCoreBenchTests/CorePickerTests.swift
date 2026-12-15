@@ -60,15 +60,16 @@ final class CorePickerTests {
         #expect(try view.inspect().find(text: "Storage: Delegated, chatty").string() == "Storage: Delegated, chatty")
     }
 
-    @Test func aLuaCoreThatCannotOpenItsDatabaseShowsTheOpenErrorInPlaceOfTheList() throws {
-        let view = RootView(model: launchedOnLuaInAMissingDirectory())
+    @Test(arguments: zip([CoreKind.rust, .lua], ["Couldn't open Rust embedded", "Couldn't open Lua embedded"]))
+    func aCoreThatCannotOpenItsDatabaseShowsTheOpenErrorInPlaceOfTheList(core: CoreKind, error: String) throws {
+        let view = RootView(model: launchedInAMissingDirectory(on: core))
 
         #expect(try view.inspect().find(textWhere: { text, _ in text.hasPrefix("Couldn't open") }).string()
-            == "Couldn't open Lua embedded")
+            == error)
     }
 
     @Test func settingsShowsThatTheLuaCoreCannotOpenItsDatabase() throws {
-        let view = RootView(model: launchedOnLuaInAMissingDirectory())
+        let view = RootView(model: launchedInAMissingDirectory(on: .lua))
 
         try view.inspect().find(button: "Settings").tap()
 
@@ -81,8 +82,8 @@ final class CorePickerTests {
         #expect(cores.open(.lua, storage, empty: true) == nil)
     }
 
-    private func launchedOnLuaInAMissingDirectory() -> AppModel {
-        defaults.set("lua", forKey: "core")
+    private func launchedInAMissingDirectory(on core: CoreKind) -> AppModel {
+        defaults.set(core.rawValue, forKey: "core")
         return AppModel(
             settings: AppSettings(defaults: defaults),
             open: AppCores(directory: directory.appending(path: "missing")).open,

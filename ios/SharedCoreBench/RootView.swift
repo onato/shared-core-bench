@@ -30,6 +30,6 @@ struct RootView: View {
     }
 
     private var couldNotOpen: String {
-        "Couldn't open \(model.core.label) \(model.storage.label.lowercased())"
+        "Couldn't open \(model.core.shortLabel) \(model.storage.label.lowercased())"
     }
 }
