@@ -17,11 +17,12 @@ struct AppBenchLaunch {
 
 /// No default core: a run that measured one the environment didn't name would be labelled with a guess.
 private struct NoCoreNamed: Error, CustomStringConvertible {
-    let description = "set TEST_RUNNER_BENCH_CORE to kmp or rust: without it the app opens the core its Settings hold"
+    let description =
+        "set TEST_RUNNER_BENCH_CORE to kmp, rust or lua: without it the app opens the core its Settings hold"
 }
 
 /// The app would open KMP on a name it doesn't know, and the rows would carry the typo's label.
 private struct UnknownCore: Error, CustomStringConvertible {
     let name: String
-    var description: String { "TEST_RUNNER_BENCH_CORE=\(name) names no core: set it to kmp or rust" }
+    var description: String { "TEST_RUNNER_BENCH_CORE=\(name) names no core: set it to kmp, rust or lua" }
 }
