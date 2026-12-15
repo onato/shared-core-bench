@@ -4,7 +4,7 @@ import SharedCoreLua
 /// The Lua core behind the app's own types, called through the Lua C API on a state of its own, which is no more
 /// thread-safe than the core. The core stays at stack index 1 and a call's result is read at index 2. Calls are
 /// unprotected: an error raised past the core is a bug, and Lua's panic handler prints its message and aborts.
-final class LuaSharedCore {
+final class LuaSharedCore: SharedCore {
     private static let opener =
         "return require('shared_core').open_core(..., { base_url = 'https://dummyjson.com/products', page_size = 20 })"
 
@@ -62,6 +62,46 @@ final class LuaSharedCore {
         }
     }
 
+    func page(cursor: Int64?, size: Int, query: Query) -> PageResult {
+        call("page", arguments: 4) {
+            if let cursor { lua_pushinteger(state, cursor) } else { lua_pushnil(state) }
+            lua_pushinteger(state, Int64(size))
+            pushFilters(query)
+            lua_pushstring(state, luaSort(query.sort))
+        }
+        defer { lua_settop(state, 1) }
+        switch string("error") {
+        case nil: break
+        case "invalid-page-size": return .invalidSize
+        default: return .storageFailed
+        }
+        let hasNext = lua_getfield(state, 2, "next_cursor") != LUA_TNIL
+        let nextCursor = hasNext ? lua_tointegerx(state, -1, nil) : nil
+        lua_getfield(state, 2, "items")
+        return .page(items: elements(ofArrayAt: lua_gettop(state), read: summary), nextCursor: nextCursor)
+    }
+
+    func detail(id: Int64) -> DetailResult {
+        call("detail", arguments: 1) { lua_pushinteger(state, id) }
+        defer { lua_settop(state, 1) }
+        guard lua_type(state, 2) == LUA_TTABLE else {
+            return .notFound
+        }
+        guard string("error") == nil else {
+            return .storageFailed
+        }
+        return .found(productDetail())
+    }
+
+    func categories() -> CategoriesResult {
+        call("categories")
+        defer { lua_settop(state, 1) }
+        guard string("error") == nil else {
+            return .storageFailed
+        }
+        return .categories(strings(inArrayAt: 2))
+    }
+
     func stats() -> StatsResult {
         call("stats")
         defer { lua_settop(state, 1) }
@@ -84,13 +124,110 @@ final class LuaSharedCore {
         lua_callk(state, arguments + 1, 1, 0, nil)
     }
 
-    private func integer(_ field: String) -> Int64 {
-        lua_getfield(state, 2, field)
+    /// Pushes the core's `filters` table; a filter left nil stays out of it and keeps every product.
+    private func pushFilters(_ query: Query) {
+        lua_createtable(state, 0, 4)
+        lua_pushstring(state, query.text)
+        lua_setfield(state, -2, "text")
+        if let category = query.category {
+            lua_pushstring(state, category)
+            lua_setfield(state, -2, "category")
+        }
+        if let minPrice = query.minPrice {
+            lua_pushnumber(state, minPrice)
+            lua_setfield(state, -2, "min_price")
+        }
+        if let maxPrice = query.maxPrice {
+            lua_pushnumber(state, maxPrice)
+            lua_setfield(state, -2, "max_price")
+        }
+    }
+
+    private func summary(at table: Int32) -> ProductSummary {
+        ProductSummary(
+            id: integer("id", in: table), title: string("title", in: table)!, price: number("price", in: table),
+            discountedPrice: number("discounted_price", in: table), rating: number("rating", in: table),
+            thumbnail: string("thumbnail", in: table)!)
+    }
+
+    /// Every field stays on the stack until `detail` returns: 18 of the 20 slots Lua gives without `lua_checkstack`.
+    private func productDetail() -> ProductDetail {
+        ProductDetail(
+            id: integer("id"),
+            title: string("title")!,
+            description: string("description")!,
+            category: string("category")!,
+            brand: string("brand"),
+            price: number("price"),
+            discountPercentage: number("discount_percentage"),
+            discountedPrice: number("discounted_price"),
+            rating: number("rating"),
+            ratingBucket: ratingBucket(string("rating_bucket")!),
+            stock: integer("stock"),
+            stockStatus: stockStatus(string("stock_status")!),
+            thumbnail: string("thumbnail")!,
+            tags: tags())
+    }
+
+    private func tags() -> [String] {
+        lua_getfield(state, 2, "tags")
+        return strings(inArrayAt: lua_gettop(state))
+    }
+
+    private func strings(inArrayAt array: Int32) -> [String] {
+        elements(ofArrayAt: array) { String(cString: lua_tolstring(state, $0, nil)) }
+    }
+
+    /// What `read` makes of each element of the array at stack index `array`, given the element's own index. The
+    /// stack is cut back to `array` before each, so a long array doesn't grow it.
+    private func elements<Element>(ofArrayAt array: Int32, read: (Int32) -> Element) -> [Element] {
+        (0..<lua_rawlen(state, array)).map { offset in
+            lua_settop(state, array)
+            lua_rawgeti(state, array, Int64(offset) + 1)
+            return read(array + 1)
+        }
+    }
+
+    private func integer(_ field: String, in table: Int32 = 2) -> Int64 {
+        lua_getfield(state, table, field)
         return lua_tointegerx(state, -1, nil)
     }
 
-    private func string(_ field: String) -> String? {
-        lua_getfield(state, 2, field)
+    private func number(_ field: String, in table: Int32 = 2) -> Double {
+        lua_getfield(state, table, field)
+        return lua_tonumberx(state, -1, nil)
+    }
+
+    private func string(_ field: String, in table: Int32 = 2) -> String? {
+        lua_getfield(state, table, field)
         return lua_tolstring(state, -1, nil).map { String(cString: $0) }
+    }
+}
+
+private func luaSort(_ sort: Sort) -> String {
+    switch sort {
+    case .id: "id"
+    case .priceAsc: "price-asc"
+    case .priceDesc: "price-desc"
+    case .ratingDesc: "rating-desc"
+    }
+}
+
+private func ratingBucket(_ bucket: String) -> RatingBucket {
+    switch bucket {
+    case "excellent": .excellent
+    case "good": .good
+    case "fair": .fair
+    // The core has no other bucket than "poor".
+    default: .poor
+    }
+}
+
+private func stockStatus(_ status: String) -> StockStatus {
+    switch status {
+    case "in-stock": .inStock
+    case "low-stock": .lowStock
+    // The core has no other status than "out-of-stock".
+    default: .outOfStock
     }
 }
