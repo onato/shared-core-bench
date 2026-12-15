@@ -7,26 +7,32 @@ import SharedCoreLua
 final class LuaSharedCore: SharedCore {
     private static let opener =
         "return require('shared_core').open_core(..., { base_url = 'https://dummyjson.com/products', page_size = 20 })"
+    private static let portOpener =
+        "return require('shared_core').with_port({ base_url = 'https://dummyjson.com/products', page_size = 20 }, ...)"
 
     private let state: OpaquePointer
+    /// Kept for `state`, which holds it unretained.
+    private let port: LuaStoragePort?
 
-    private init(state: OpaquePointer) {
+    private init(state: OpaquePointer, port: LuaStoragePort? = nil) {
         self.state = state
+        self.port = port
     }
 
     deinit {
         scb_close(state)
     }
 
-    /// The Lua core on `storage` at `dbPath`; `empty` first deletes the database. `nil` when the core can't open
-    /// it, or `storage` is delegated: the core has no Swift storage port (#627).
+    /// The Lua core on `storage` at `dbPath`; `empty` first deletes the database. `nil` when the embedded core
+    /// can't open it.
     static func open(_ storage: StorageVariant, dbPath: String, empty: Bool) -> LuaSharedCore? {
         if empty {
             for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: dbPath + suffix) }
         }
         switch storage {
         case .embedded: return open(dbPath: dbPath)
-        case .batched, .chatty: return nil
+        case .batched: return create(swiftPortAt: dbPath, calls: .batched)
+        case .chatty: return create(swiftPortAt: dbPath, calls: .chatty)
         }
     }
 
@@ -41,6 +47,17 @@ final class LuaSharedCore: SharedCore {
             return nil
         }
         return LuaSharedCore(state: state)
+    }
+
+    /// The Lua core on the app's own `SqliteStoragePort` at `dbPath`, handing it each page as `calls` says.
+    static func create(swiftPortAt dbPath: String, calls: PortCalls) -> LuaSharedCore {
+        let state = scb_open(LuaCore.directory.path())!
+        let port = LuaStoragePort(port: SqliteStoragePort(dbPath: dbPath))
+        luaL_loadstring(state, portOpener)
+        port.push(onto: state)
+        lua_pushstring(state, luaCalls(calls))
+        lua_callk(state, 2, 1, 0, nil)
+        return LuaSharedCore(state: state, port: port)
     }
 
     func nextFetch() -> FetchRequest? {
@@ -213,6 +230,13 @@ final class LuaSharedCore: SharedCore {
     private func string(_ field: String, in table: Int32 = 2) -> String? {
         lua_getfield(state, table, field)
         return lua_tolstring(state, -1, nil).map { String(cString: $0) }
+    }
+}
+
+private func luaCalls(_ calls: PortCalls) -> String {
+    switch calls {
+    case .batched: "batched"
+    case .chatty: "chatty"
     }
 }
 

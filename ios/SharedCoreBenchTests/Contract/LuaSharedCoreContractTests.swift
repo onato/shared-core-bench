@@ -18,7 +18,7 @@ struct LuaSharedCoreContractTests {
 }
 
 /// Opens the Lua core at `dbPath`, as a contract case's `open` expects.
-private func openLuaCore(_ dbPath: String) -> JSON {
+func openLuaCore(_ dbPath: String) -> JSON {
     guard LuaSharedCore.open(dbPath: dbPath) == nil else {
         fatalError("no contract case opens a core yet")
     }

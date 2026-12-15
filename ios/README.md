@@ -32,7 +32,7 @@ The app links core-kmp as `SharedCore.xcframework`, which `make test-ios` builds
 `make ios-framework` (`CONFIG=Release` for benchmarks). SKIE shapes its Swift API: sealed results
 switch with `onEnum(of:)`, and a Kotlin property named `description` reads as `description_`, since
 `description` is `NSObject`'s. The app's own `SharedCore` protocol and result types shadow the KMP
-module's names, so the two files that import it, `KmpSharedCore.swift` and `SqliteStoragePort.swift`,
+module's names, so the files that import it, such as `KmpSharedCore.swift` and `SqliteStoragePort.swift`,
 write KMP types with a module selector: `SharedCore::Query`.
 
 The Rust core arrives as the `SharedCoreRust` framework target: `make rust-xcframework`, which the same make
@@ -64,6 +64,18 @@ index 2 before `lua_settop(state, 1)` drops it. It calls with `lua_callk`, unpro
 core aborts in Lua's panic handler, which prints the message to stderr; a test that hits one reports "crashed with
 signal abrt". The core's results are tables: a failure has an `error` field, read before any other.
 
+On the delegated variants, `LuaStoragePort` hands the Lua core's port calls to the same `SqliteStoragePort` KMP uses.
+The core takes its port as a table of functions, and the only functions Swift can give Lua are C function pointers,
+which capture nothing. So each is registered with `lua_pushcclosure` and one upvalue, a light userdata pointing at the
+`LuaStoragePort`:
+
+- The function finds its port with `lua_touserdata` at `lua_upvalueindex(1)`. Swift imports neither that macro nor
+  `LUA_REGISTRYINDEX`, so the index is written out from `LUAI_MAXSTACK`.
+- A light userdata retains nothing: `LuaSharedCore` holds the port for as long as its state.
+- Lua raises with `longjmp`, which must not skip a Swift frame. The functions never raise: a failed `StorageResult`
+  goes back as `nil` and its message, which the core turns into `storage-failed`. A transaction's block, the one call
+  from Swift back into Lua, runs under `lua_pcallk`.
+
 `SqliteStoragePort` is the app's own storage for the KMP core (`KmpSharedCore.create(swiftPortAt:calls:)`):
 core-kmp's `Product.sq` copied statement for statement onto the SQLite3 C API, linking the OS's SQLite as
 the KMP native driver does.
@@ -76,11 +88,10 @@ each time, so the list's "Updated" time changes on every load however fast it is
 Launched with `-core rust` or `-core lua`, the app opens that core instead of KMP, as choosing it in Settings does.
 Each core keeps its own database in the app's documents, `products.db` for KMP, `rust-products.db` for Rust and
 `lua-products.db` for Lua, so a switch never opens another core's schema. A Rust or Lua core that can't open its
-database shows "Couldn't open <core> <storage>" in Settings and in place of the list; so does Lua on a delegated
-variant, until it has a storage port (#627). KMP stops the app instead (`KmpSharedCore.create`). On the delegated variants, `RustStoragePort` hands the Rust core's
-UniFFI `StoragePort` calls to the same `SqliteStoragePort` KMP uses. That port runs a transaction as one block,
-so the writes between the Rust core's `begin` and `commit` wait in `RustStoragePort` and run inside the block at
-`commit`.
+database shows "Couldn't open <core> <storage>" in Settings and in place of the list. KMP stops the app instead
+(`KmpSharedCore.create`). On the delegated variants, `RustStoragePort` hands the Rust core's UniFFI `StoragePort`
+calls to the same `SqliteStoragePort` KMP uses. That port runs a transaction as one block, so the writes between the
+Rust core's `begin` and `commit` wait in `RustStoragePort` and run inside the block at `commit`.
 
 `make test-ios-ui SIM_UDID=…` runs the XCUITests in `SharedCoreBenchUITests` in fixture mode, outside
 `make test` like Android's `test-android-device`. It uninstalls the app first, so no database from an earlier

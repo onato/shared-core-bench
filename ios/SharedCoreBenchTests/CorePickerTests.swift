@@ -44,17 +44,18 @@ final class CorePickerTests {
         #expect(AppSettings(defaults: defaults).core == core)
     }
 
-    @Test func choosingRustWithDelegatedChattyStorageLoadsTheListFromTheFetcher() async throws {
+    @Test(arguments: zip([CoreKind.rust, .lua], ["RustSharedCore", "LuaSharedCore"]))
+    func choosingACoreWithDelegatedChattyStorageLoadsTheListFromTheFetcher(core: CoreKind, type: String) async throws {
         var opened: [SharedCore] = []
         let model = model { opened.append($0) }
         let view = RootView(model: model)
 
         try view.inspect().find(button: "Settings").tap()
         try view.inspect().find(button: "Delegated, chatty").tap()
-        try view.inspect().find(button: "Rust (UniFFI)").tap()
+        try view.inspect().find(button: core.label).tap()
         await model.list?.loadMore()
 
-        #expect(opened.map { "\(type(of: $0))" } == ["KmpSharedCore", "KmpSharedCore", "RustSharedCore"])
+        #expect(opened.map { "\(Swift.type(of: $0))" } == ["KmpSharedCore", "KmpSharedCore", type])
         #expect(model.list?.products.first?.title == "Product 51115168352422038")
         #expect(model.list?.products.count == 20)
         #expect(try view.inspect().find(text: "Storage: Delegated, chatty").string() == "Storage: Delegated, chatty")
@@ -75,11 +76,6 @@ final class CorePickerTests {
 
         #expect(try view.inspect().find(textWhere: { text, _ in text.hasPrefix("Couldn't open") }).string()
             == "Couldn't open Lua embedded")
-    }
-
-    @Test(arguments: [StorageVariant.batched, .chatty])
-    func luaHasNoDelegatedStorageAndFailsToOpenRatherThanRunEmbeddedUnderThatName(storage: StorageVariant) {
-        #expect(cores.open(.lua, storage, empty: true) == nil)
     }
 
     private func launchedInAMissingDirectory(on core: CoreKind) -> AppModel {
