@@ -41,6 +41,8 @@ Closes #<issue>
 
 <changed lines counted by the size check> / 400
 <coverage-exclusions entries added, with reasons — or "none">
+
+**Lines of `main` removed or rewritten:** <each one, or each block, with the behaviour that needed it — or "none">
 ```
 
 ## Summary
@@ -80,3 +82,14 @@ one core, every core (contract), one app, CI.
 
 The Claude review starts when the PR opens and checks that a PR touching owned paths names them and
 says why. Fill **Owned paths** in the body you open the PR with, not in a later edit.
+
+## Size
+
+Before opening the PR, commit, run `git diff origin/main...HEAD` and read every `-` line. Name each
+in the body with the behaviour that needed it to change. Spec and test files count, and so does a
+one-line Extract Variable.
+
+In a behavioural PR, a line whose only reason is tidiness (an extraction, a rename, a move, sharing
+it with the new code) goes back as it is on `main`, with the new code inline; or the change goes
+first in its own `Structural:` PR (`CLAUDE.md` → TDD and Tidy First). In a `Structural:` PR, name
+the refactoring step instead of a behaviour.
