@@ -110,7 +110,7 @@ learned.
     `3.0` to the same float (`math.type(cjson.decode("3"))` is `float`), so #609 changed decoder
     mid-session and #611 split out #651, which waits for the owner. When the issue mirrors code
     another core already has, size it from that code and its tests (`wc -l`): #609 mirrored a
-    541-line runner, and its session wrote 465 lines before splitting off #646.
+    runner of 541 lines with its tests, and its session wrote 465 before splitting off #646.
 - Hierarchy uses GitHub sub-issues: one parent issue per milestone, tasks as its sub-issues, and
   GitHub issue dependencies ("blocked by") for order.
 - Board: https://github.com/users/onato/projects/2
