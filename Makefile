@@ -108,9 +108,14 @@ LUAROCKS = luarocks --lua-version 5.4 $(if $(IS_MACOS),--lua-dir "$$(brew --pref
 # lua_modules is gitignored, so a fresh worktree has none, and a tree that predates a new pin lacks its rock.
 LUA_ROCKS_STAMP := core-lua/lua_modules/.installed
 
+# luarocks.org stops at 2.1.0.10, which decodes `3` and `3.0` alike; this release is only a tag upstream. It goes in
+# first, so the rockspec's pin on it is already met.
+LUA_CJSON_ROCKSPEC := https://raw.githubusercontent.com/openresty/lua-cjson/2.1.0.14/lua-cjson-2.1.0.14-1.rockspec
+
 lua-rocks: $(LUA_ROCKS_STAMP) ## Install the rockspec's pinned rocks into core-lua/lua_modules
 
 $(LUA_ROCKS_STAMP): core-lua/shared-core-dev-1.rockspec
+	cd core-lua && $(LUAROCKS) install --deps-mode one $(LUA_CJSON_ROCKSPEC)
 	cd core-lua && $(LUAROCKS) install --deps-mode one --only-deps shared-core-dev-1.rockspec
 	touch $@
 

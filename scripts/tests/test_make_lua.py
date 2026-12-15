@@ -8,6 +8,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 ROCKS = "luarocks --lua-version 5.4 --tree lua_modules"
+CJSON_ROCKSPEC = (
+    "https://raw.githubusercontent.com/openresty/lua-cjson/2.1.0.14/lua-cjson-2.1.0.14-1.rockspec"
+)
 BRIDGE = "core-lua/bridge"
 IN_BUILD = f"cd {BRIDGE}/build &&"
 PROFILED = "-Wall -Wextra -Werror -fprofile-instr-generate"
@@ -56,6 +59,7 @@ def stale(tmp_path):
 
 def test_the_lua_core_tests_first_install_the_rocks_a_fresh_worktree_lacks(missing):
     assert lua_commands("test-core", "CORE=lua", stamp=missing) == [
+        f"cd core-lua && {ROCKS} install --deps-mode one {CJSON_ROCKSPEC}",
         f"cd core-lua && {ROCKS} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
         f"touch {missing}",
         "cd core-lua && lua_modules/bin/busted",
@@ -64,6 +68,7 @@ def test_the_lua_core_tests_first_install_the_rocks_a_fresh_worktree_lacks(missi
 
 def test_the_lua_core_tests_reinstall_the_rocks_once_the_rockspec_is_newer(stale):
     assert lua_commands("test-core", "CORE=lua", stamp=stale) == [
+        f"cd core-lua && {ROCKS} install --deps-mode one {CJSON_ROCKSPEC}",
         f"cd core-lua && {ROCKS} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
         f"touch {stale}",
         "cd core-lua && lua_modules/bin/busted",
@@ -95,6 +100,7 @@ def test_on_macos_luarocks_is_pointed_at_the_keg_only_lua_5_4_not_the_default_lu
     rocks = 'luarocks --lua-version 5.4 --lua-dir "$(brew --prefix lua@5.4)" --tree lua_modules'
 
     assert lua_commands("lua-rocks", stamp=missing, is_macos="Darwin") == [
+        f"cd core-lua && {rocks} install --deps-mode one {CJSON_ROCKSPEC}",
         f"cd core-lua && {rocks} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
         f"touch {missing}",
     ]
@@ -102,6 +108,7 @@ def test_on_macos_luarocks_is_pointed_at_the_keg_only_lua_5_4_not_the_default_lu
 
 def test_lint_first_installs_the_rocks_a_fresh_worktree_lacks(missing):
     assert lua_commands("lint", stamp=missing) == [
+        f"cd core-lua && {ROCKS} install --deps-mode one {CJSON_ROCKSPEC}",
         f"cd core-lua && {ROCKS} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
         f"touch {missing}",
         "cd core-lua && lua_modules/bin/luacheck src --no-config --std lua54",
@@ -111,6 +118,7 @@ def test_lint_first_installs_the_rocks_a_fresh_worktree_lacks(missing):
 
 def test_coverage_first_installs_the_rocks_a_fresh_worktree_lacks(missing):
     assert lua_commands("coverage", stamp=missing) == [
+        f"cd core-lua && {ROCKS} install --deps-mode one {CJSON_ROCKSPEC}",
         f"cd core-lua && {ROCKS} install --deps-mode one --only-deps shared-core-dev-1.rockspec",
         f"touch {missing}",
         "cd core-lua && rm -f luacov.stats.out && lua_modules/bin/busted --coverage",

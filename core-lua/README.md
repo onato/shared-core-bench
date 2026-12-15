@@ -26,6 +26,9 @@ older than the rockspec, so a fresh worktree needs no setup beyond `make bootstr
 luarocks. Run the tools from there (`lua_modules/bin/busted`), as the Makefile does: each wrapper
 names the Lua 5.4 interpreter it was installed for.
 
+lua-cjson comes from upstream's 2.1.0.14 tag (`LUA_CJSON_ROCKSPEC` in the Makefile): luarocks.org stops at
+2.1.0.10. Move that URL, the rockspec's pin and `vendor/lua-cjson` together.
+
 Never the default `lua` or a bare `luarocks`. Homebrew's `lua` is 5.5 and its `luarocks` targets
 that; `lua@5.4` is keg-only, so the Makefile points luarocks at the keg. It also passes
 `--deps-mode one`: without it a rock in the system tree satisfies a pin, is left out of
@@ -61,12 +64,11 @@ checked apart from `src/`, with busted's globals allowed (`gates.mk`). luacheck 
 to skip inline options, so don't write a `-- luacheck:` comment: the review treats one as a
 loosened gate.
 
-## lua-cjson decodes every number as a float
+## lua-cjson keeps integers
 
-The pinned lua-cjson reads `3` and `3.0` alike as the float `3.0`, and has no option that keeps
-integers, so `math.type` can't tell an integer field from a whole-number float. `product.lua` takes
-any number with an integer value (`math.tointeger`) as an `id` or `stock`; #651 is where `3.0` gets
-rejected.
+It decodes `3` to a Lua integer, and `3.0`, `3.5` and `1e2` to floats, so `math.type` tells an integer field
+from a whole-number float. An integer past the i64 range saturates and stays one: `99999999999999999999`
+decodes to `9223372036854775807`. Its `_VERSION` says `2.1.0.11`: upstream didn't move it with the tag.
 
 ## What else lua-cjson does by default
 
@@ -91,9 +93,8 @@ What it does differently from lua-cjson:
 
 - An array carries the metatable passed as `decode`'s fifth argument, or by default a fresh one whose
   `__jsontype` is `"array"`. `decode_dkjson` passes `cjson.array_mt`, the mark `product.is_valid` looks for.
-- `3` decodes as an integer and `3.0` as a float. `product.is_valid` takes either, except an `id` or `stock`
-  within 512 of 2^63 (`9223372036854775807`), which lua-cjson's float rounds out of range: `decode` rejects it
-  and `decode_dkjson` accepts it.
+- An integer past the i64 range decodes to a float, so `decode_dkjson` rejects it as an `id` or `stock`, where
+  `decode` accepts the one lua-cjson saturates it to.
 - JSON `null` decodes to `decode`'s third argument, `nil` by default, and a `nil` element leaves nothing in
   its array: `[1, null]` has one element. `decode_dkjson` passes `cjson.null`, so a null among the products
   or in a product's `tags` is still there to be rejected.

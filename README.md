@@ -73,7 +73,7 @@ Parts of the agent instructions are adapted from MIT-licensed work. The notices 
   [skills](https://github.com/chrisbanes/skills) (commit 01b92ce), under the Apache License
   2.0. His `gradle-run` skill, which they link to, isn't vendored.
 - **`core-lua/vendor`:** the C that the Lua core's bridge links, vendored unchanged: Lua 5.4.9
-  (Lua.org, PUC-Rio), lua-cjson 2.1.0.10 (Mark Pulford, OpenResty) and lsqlite3 0.9.7 (Tiago
+  (Lua.org, PUC-Rio), lua-cjson 2.1.0.14 (Mark Pulford, OpenResty) and lsqlite3 0.9.7 (Tiago
   Dionizio, Doug Currie) with the public-domain SQLite 3.53.0 amalgamation it bundles.
 - **`core-lua/vendor/dkjson`:** vendored unchanged from David Heiko Kolf's
   [dkjson](https://dkolf.de/dkjson-lua/) (2.11), the pure-Lua JSON module the Lua core's second
