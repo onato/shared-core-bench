@@ -70,6 +70,11 @@ It decodes `3` to a Lua integer, and `3.0`, `3.5` and `1e2` to floats, so `math.
 from a whole-number float. An integer past the i64 range saturates and stays one: `99999999999999999999`
 decodes to `9223372036854775807`. Its `_VERSION` says `2.1.0.11`: upstream didn't move it with the tag.
 
+After decoding, a saturated integer looks the same as a real limit, so `product.lua` rejects
+`9223372036854775807` and `-9223372036854775808` as an `id` or `stock` even when the API sends exactly that,
+where Rust and KMP accept them. An integer `price`, `discountPercentage` or `rating` past the range still
+saturates. No contract case may pin either difference.
+
 ## What else lua-cjson does by default
 
 - JSON `null` decodes to `cjson.null`, a userdata. It is truthy and never equal to `nil`, so
@@ -93,8 +98,8 @@ What it does differently from lua-cjson:
 
 - An array carries the metatable passed as `decode`'s fifth argument, or by default a fresh one whose
   `__jsontype` is `"array"`. `decode_dkjson` passes `cjson.array_mt`, the mark `product.is_valid` looks for.
-- An integer past the i64 range decodes to a float, so `decode_dkjson` rejects it as an `id` or `stock`, where
-  `decode` accepts the one lua-cjson saturates it to.
+- An integer past the i64 range decodes to a float, not to the nearer limit. `product.is_valid` rejects both
+  as an `id` or `stock`.
 - JSON `null` decodes to `decode`'s third argument, `nil` by default, and a `nil` element leaves nothing in
   its array: `[1, null]` has one element. `decode_dkjson` passes `cjson.null`, so a null among the products
   or in a product's `tags` is still there to be rejected.

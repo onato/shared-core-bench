@@ -2,8 +2,10 @@ local cjson = require("cjson.safe")
 
 local product = {}
 
+-- lua-cjson saturates an integer past the i64 range to the nearer limit, so a limit may stand for a
+-- value the API never sent.
 local function is_integer(value)
-    return math.type(value) == "integer"
+    return math.type(value) == "integer" and value ~= math.maxinteger and value ~= math.mininteger
 end
 
 local function has_fields_of(type_name, item, fields)
