@@ -17,7 +17,7 @@ PROFILED = "-Wall -Wextra -Werror -fprofile-instr-generate"
 INCLUDES = "-I.. -I../../vendor/lua"
 BRIDGE_TESTS = [
     f"rm -rf {BRIDGE}/build && mkdir {BRIDGE}/build",
-    f"{IN_BUILD} clang {PROFILED} -fcoverage-mapping {INCLUDES} -c ../*.c",
+    f"{IN_BUILD} clang {PROFILED} -fcoverage-mapping -D_FORTIFY_SOURCE=0 {INCLUDES} -c ../*.c",
     f"{IN_BUILD} clang {PROFILED} {INCLUDES} *.o ../tests/*.c ../../vendor/build/libvendor.a"
     " -lm -lpthread -ldl -o tests",
     f"{IN_BUILD} LLVM_PROFILE_FILE=tests.profraw ./tests ../../shared-core-dev-1.rockspec"
@@ -131,7 +131,7 @@ def test_the_lua_core_tests_build_the_bridge_for_coverage_and_run_its_c_tests(in
     assert lua_commands("test-core", "CORE=lua", stamp=installed, bridge=True) == BRIDGE_TESTS
 
 
-def test_coverage_runs_llvm_cov_on_the_bridge_and_fails_below_every_line_covered(installed):
+def test_coverage_runs_llvm_cov_on_the_bridge_and_fails_below_its_line_and_branch_gates(installed):
     profile = "-instr-profile=tests.profdata"
 
     assert lua_commands("coverage", stamp=installed, bridge=True) == [
@@ -141,5 +141,5 @@ def test_coverage_runs_llvm_cov_on_the_bridge_and_fails_below_every_line_covered
         f"{IN_BUILD} $(clang -print-prog-name=llvm-cov) export tests {profile} -summary-only"
         " > coverage.json",
         f"uv run python scripts/coverage_llvm.py {BRIDGE}/build/coverage.json"
-        " --fail-under-lines 100",
+        " --fail-under-lines 100 --fail-under-branches 95",
     ]
