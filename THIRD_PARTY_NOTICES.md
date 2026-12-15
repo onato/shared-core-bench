@@ -15,6 +15,7 @@ but the last section are under the MIT License, with the permission notice below
 - [openresty/lua-cjson](https://github.com/openresty/lua-cjson) 2.1.0.10: Copyright (c) 2010-2012 Mark Pulford
 - [lsqlite3](https://lua.sqlite.org/) 0.9.7: Copyright (C) 2002-2016 Tiago Dionizio, Doug Currie. The
   [SQLite](https://www.sqlite.org/copyright.html) 3.53.0 amalgamation it bundles is in the public domain.
+- [dkjson](https://dkolf.de/dkjson-lua/): Copyright (C) 2010-2026 David Heiko Kolf
 
 ```
 Permission is hereby granted, free of charge, to any person obtaining a copy

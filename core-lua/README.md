@@ -81,6 +81,32 @@ rejected.
   sets `decode_invalid_numbers(false)`, as `ingest.lua` does.
 - `cjson.safe` returns `nil` and a message for a body that isn't JSON. Plain `cjson` raises.
 
+## dkjson is vendored, and the specs load that copy
+
+`vendor/dkjson/dkjson.lua` is the file the framework will ship for `workloads.decode_dkjson`, so `.busted`'s
+`lpath` puts it ahead of the rock in `lua_modules`: the contract runner's `require("dkjson")` gets it too. Keep
+the rockspec's pin on the vendored version. luacov and luacheck read `src/` and `spec/`, so neither sees it.
+
+What it does differently from lua-cjson:
+
+- An array carries the metatable passed as `decode`'s fifth argument, or by default a fresh one whose
+  `__jsontype` is `"array"`. `decode_dkjson` passes `cjson.array_mt`, the mark `product.is_valid` looks for.
+- `3` decodes as an integer and `3.0` as a float. `product.is_valid` takes either, except an `id` or `stock`
+  within 512 of 2^63 (`9223372036854775807`), which lua-cjson's float rounds out of range: `decode` rejects it
+  and `decode_dkjson` accepts it.
+- JSON `null` decodes to `decode`'s third argument, `nil` by default, and a `nil` element leaves nothing in
+  its array: `[1, null]` has one element. `decode_dkjson` passes `cjson.null`, so a null among the products
+  or in a product's `tags` is still there to be rejected.
+- A body that isn't JSON answers `nil`, a position and a message. With a `nil` null, a body of `null` answers
+  `nil` and a position alone, so test the message, not the value.
+- It recurses once per level of nesting with no depth limit, so a body nested some 55,000 deep raises
+  `stack overflow` where lua-cjson stops at 1000 and answers `nil`. `decode_dkjson` calls it through `pcall`.
+- It is a looser parser than lua-cjson, and `decode_dkjson` counts pages that `decode` answers `invalid-json`
+  for. No benchmark page is one. Among them: text after the first value (`{"products": []} junk`), a trailing
+  comma (`[1,]`), a missing comma (`[1 2]`, `{"a": 1 "b": 2}`), a bare decimal point (`1.`), `//` and
+  `/* */` comments and a UTF-8 BOM, which it skips as white space, and an unknown escape (`"\x"`), kept as
+  the character itself.
+
 ## A spec compares a call that returns nothing through a local
 
 `assert.are.equal(nil, f())` errors with "the 'equals' function requires a minimum of 2 arguments"
