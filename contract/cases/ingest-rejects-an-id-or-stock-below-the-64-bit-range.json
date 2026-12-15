@@ -1,0 +1,23 @@
+{
+  "steps": [
+    {
+      "step": "ingest",
+      "args": {
+        "requestId": 1,
+        "status": 200,
+        "body": "{\"products\": [{\"id\": 1, \"title\": \"Essence Mascara\", \"price\": 9.99, \"description\": \"A product from the dummyjson catalogue.\", \"category\": \"beauty\", \"brand\": \"Essence\", \"discountPercentage\": 7.5, \"rating\": 4.5, \"stock\": 5, \"thumbnail\": \"https://cdn.dummyjson.com/products/images/beauty/thumbnail.png\", \"tags\": [\"beauty\"]}, {\"id\": -99999999999999999999, \"title\": \"Powder Canister\", \"price\": 9.99, \"description\": \"A product from the dummyjson catalogue.\", \"category\": \"beauty\", \"brand\": \"Essence\", \"discountPercentage\": 7.5, \"rating\": 4.5, \"stock\": 5, \"thumbnail\": \"https://cdn.dummyjson.com/products/images/beauty/thumbnail.png\", \"tags\": [\"beauty\"]}, {\"id\": 4, \"title\": \"Red Lipstick\", \"price\": 9.99, \"description\": \"A product from the dummyjson catalogue.\", \"category\": \"beauty\", \"brand\": \"Essence\", \"discountPercentage\": 7.5, \"rating\": 4.5, \"stock\": -99999999999999999999, \"thumbnail\": \"https://cdn.dummyjson.com/products/images/beauty/thumbnail.png\", \"tags\": [\"beauty\"]}]}"
+      },
+      "expect": {
+        "accepted": 1,
+        "rejected": 2
+      }
+    },
+    {
+      "step": "stats",
+      "expect": {
+        "productCount": 1,
+        "deletedCount": 0
+      }
+    }
+  ]
+}
