@@ -6,6 +6,9 @@ struct RootView: View {
     var body: some View {
         if model.showsSettings {
             Text("Core: \(model.core.label)")
+            if model.list == nil {
+                Text(couldNotOpen)
+            }
             ForEach(CoreKind.allCases, id: \.self) { core in
                 Button(core.label) { model.choose(core) }
             }
@@ -18,7 +21,15 @@ struct RootView: View {
             Text("Products")
                 .font(.largeTitle)
             Button("Settings") { model.showsSettings = true }
-            ProductListView(model: model.list)
+            if let list = model.list {
+                ProductListView(model: list)
+            } else {
+                Text(couldNotOpen)
+            }
         }
+    }
+
+    private var couldNotOpen: String {
+        "Couldn't open \(model.core.shortLabel) \(model.storage.label.lowercased())"
     }
 }

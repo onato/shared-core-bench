@@ -18,6 +18,18 @@ final class LuaSharedCore: SharedCore {
         scb_close(state)
     }
 
+    /// The Lua core on `storage` at `dbPath`; `empty` first deletes the database. `nil` when the core can't open
+    /// it, or `storage` is delegated: the core has no Swift storage port (#627).
+    static func open(_ storage: StorageVariant, dbPath: String, empty: Bool) -> LuaSharedCore? {
+        if empty {
+            for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: dbPath + suffix) }
+        }
+        switch storage {
+        case .embedded: return open(dbPath: dbPath)
+        case .batched, .chatty: return nil
+        }
+    }
+
     static func open(dbPath: String) -> LuaSharedCore? {
         // The framework carries the core's sources, so only a broken build fails to load them.
         let state = scb_open(LuaCore.directory.path())!

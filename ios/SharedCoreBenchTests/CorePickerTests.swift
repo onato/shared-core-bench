@@ -22,23 +22,26 @@ final class CorePickerTests {
         UserDefaults().removePersistentDomain(forName: suite)
     }
 
-    @Test func choosingRustOpensARustCoreOnAnEmptyDatabaseAndTheListLoadsItsFirstPageFromTheFetcher() async throws {
-        await storeFirstPage(try #require(cores.open(.rust, .embedded, empty: false)))
+    @Test(arguments: zip([CoreKind.rust, .lua], ["RustSharedCore", "LuaSharedCore"]))
+    func choosingACoreOpensItOnAnEmptyDatabaseAndTheListLoadsItsFirstPageFromTheFetcher(
+        core: CoreKind, type: String
+    ) async throws {
+        await storeFirstPage(try #require(cores.open(core, .embedded, empty: false)))
         var opened: [SharedCore] = []
         let model = model { opened.append($0) }
         let view = RootView(model: model)
 
         try view.inspect().find(button: "Settings").tap()
-        try view.inspect().find(button: "Rust (UniFFI)").tap()
+        try view.inspect().find(button: core.label).tap()
         let statsOnOpening = opened.last?.stats()
-        await model.list.loadMore()
+        await model.list?.loadMore()
 
-        #expect(opened.map { "\(type(of: $0))" } == ["KmpSharedCore", "RustSharedCore"])
+        #expect(opened.map { "\(Swift.type(of: $0))" } == ["KmpSharedCore", type])
         #expect(statsOnOpening == .stats(CoreStats(productCount: 0, deletedCount: 0)))
-        #expect(model.list.products.first?.title == "Product 51115168352422038")
-        #expect(model.list.products.count == 20)
-        #expect(try view.inspect().find(text: "Core: Rust (UniFFI)").string() == "Core: Rust (UniFFI)")
-        #expect(AppSettings(defaults: defaults).core == .rust)
+        #expect(model.list?.products.first?.title == "Product 51115168352422038")
+        #expect(model.list?.products.count == 20)
+        #expect(try view.inspect().find(text: "Core: \(core.label)").string() == "Core: \(core.label)")
+        #expect(AppSettings(defaults: defaults).core == core)
     }
 
     @Test func choosingRustWithDelegatedChattyStorageLoadsTheListFromTheFetcher() async throws {
@@ -49,12 +52,44 @@ final class CorePickerTests {
         try view.inspect().find(button: "Settings").tap()
         try view.inspect().find(button: "Delegated, chatty").tap()
         try view.inspect().find(button: "Rust (UniFFI)").tap()
-        await model.list.loadMore()
+        await model.list?.loadMore()
 
         #expect(opened.map { "\(type(of: $0))" } == ["KmpSharedCore", "KmpSharedCore", "RustSharedCore"])
-        #expect(model.list.products.first?.title == "Product 51115168352422038")
-        #expect(model.list.products.count == 20)
+        #expect(model.list?.products.first?.title == "Product 51115168352422038")
+        #expect(model.list?.products.count == 20)
         #expect(try view.inspect().find(text: "Storage: Delegated, chatty").string() == "Storage: Delegated, chatty")
+    }
+
+    @Test(arguments: zip([CoreKind.rust, .lua], ["Couldn't open Rust embedded", "Couldn't open Lua embedded"]))
+    func aCoreThatCannotOpenItsDatabaseShowsTheOpenErrorInPlaceOfTheList(core: CoreKind, error: String) throws {
+        let view = RootView(model: launchedInAMissingDirectory(on: core))
+
+        #expect(try view.inspect().find(textWhere: { text, _ in text.hasPrefix("Couldn't open") }).string()
+            == error)
+    }
+
+    @Test func settingsShowsThatTheLuaCoreCannotOpenItsDatabase() throws {
+        let view = RootView(model: launchedInAMissingDirectory(on: .lua))
+
+        try view.inspect().find(button: "Settings").tap()
+
+        #expect(try view.inspect().find(textWhere: { text, _ in text.hasPrefix("Couldn't open") }).string()
+            == "Couldn't open Lua embedded")
+    }
+
+    @Test(arguments: [StorageVariant.batched, .chatty])
+    func luaHasNoDelegatedStorageAndFailsToOpenRatherThanRunEmbeddedUnderThatName(storage: StorageVariant) {
+        #expect(cores.open(.lua, storage, empty: true) == nil)
+    }
+
+    private func launchedInAMissingDirectory(on core: CoreKind) -> AppModel {
+        defaults.set(core.rawValue, forKey: "core")
+        return AppModel(
+            settings: AppSettings(defaults: defaults),
+            open: AppCores(directory: directory.appending(path: "missing")).open,
+            fetch: fixtures.fetch,
+            now: Date.init
+        )
     }
 
     private func model(onOpen: @escaping (SharedCore) -> Void) -> AppModel {

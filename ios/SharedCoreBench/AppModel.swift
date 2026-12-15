@@ -6,16 +6,17 @@ import Observation
 final class AppModel {
     private(set) var core: CoreKind
     private(set) var storage: StorageVariant
-    private(set) var list: ProductListModel
+    /// `nil` when `core` couldn't open its database.
+    private(set) var list: ProductListModel?
     var showsSettings = false
     private let settings: AppSettings
-    private let open: (CoreKind, StorageVariant, _ empty: Bool) -> SharedCore
+    private let open: (CoreKind, StorageVariant, _ empty: Bool) -> SharedCore?
     private let fetch: (FetchRequest) async -> FetchResult
     private let now: () -> Date
 
     init(
         settings: AppSettings,
-        open: @escaping (CoreKind, StorageVariant, _ empty: Bool) -> SharedCore,
+        open: @escaping (CoreKind, StorageVariant, _ empty: Bool) -> SharedCore?,
         fetch: @escaping (FetchRequest) async -> FetchResult,
         now: @escaping () -> Date,
         onFirstPage: (() -> Void)? = nil
@@ -28,9 +29,9 @@ final class AppModel {
         self.open = open
         self.fetch = fetch
         self.now = now
-        list = ProductListModel(
-            core: open(core, storage, settings.startsEmpty), fetch: fetch, pageSize: Self.pageSize, now: now,
-            onFirstPage: onFirstPage)
+        list = open(core, storage, settings.startsEmpty).map {
+            ProductListModel(core: $0, fetch: fetch, pageSize: Self.pageSize, now: now, onFirstPage: onFirstPage)
+        }
     }
 
     /// Reopens on `core`, on an empty database, as choosing a storage variant does.
@@ -48,7 +49,9 @@ final class AppModel {
     }
 
     private func reopen() {
-        list = ProductListModel(core: open(core, storage, true), fetch: fetch, pageSize: Self.pageSize, now: now)
+        list = open(core, storage, true).map {
+            ProductListModel(core: $0, fetch: fetch, pageSize: Self.pageSize, now: now)
+        }
     }
 
     private static let pageSize = 20
