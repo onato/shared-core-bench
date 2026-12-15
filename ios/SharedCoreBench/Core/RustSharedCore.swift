@@ -6,8 +6,7 @@ import SharedCoreRust
 struct RustSharedCore: SharedCore {
     private let core: Core
 
-    /// The Rust core on `storage` at `dbPath`; `empty` first deletes the database. `nil` when the embedded core can't
-    /// open it.
+    /// The Rust core on `storage` at `dbPath`; `empty` first deletes the database. `nil` when it can't be opened.
     static func open(_ storage: StorageVariant, dbPath: String, empty: Bool) -> RustSharedCore? {
         if empty {
             for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: dbPath + suffix) }
@@ -28,10 +27,14 @@ struct RustSharedCore: SharedCore {
     }
 
     /// The Rust core on the app's own `SqliteStoragePort` at `dbPath`, handing it each page as `calls` says.
-    static func create(swiftPortAt dbPath: String, calls: PortCalls) -> RustSharedCore {
+    /// `nil` when the port can't open it.
+    static func create(swiftPortAt dbPath: String, calls: PortCalls) -> RustSharedCore? {
         let config = CoreConfig(baseUrl: "https://dummyjson.com/products", pageSize: 20)
-        let port = RustStoragePort(port: SqliteStoragePort(dbPath: dbPath))
-        return RustSharedCore(core: Core.withPort(config: config, port: port, calls: rustCalls(calls)))
+        guard let port = SqliteStoragePort(dbPath: dbPath) else {
+            return nil
+        }
+        return RustSharedCore(
+            core: Core.withPort(config: config, port: RustStoragePort(port: port), calls: rustCalls(calls)))
     }
 
     func nextFetch() -> FetchRequest? {

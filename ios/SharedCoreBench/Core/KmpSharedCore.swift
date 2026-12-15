@@ -6,23 +6,28 @@ import SharedCore
 struct KmpSharedCore: SharedCore {
     private let core: SharedCore::Core
 
-    /// The KMP core embedded, on the SQLite database at `dbPath`.
-    static func create(dbPath: String) -> KmpSharedCore {
+    /// The KMP core embedded, on the SQLite database at `dbPath`; `nil` when it can't open it.
+    static func create(dbPath: String) -> KmpSharedCore? {
         let config = CoreConfig(dbPath: dbPath, baseUrl: "https://dummyjson.com/products", pageSize: 20)
-        let opened = Core.companion.create(config: config, drivers: NativeDrivers())
-        // swiftlint:disable:next force_cast
-        return KmpSharedCore(core: (opened as! CoreOpenResultOpened).core)
+        guard case let .opened(result) = onEnum(of: Core.companion.create(config: config, drivers: NativeDrivers()))
+        else {
+            return nil
+        }
+        return KmpSharedCore(core: result.core)
     }
 
     /// The KMP core on the app's own `SqliteStoragePort` at `dbPath`, handing it each page as `calls` says.
-    static func create(swiftPortAt dbPath: String, calls: PortCalls) -> KmpSharedCore {
+    /// `nil` when the port can't open it.
+    static func create(swiftPortAt dbPath: String, calls: PortCalls) -> KmpSharedCore? {
         let config = CoreConfig(dbPath: dbPath, baseUrl: "https://dummyjson.com/products", pageSize: 20)
-        let port = SqliteStoragePort(dbPath: dbPath)
+        guard let port = SqliteStoragePort(dbPath: dbPath) else {
+            return nil
+        }
         return KmpSharedCore(core: Core.companion.create(config: config, port: port, calls: kmpCalls(calls)))
     }
 
-    /// The KMP core on `storage` at `dbPath`; `empty` first deletes the database.
-    static func open(_ storage: StorageVariant, dbPath: String, empty: Bool) -> KmpSharedCore {
+    /// The KMP core on `storage` at `dbPath`; `empty` first deletes the database. `nil` when it can't be opened.
+    static func open(_ storage: StorageVariant, dbPath: String, empty: Bool) -> KmpSharedCore? {
         if empty {
             // SQLiter opens in WAL mode: a stale `-wal` beside a new database would replay the old rows into it.
             for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: dbPath + suffix) }

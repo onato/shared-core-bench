@@ -18,9 +18,8 @@ final class FixtureModeTests {
         defaults.set(100, forKey: "fixtureRecords")
         defaults.set(7, forKey: "fixtureSeed")
         let fetcher = try #require(FixtureFetcher(launchArguments: defaults))
-        let model = ProductListModel(
-            core: KmpSharedCore.create(dbPath: dbPath), fetch: fetcher.fetch, pageSize: 20, now: Date.init
-        )
+        let core = try #require(KmpSharedCore.create(dbPath: dbPath))
+        let model = ProductListModel(core: core, fetch: fetcher.fetch, pageSize: 20, now: Date.init)
 
         for _ in 0..<6 {
             await model.loadMore()

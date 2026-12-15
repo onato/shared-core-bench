@@ -23,8 +23,7 @@ final class LuaSharedCore: SharedCore {
         scb_close(state)
     }
 
-    /// The Lua core on `storage` at `dbPath`; `empty` first deletes the database. `nil` when the embedded core
-    /// can't open it.
+    /// The Lua core on `storage` at `dbPath`; `empty` first deletes the database. `nil` when it can't be opened.
     static func open(_ storage: StorageVariant, dbPath: String, empty: Bool) -> LuaSharedCore? {
         if empty {
             for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: dbPath + suffix) }
@@ -50,9 +49,13 @@ final class LuaSharedCore: SharedCore {
     }
 
     /// The Lua core on the app's own `SqliteStoragePort` at `dbPath`, handing it each page as `calls` says.
-    static func create(swiftPortAt dbPath: String, calls: PortCalls) -> LuaSharedCore {
+    /// `nil` when the port can't open it.
+    static func create(swiftPortAt dbPath: String, calls: PortCalls) -> LuaSharedCore? {
+        guard let sqlite = SqliteStoragePort(dbPath: dbPath) else {
+            return nil
+        }
         let state = scb_open(LuaCore.directory.path())!
-        let port = LuaStoragePort(port: SqliteStoragePort(dbPath: dbPath))
+        let port = LuaStoragePort(port: sqlite)
         luaL_loadstring(state, portOpener)
         port.push(onto: state)
         lua_pushstring(state, luaCalls(calls))

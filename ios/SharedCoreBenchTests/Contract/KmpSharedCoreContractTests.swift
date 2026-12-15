@@ -8,10 +8,11 @@ struct KmpSharedCoreContractTests {
     func contractCase(_ contractCase: ContractCase) throws {
         let dbPath = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).db").path()
         defer { try? FileManager.default.removeItem(atPath: dbPath) }
+        let core = try #require(KmpSharedCore.create(dbPath: dbPath))
 
         try ContractRunner.run(
             contractCase,
-            against: SharedCoreContract(core: KmpSharedCore.create(dbPath: dbPath)),
+            against: SharedCoreContract(core: core),
             detailFields: ContractShapes.bundledDetailFields(),
             opening: openKmpCore)
     }

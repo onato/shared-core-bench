@@ -7,10 +7,11 @@ struct LuaSwiftPortContractTests {
     func contractCase(_ contractCase: ContractCase, calls: PortCalls) throws {
         let dbPath = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).db").path()
         defer { try? FileManager.default.removeItem(atPath: dbPath) }
+        let core = try #require(LuaSharedCore.create(swiftPortAt: dbPath, calls: calls))
 
         try ContractRunner.run(
             contractCase,
-            against: SharedCoreContract(core: LuaSharedCore.create(swiftPortAt: dbPath, calls: calls)),
+            against: SharedCoreContract(core: core),
             detailFields: ContractShapes.bundledDetailFields(),
             opening: openLuaCore)
     }

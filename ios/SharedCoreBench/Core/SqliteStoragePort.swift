@@ -8,9 +8,14 @@ final class SqliteStoragePort: NSObject, SharedCore::StoragePort {
     // The core has no close, so the connection lives as long as the core, as the embedded driver's does.
     private var connection: OpaquePointer?
 
-    init(dbPath: String) {
+    /// `nil` when SQLite can't open a database at `dbPath`.
+    init?(dbPath: String) {
         super.init()
-        sqlite3_open(dbPath, &connection)
+        guard sqlite3_open(dbPath, &connection) == SQLITE_OK else {
+            // A failed open still allocates the connection.
+            sqlite3_close(connection)
+            return nil
+        }
         sqlite3_exec(connection, ProductSql.schema, nil, nil, nil)
     }
 

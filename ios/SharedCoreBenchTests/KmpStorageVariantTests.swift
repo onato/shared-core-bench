@@ -10,11 +10,11 @@ final class KmpStorageVariantTests {
     }
 
     @Test(arguments: StorageVariant.allCases)
-    func eachVariantKeepsWhatItStoredUntilItIsOpenedEmpty(_ storage: StorageVariant) {
-        storeOneProduct(KmpSharedCore.open(storage, dbPath: dbPath, empty: false))
+    func eachVariantKeepsWhatItStoredUntilItIsOpenedEmpty(_ storage: StorageVariant) throws {
+        storeOneProduct(try #require(KmpSharedCore.open(storage, dbPath: dbPath, empty: false)))
 
-        let reopened = KmpSharedCore.open(storage, dbPath: dbPath, empty: false).stats()
-        let emptied = KmpSharedCore.open(storage, dbPath: dbPath, empty: true).stats()
+        let reopened = KmpSharedCore.open(storage, dbPath: dbPath, empty: false)?.stats()
+        let emptied = KmpSharedCore.open(storage, dbPath: dbPath, empty: true)?.stats()
 
         #expect(reopened == .stats(CoreStats(productCount: 1, deletedCount: 0)))
         #expect(emptied == .stats(CoreStats(productCount: 0, deletedCount: 0)))

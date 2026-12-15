@@ -61,12 +61,26 @@ final class CorePickerTests {
         #expect(try view.inspect().find(text: "Storage: Delegated, chatty").string() == "Storage: Delegated, chatty")
     }
 
-    @Test(arguments: zip([CoreKind.rust, .lua], ["Couldn't open Rust embedded", "Couldn't open Lua embedded"]))
+    @Test(arguments: zip(
+        [CoreKind.kmp, .rust, .lua],
+        ["Couldn't open KMP embedded", "Couldn't open Rust embedded", "Couldn't open Lua embedded"]))
     func aCoreThatCannotOpenItsDatabaseShowsTheOpenErrorInPlaceOfTheList(core: CoreKind, error: String) throws {
         let view = RootView(model: launchedInAMissingDirectory(on: core))
 
         #expect(try view.inspect().find(textWhere: { text, _ in text.hasPrefix("Couldn't open") }).string()
             == error)
+    }
+
+    @Test(
+        arguments: [(CoreKind.kmp, "KMP"), (.rust, "Rust"), (.lua, "Lua")],
+        [(StorageVariant.batched, "delegated, batched"), (.chatty, "delegated, chatty")])
+    func aCoreWhoseDelegatedStorageCannotOpenShowsTheOpenErrorInPlaceOfTheList(
+        core: (kind: CoreKind, name: String), storage: (variant: StorageVariant, name: String)
+    ) throws {
+        let view = RootView(model: launchedInAMissingDirectory(on: core.kind, storage.variant))
+
+        #expect(try view.inspect().find(textWhere: { text, _ in text.hasPrefix("Couldn't open") }).string()
+            == "Couldn't open \(core.name) \(storage.name)")
     }
 
     @Test func settingsShowsThatTheLuaCoreCannotOpenItsDatabase() throws {
@@ -78,8 +92,11 @@ final class CorePickerTests {
             == "Couldn't open Lua embedded")
     }
 
-    private func launchedInAMissingDirectory(on core: CoreKind) -> AppModel {
+    private func launchedInAMissingDirectory(
+        on core: CoreKind, _ storage: StorageVariant = .embedded
+    ) -> AppModel {
         defaults.set(core.rawValue, forKey: "core")
+        defaults.set(storage.rawValue, forKey: "storage")
         return AppModel(
             settings: AppSettings(defaults: defaults),
             open: AppCores(directory: directory.appending(path: "missing")).open,

@@ -12,7 +12,7 @@ final class KmpSharedCoreTests {
     }
 
     @Test func aStorageFailureInTheCoreReachesTheAppAsAFailedIngest() throws {
-        let core = openedCore()
+        let core = try openedCore()
         try execute("CREATE TRIGGER fail_insert BEFORE INSERT ON product BEGIN SELECT RAISE(ABORT, 'disk full'); END")
 
         let body = """
@@ -26,36 +26,36 @@ final class KmpSharedCoreTests {
     }
 
     @Test func aStorageFailureInTheCoreReachesTheAppAsAFailedPage() throws {
-        let core = openedCore()
+        let core = try openedCore()
         try execute("DROP TABLE product")
 
         #expect(core.page(cursor: nil, size: 20, query: Query()) == .storageFailed)
     }
 
     @Test func aStorageFailureInTheCoreReachesTheAppAsAFailedDetail() throws {
-        let core = openedCore()
+        let core = try openedCore()
         try execute("DROP TABLE product_tag")
 
         #expect(core.detail(id: 1) == .storageFailed)
     }
 
     @Test func aStorageFailureInTheCoreReachesTheAppAsFailedCategories() throws {
-        let core = openedCore()
+        let core = try openedCore()
         try execute("DROP TABLE product")
 
         #expect(core.categories() == .storageFailed)
     }
 
     @Test func aStorageFailureInTheCoreReachesTheAppAsFailedStats() throws {
-        let core = openedCore()
+        let core = try openedCore()
         try execute("DROP TABLE product")
 
         #expect(core.stats() == .storageFailed)
     }
 
     /// The native driver creates the schema on first use, so this reads once before the test breaks it.
-    private func openedCore() -> KmpSharedCore {
-        let core = KmpSharedCore.create(dbPath: dbPath)
+    private func openedCore() throws -> KmpSharedCore {
+        let core = try #require(KmpSharedCore.create(dbPath: dbPath))
         _ = core.stats()
         return core
     }

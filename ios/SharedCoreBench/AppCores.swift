@@ -4,7 +4,7 @@ import Foundation
 struct AppCores {
     let directory: URL
 
-    /// `nil` when the Rust or Lua core can't open its database.
+    /// `nil` when the core can't open its database.
     func open(_ core: CoreKind, _ storage: StorageVariant, empty: Bool) -> SharedCore? {
         switch core {
         case .kmp: KmpSharedCore.open(storage, dbPath: path("products.db"), empty: empty)
