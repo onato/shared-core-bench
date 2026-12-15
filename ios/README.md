@@ -48,16 +48,19 @@ replace the OS's SQLite under every `import SQLite3` in the app, which
 The Lua core arrives as the `SharedCoreLua` framework target: `make lua-xcframework`, which the same make targets
 run, compiles the vendored Lua, lua-cjson, lsqlite3 with its SQLite, and the C bridge into
 `core-lua/build/SharedCoreLua.xcframework`, for the device and the Apple-silicon simulator. The target links it
-whole (`-all_load`: its one Swift file calls none of it), copies `core-lua/src` in as the folder `src`, and
-re-exports the C module `SharedCoreLuaBridge` (`lua.h`, `lauxlib.h`, `scb.h`), so `import SharedCoreLua` is enough to
-call `scb_open(LuaCore.directory.path())`. Swift sees C functions only: Lua's function-like macros (`lua_pcall`,
-`lua_tostring`) are written as what they expand to (`lua_pcallk`, `lua_tolstring`). The module map sits in
-`Headers/SharedCoreLuaBridge/`, not at the top as `SharedCoreRust`'s does: Xcode copies every XCFramework's headers
-into one `include` folder, where two top-level `module.modulemap` files collide. Its `sqlite3_*` symbols stay
-unexported for the reason above, guarded by `linkingTheLuaCoreLeavesSwiftOnTheOperatingSystemsSQLite`.
-The coverage gate reads only the app's target, so nothing in `SharedCoreLua` is measured. `LuaCore.swift` is there
-only because a bundle is found from a class inside it, and `LuaBridgeTests` runs its one line. Swift that wraps the
-Lua core goes in the app target (`SharedCoreBench/Core/`), where the gate reads it, never beside `LuaCore.swift`.
+whole (`-all_load`: its one Swift file calls none of it), copies `core-lua/src` in as the folder `src`
+with the vendored `dkjson.lua` beside it, and re-exports the C module `SharedCoreLuaBridge` (`lua.h`, `lauxlib.h`,
+`scb.h`), so `import SharedCoreLua` is enough to call `scb_open(LuaCore.directory.path())`. Swift sees C functions
+only: Lua's function-like macros (`lua_pcall`, `lua_tostring`) are written as what they expand to (`lua_pcallk`,
+`lua_tolstring`). The module map sits in `Headers/SharedCoreLuaBridge/`, not at the top as `SharedCoreRust`'s does:
+Xcode copies every XCFramework's headers into one `include` folder, where two top-level `module.modulemap` files
+collide. Its `sqlite3_*` symbols stay unexported for the reason above, guarded by
+`linkingTheLuaCoreLeavesSwiftOnTheOperatingSystemsSQLite`. `shared_core.workloads` requires dkjson when it loads, and
+`scb_open` looks only in `src`, so `LuaDecodeWorkload` adds `LuaCore.dkjsonDirectory` to its own state's
+`package.path`. The coverage gate reads only the app's target, so nothing in `SharedCoreLua` is measured.
+`LuaCore.swift` is there only because a bundle is found from a class inside it, and the tests that open a Lua core run
+it. Swift that wraps the Lua core goes in the app target (`SharedCoreBench/Core/`), where the gate reads it, never
+beside `LuaCore.swift`.
 
 `LuaSharedCore` is that Swift: one Lua state per core, with the core at stack index 1 and each call's result read at
 index 2 before `lua_settop(state, 1)` drops it. It calls with `lua_callk`, unprotected, so an error raised past the
@@ -108,15 +111,17 @@ Benchmarks live in the `BenchTests` target and scheme, which test Release agains
 the tests as `TEST_RUNNER_BENCH_STORAGE` (`BENCH_STORAGE` inside them); batched and chatty run only
 `IngestBenchmark` and `CatalogueBenchmark`, and the table gives their overhead over embedded.
 The core workloads are `DecodeBenchmark`, `IngestBenchmark` and `CatalogueBenchmark` (benchmarks 6–9), Android's
-set: decode calls the KMP `Workloads` object through `Core/KmpDecodeWorkload.swift` or the Rust core's `decode`
-through `Core/RustDecodeWorkload.swift`, and the others go through `SharedCore` on workloads in
+set: decode calls the KMP `Workloads` object through `Core/KmpDecodeWorkload.swift`, the Rust core's `decode`
+through `Core/RustDecodeWorkload.swift` or the Lua core's `workloads` through `Core/LuaDecodeWorkload.swift`, which
+times lua-cjson and then dkjson, whose rows end in `Dkjson`. The others go through `SharedCore` on workloads in
 `SharedCoreBench/Bench/`, whose counts on a tiny input `SharedCoreBenchTests` checks.
-`BoundaryBenchmark` (benchmarks 1–5) calls the KMP `Boundary` object through `Core/KmpBoundaryWorkload.swift` or the
-Rust probes through `Core/RustBoundaryWorkload.swift`; the scheme runs it alongside the core workloads, and
-`-only-testing:BenchTests/BoundaryBenchmark` runs it alone. Boundary, decode, ingest and catalogue run on the core
-named by `TEST_RUNNER_BENCH_CORE` (`kmp` or `rust`, `BENCH_CORE` inside the tests; `kmp` when unset), and an unknown
-name fails the run. Ingest and catalogue open it on the `BENCH_STORAGE` variant through `BenchRun.open`, so Rust runs
-embedded or on `RustStoragePort`.
+`BoundaryBenchmark` (benchmarks 1–5) calls the KMP `Boundary` object through `Core/KmpBoundaryWorkload.swift`, the
+Rust probes through `Core/RustBoundaryWorkload.swift` or the Lua ones through `Core/LuaBoundaryWorkload.swift`; the
+scheme runs it alongside the core workloads, and `-only-testing:BenchTests/BoundaryBenchmark` runs it alone. Boundary,
+decode, ingest and catalogue run on the core named by `TEST_RUNNER_BENCH_CORE` (`kmp` or `rust`, `BENCH_CORE` inside
+the tests; `kmp` when unset), and an unknown name fails the run. `lua` runs boundary and decode only. Ingest and
+catalogue open the core on the `BENCH_STORAGE` variant through `BenchRun.open`, so Rust runs embedded or on
+`RustStoragePort`.
 
 The app-level benchmarks (10–11, `SUITE=app`) are XCUITests in the `BenchUITests` target and scheme, also Release:
 `StartupBenchmark` times cold starts with `XCTApplicationLaunchMetric` and the app's `firstPage` signpost interval

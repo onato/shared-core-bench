@@ -29,6 +29,7 @@ enum BenchRun {
             switch core {
             case .kmp: KmpSharedCore.open(storage, dbPath: dbPath, empty: true)
             case .rust: RustSharedCore.open(storage, dbPath: dbPath, empty: true)
+            case .lua: fatalError("TODO")
             }
         }
     }
