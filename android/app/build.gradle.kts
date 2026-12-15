@@ -68,10 +68,12 @@ kotlin {
 dependencies {
     implementation("bench:core-kmp")
     implementation(project(":fixtures"))
+    implementation(project(":lua"))
     implementation(project(":rust"))
     implementation(project(":storage"))
     kover(project(":benchmark"))
     kover(project(":fixtures"))
+    kover(project(":lua"))
     kover(project(":rust"))
     kover(project(":storage"))
     implementation(platform(libs.compose.bom))

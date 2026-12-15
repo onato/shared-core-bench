@@ -170,3 +170,22 @@ the same two up in `app/build.gradle.kts`: neither reaches `:app` through its de
 
 AGP packages `libshared_core.so` unstripped ("Unable to strip"): the app declares no
 `ndkVersion`, which would make every build need the NDK. cargo builds it `--release`.
+
+## The Lua core: the `:lua` module
+
+`android/lua` (package `bench.lua`) loads the C bridge of `core-lua` through JNI. The C side is
+`core-lua/bridge/jni/`, apart from `bridge/*.c`, which the iOS build and the bridge's host tests
+compile. Two tasks build it with `core-lua/vendor` and `bridge/scb.c` into `shared_core_lua`:
+
+- `hostLuaBridge` runs `clang` for JVM tests, which find the library through `java.library.path`
+  (`LuaBridgeTest`). `jni.h` comes from the JDK running Gradle. Android Studio's JDK ships none, so
+  under it the task takes the one `/usr/libexec/java_home` names.
+- `ndkLuaBridge` runs the NDK's clang for `arm64-v8a` and `x86_64` into the module's generated
+  `jniLibs`. Only the tasks that package native libraries depend on it, so `make test`, `make lint`
+  and `make coverage` need no NDK. It takes `ANDROID_NDK_HOME`, or else the newest NDK under
+  `$ANDROID_HOME/ndk`.
+
+Both are up to date until one of those sources changes: SQLite takes most of the build.
+`LUA_BRIDGE_WARNING_FLAGS` in `gates.mk` covers the JNI C alone. Everything is compiled with
+`-fvisibility=hidden`, so only the `JNIEXPORT` functions are exported and neither Lua's nor
+SQLite's symbols meet another library's. AGP packages the library unstripped, as it does `:rust`'s.

@@ -1,0 +1,196 @@
+import com.android.build.api.variant.LibraryAndroidComponentsExtension
+import java.io.ByteArrayOutputStream
+
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kover)
+    alias(libs.plugins.ktlint)
+    alias(libs.plugins.detekt)
+}
+
+// Warnings are errors in the JNI C alone: the vendored C is as upstream wrote it.
+abstract class LuaBridgeBuild : DefaultTask() {
+    @get:Internal
+    abstract val core: DirectoryProperty
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val sources: FileTree
+        get() =
+            core.asFileTree.matching {
+                include("vendor/*/*.c", "vendor/*/*.h", "bridge/scb.c", "bridge/scb.h", "bridge/jni/*")
+            }
+
+    @get:Input
+    abstract val warningFlags: ListProperty<String>
+
+    @get:OutputDirectory
+    abstract val libraries: DirectoryProperty
+
+    @get:Inject
+    abstract val exec: ExecOperations
+
+    protected fun build(
+        library: File,
+        clang: String,
+        flags: List<String>,
+        linkerFlags: List<String> = emptyList(),
+    ) {
+        val (jni, linked) = sources.filter { it.extension == "c" }.partition { it.parentFile.name == "jni" }
+        val coreDir = core.get().asFile
+        val common = listOf(clang, "-fPIC", "-fvisibility=hidden", "-DLUA_USE_POSIX", "-I$coreDir/vendor/lua") + flags
+        temporaryDir.deleteRecursively()
+        temporaryDir.mkdirs()
+        library.parentFile.mkdirs()
+        exec.exec {
+            workingDir(temporaryDir)
+            commandLine(common + warningFlags.get() + "-I$coreDir/bridge" + "-c" + jni)
+        }
+        exec.exec {
+            commandLine(common + "-shared" + linkerFlags + linked + temporaryDir.listFiles()!!)
+            args("-lm", "-ldl", "-o", library)
+        }
+    }
+}
+
+abstract class HostLuaBridge : LuaBridgeBuild() {
+    @TaskAction
+    fun buildForHost() {
+        val headers = jniHeaders()
+        val platform = headers.listFiles()!!.single { it.resolve("jni_md.h").exists() }
+        build(
+            libraries.get().asFile.resolve(System.mapLibraryName("shared_core_lua")),
+            "clang",
+            listOf("-I$headers", "-I$platform"),
+        )
+    }
+
+    // Android Studio's JDK ships no jni.h, so a build it runs takes the one macOS names as the default.
+    private fun jniHeaders(): File {
+        val running = File(System.getProperty("java.home"), "include")
+        if (running.resolve("jni.h").exists()) return running
+        val output = ByteArrayOutputStream()
+        exec.exec {
+            commandLine("/usr/libexec/java_home")
+            standardOutput = output
+        }
+        return File(output.toString().trim(), "include")
+    }
+}
+
+// Only the tasks that package jniLibs depend on this, so unit tests and lint never need the NDK.
+abstract class NdkLuaBridge : LuaBridgeBuild() {
+    @get:Input
+    abstract val ndk: Property<String>
+
+    @get:Input
+    abstract val minSdk: Property<String>
+
+    @TaskAction
+    fun buildForDevices() {
+        val toolchain = File(ndk.get(), "toolchains/llvm/prebuilt").listFiles()!!.single { it.isDirectory }
+        val targets = mapOf("arm64-v8a" to "aarch64-linux-android", "x86_64" to "x86_64-linux-android")
+        targets.forEach { (abi, target) ->
+            build(
+                libraries.get().asFile.resolve("$abi/libshared_core_lua.so"),
+                "$toolchain/bin/clang",
+                listOf("--target=$target${minSdk.get()}", "-O2"),
+                // Android 15 devices with 16 KB pages need it, and NDK 26 doesn't default to it.
+                linkerFlags = listOf("-Wl,-z,max-page-size=16384"),
+            )
+        }
+    }
+}
+
+val coreDir = rootDir.resolve("../core-lua").canonicalFile
+
+tasks.withType<LuaBridgeBuild>().configureEach {
+    core.set(coreDir)
+    warningFlags.set(
+        providers
+            .fileContents(layout.projectDirectory.file("../../gates.mk"))
+            .asText
+            .map { gates ->
+                val flags = Regex("(?m)^LUA_BRIDGE_WARNING_FLAGS := (.*)$").find(gates)!!.groupValues[1]
+                flags.split(" ")
+            },
+    )
+}
+
+val hostLuaBridge =
+    tasks.register<HostLuaBridge>("hostLuaBridge") {
+        libraries.set(layout.buildDirectory.dir("hostLuaBridge"))
+    }
+
+val newestNdk =
+    providers.environmentVariable("ANDROID_HOME").map { sdk ->
+        val installed = File(sdk, "ndk").listFiles().orEmpty().filter { it.isDirectory }
+        installed.maxBy { ndk -> ndk.name.split(".").joinToString(".") { it.padStart(10, '0') } }.path
+    }
+
+val ndkLuaBridge =
+    tasks.register<NdkLuaBridge>("ndkLuaBridge") {
+        ndk.set(providers.environmentVariable("ANDROID_NDK_HOME").orElse(newestNdk))
+        minSdk.set(libs.versions.android.minSdk)
+        libraries.set(layout.buildDirectory.dir("ndkLuaBridge"))
+    }
+
+android {
+    namespace = "bench.lua"
+    compileSdk =
+        libs.versions.android.compileSdk
+            .get()
+            .toInt()
+    defaultConfig {
+        minSdk =
+            libs.versions.android.minSdk
+                .get()
+                .toInt()
+    }
+    testOptions {
+        unitTests.all { test ->
+            test.inputs.files(hostLuaBridge).withPropertyName("hostLuaBridge")
+            test.systemProperty(
+                "java.library.path",
+                hostLuaBridge
+                    .get()
+                    .libraries
+                    .get()
+                    .asFile.path,
+            )
+        }
+    }
+}
+
+extensions.getByType<LibraryAndroidComponentsExtension>().onVariants { variant ->
+    variant.sources.jniLibs?.addGeneratedSourceDirectory(ndkLuaBridge, NdkLuaBridge::libraries)
+}
+
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors = true
+    }
+}
+
+dependencies {
+    testImplementation(libs.junit)
+}
+
+// Measured and gated with the app: its `app` variant takes this module's debug unit tests.
+kover {
+    currentProject {
+        createVariant("app") {
+            add("debug")
+        }
+    }
+}
+
+ktlint {
+    version = libs.versions.ktlint.get()
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    source.setFrom("src")
+}
