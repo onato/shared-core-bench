@@ -22,9 +22,11 @@ For each PR in scope:
 - its review threads and the `claude-review` comments, especially findings that needed a second
   round
 - failed `ci`, `ci-ios`, `policy / …` and `claude / review` runs (`gh pr checks`, `gh run view --log-failed`)
-- the session log, `.ralph/logs/<timestamp>-<issue>.log` in the checkout the loop ran from. It is
-  stream-json. The final `result` event holds the session's answer, its turn count and duration,
-  and `rate_limit_event` lines give weekly usage.
+- the session log, `.ralph/logs/<timestamp>-<issue>.log` in the checkout the loop ran from, which is
+  neither the main checkout nor your worktree. This prints the folder:
+  `git worktree list --porcelain | sed -n 's|^worktree ||p' | while read -r w; do find "$w/.ralph/logs" -maxdepth 0 2>/dev/null; done`.
+  The log is stream-json. The final `result` event holds the session's answer, its turn count and
+  duration, and `rate_limit_event` lines give weekly usage.
 
 Also read the loop's own stop messages, and any issue the loop moved to In review.
 
