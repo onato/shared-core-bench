@@ -40,7 +40,7 @@ learned.
 
   Either list may be `none` (say why). Order the tests to write first so each one needs code the
   earlier ones didn't: a test the previous step already satisfies belongs in no list.
-- **Before filing an issue**, check these eight things. Each one cost a session time when an issue
+- **Before filing an issue**, check these nine things. Each one cost a session time when an issue
   left it out:
   - **Where the code goes.** Name the module, and check that the module can depend on what the
     code uses. An Android library can't depend on `:app`, so #123 had to be split partway
@@ -103,6 +103,14 @@ learned.
     only when the stubs throw; a `fatalError("TODO")` stub crashes the whole parameterized suite
     into one failure, so ask for the count only where the stubbed methods `throws` (`ios/README.md`
     → Testing traps, #589).
+  - **What it assumes a library does, and how big its twin is.** When the issue rests on what a
+    library does (a decoder keeps integers, a flag exists, a call returns `nil`), run a one-line
+    probe against the pinned version and put the result in the issue. #609 said to compare numbers
+    with `math.type` and #611 that lua-cjson keeps integers; the pinned lua-cjson decodes `3` and
+    `3.0` to the same float (`math.type(cjson.decode("3"))` is `float`), so #609 changed decoder
+    mid-session and #611 split out #651, which waits for the owner. When the issue mirrors code
+    another core already has, size it from that code and its tests (`wc -l`): #609 mirrored a
+    runner of 541 lines with its tests, and its session wrote 465 before splitting off #646.
 - Hierarchy uses GitHub sub-issues: one parent issue per milestone, tasks as its sub-issues, and
   GitHub issue dependencies ("blocked by") for order.
 - Board: https://github.com/users/onato/projects/2
