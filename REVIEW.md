@@ -13,6 +13,13 @@ result. A contract case that went green partway through the inner loop is expect
 - A red run made by breaking code on purpose, or a test that passed on its first run and was
   kept, is a **hard** finding.
 - Missing or unconvincing evidence is a **hard** finding.
+- A listed test that was dropped stays unticked and struck through in the issue, with the reason on
+  its line (`- [ ] ~~A failed commit …~~ dropped: passed on its first run, pinned by <spec>`), so a
+  tick always means a test that exists.
+- A test added after its code, such as one the review asks for, shows its red by running against the
+  code from before the feature (`main`'s source, or the commit before). That is not breaking code on
+  purpose. When no such state can fail it, the body names what the test now tells apart instead, and
+  keeping it is not a finding. A test listed in the issue is still written before its code.
 - A change with no new behaviour (docs, config, `Structural:`) needs no red run but must say why.
 
 Start each such finding's top-level entry with `Evidence:`, so it reads apart from the other
