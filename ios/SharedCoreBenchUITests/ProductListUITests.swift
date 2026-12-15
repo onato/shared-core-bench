@@ -75,12 +75,13 @@ final class ProductListUITests: XCTestCase {
 
 /// The core a run names, with the label Settings shows for it.
 private enum RunCore: String {
-    case kmp, rust
+    case kmp, rust, lua
 
     var label: String {
         switch self {
         case .kmp: "KMP"
         case .rust: "Rust (UniFFI)"
+        case .lua: "Lua"
         }
     }
 }
