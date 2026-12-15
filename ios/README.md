@@ -95,9 +95,9 @@ Rust core's `begin` and `commit` wait in `RustStoragePort` and run inside the bl
 
 `make test-ios-ui SIM_UDID=…` runs the XCUITests in `SharedCoreBenchUITests` in fixture mode, outside
 `make test` like Android's `test-android-device`. It uninstalls the app first, so no database from an earlier
-launch shows before the fixture pages. `CORE=rust` runs them on the Rust core (`kmp` by default): the target passes it
-as `TEST_RUNNER_CORE`, and the tests launch the app with `-core` on it. `make test-ios` builds that scheme for testing without running it, so a
-UI test that stops compiling fails `make test`.
+launch shows before the fixture pages. `CORE=rust` or `CORE=lua` runs them on that core (`kmp` by default): the target
+passes it as `TEST_RUNNER_CORE`, and the tests launch the app with `-core` on it. `make test-ios` builds that scheme for
+testing without running it, so a UI test that stops compiling fails `make test`.
 
 Benchmarks live in the `BenchTests` target and scheme, which test Release against the Release framework
 (`project.yml` picks `XCFrameworks/$(CONFIGURATION:lower)`), so `make test` never runs them. Each prints one
