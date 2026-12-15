@@ -52,8 +52,10 @@ CHANGED_LEGS = $(eval CHANGED_LEGS := $(shell \
 	uv run python scripts/changed_legs.py --base $(MERGE_BASE)))$(CHANGED_LEGS)
 CHECKED_LEGS = $(filter-out $(if $(IS_MACOS),,ios),$(CHANGED_LEGS))
 
+# Every linter first: a lint finding then shows in seconds, not after a simulator run.
 CHECK_TARGETS = $(if $(filter ios,$(CHECKED_LEGS)),sim-udid) \
-	$(foreach leg,$(CHECKED_LEGS),test-$(leg) lint-$(leg) coverage-$(leg))
+	$(addprefix lint-,$(CHECKED_LEGS)) \
+	$(foreach leg,$(CHECKED_LEGS),test-$(leg) coverage-$(leg))
 
 check-changed: ## test, lint and coverage for only the legs the branch's changes reach
 	$(MAKE) $(strip $(CHECK_TARGETS))

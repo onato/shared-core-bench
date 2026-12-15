@@ -11,14 +11,14 @@ ROOT = Path(__file__).resolve().parents[2]
 @pytest.mark.parametrize(
     ("is_macos", "targets"),
     [
-        ("", "test-scripts lint-scripts coverage-scripts"),
+        ("", "lint-scripts test-scripts coverage-scripts"),
         (
             "Darwin",
-            "sim-udid test-scripts lint-scripts coverage-scripts test-ios lint-ios coverage-ios",
+            "sim-udid lint-scripts lint-ios test-scripts coverage-scripts test-ios coverage-ios",
         ),
     ],
 )
-def test_runs_test_lint_and_coverage_for_each_leg_given_and_ios_only_on_macos(is_macos, targets):
+def test_lints_every_leg_given_before_testing_any_and_ios_only_on_macos(is_macos, targets):
     run = subprocess.run(
         [
             "make",
