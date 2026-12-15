@@ -65,16 +65,23 @@ abstract class HostLuaBridge : LuaBridgeBuild() {
         )
     }
 
-    // Android Studio's JDK ships no jni.h, so a build it runs takes the one macOS names as the default.
     private fun jniHeaders(): File {
-        val running = File(System.getProperty("java.home"), "include")
-        if (running.resolve("jni.h").exists()) return running
+        val candidates = listOfNotNull(System.getProperty("java.home"), macDefaultJdk()).map { File(it, "include") }
+        return candidates.firstOrNull { it.resolve("jni.h").exists() }
+            ?: throw GradleException("No jni.h in $candidates: run Gradle on a JDK that ships it")
+    }
+
+    // Android Studio's JDK ships no jni.h, so a build it runs takes the one macOS names as the default.
+    private fun macDefaultJdk(): String? {
+        if ("mac" !in System.getProperty("os.name").lowercase()) return null
         val output = ByteArrayOutputStream()
-        exec.exec {
-            commandLine("/usr/libexec/java_home")
-            standardOutput = output
-        }
-        return File(output.toString().trim(), "include")
+        val result =
+            exec.exec {
+                commandLine("/usr/libexec/java_home")
+                standardOutput = output
+                isIgnoreExitValue = true
+            }
+        return output.toString().trim().takeIf { result.exitValue == 0 }
     }
 }
 
