@@ -299,10 +299,35 @@ seven choices the drafts make.
     `make bench PLATFORM=ios CORE=lua|all` (#632).
 11. **Checkpoint** with the Lua verdict on iOS (#633).
 
-#327, the recorded bench run, waits for Lua: at M5's checkpoint the owner ruled that one run covers
-all six OS × core combinations, on a quiet host, rather than KMP and Rust now and Lua later. It is
-blocked by M6's checkpoint (#633), which re-points it to M7's checkpoint when it files that issue.
-Until the run, a checkpoint's table is a smoke run.
+At the end of M6 the iOS app runs any of the three cores, chosen in Settings, the contract suite passes
+through the Swift `LuaSharedCore` embedded and on both port variants, and `make bench PLATFORM=ios
+CORE=all` runs the three side by side. Done, but for #651: see `docs/checkpoints/M6.md`, which also
+gives the Lua verdict on iOS: viable, so the track continues to Android.
+
+---
+
+## M7 — Android + Lua
+
+Parent #707. Drafted at the M6 checkpoint as `draft` sub-issues; `plan-approved` on #707 releases them
+to the loop. The core doesn't change; the work is JNI over the C bridge, then the Android twins of M6's
+app issues. #707 lists the eight choices the drafts make.
+
+1. **Retro fixes** — branches in the C bridge's gate (#708, owned), the `pr` skill naming the lines of
+   `main` a PR moves (#709, owned), iOS cores that can't open as results (#710), and the ruling on
+   evidence (#680, owned); the proposal #726 waits for the owner.
+2. **The `:lua` module** — the bridge over JNI for the host and both ABIs (#711), the JNI C's llvm-cov
+   gate (#712, owned), and the core opened from the app's assets (#713).
+3. **The core over JNI** — fetch, ingest, refresh and stats (#714), then page, detail and categories
+   (#715).
+4. **`LuaSharedCore`** and the contract suite through it (#716), and **Lua in the core picker** (#717).
+5. **Lua on the Android storage port** — writes (#718), then reads and the suite on both variants (#719).
+6. **Instrumented UI tests** on `CORE=lua` (#720).
+7. **Benchmarks** — boundary (#721), decode (#722), workloads 7–9 (#723), `make bench PLATFORM=android
+   CORE=lua|all` (#724).
+8. **Checkpoint** with the Lua verdict on Android (#725).
+
+#327, the recorded bench run, is under #707 and blocked by #725: by the owner's ruling one run covers all
+six OS × core combinations, on a quiet host. Until then a checkpoint's table is a smoke run.
 
 ---
 
@@ -325,5 +350,4 @@ writes `docs/checkpoints/<milestone>.md`.
 
 ## Later milestones (tasks written at each checkpoint)
 
-- **M7 — Android + Lua**: JNI bridge.
 - **M8 — Report**: HTML report, physical-device runs, verdict per hypothesis.

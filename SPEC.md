@@ -122,6 +122,12 @@ serves Swift unchanged: the crate also builds a `staticlib`, `make rust-xcframew
 and Apple-silicon simulator slices in an XCFramework, and the generated Swift bindings live in a
 `SharedCoreRust` framework target of their own, so the app's coverage gate needs no exclusion for them.
 
+The Lua core runs on Lua 5.4.9, lua-cjson and lsqlite3, vendored under `core-lua/vendor` for the apps.
+A small C bridge (`core-lua/bridge`) only opens a state with those C modules and the core loaded. On iOS
+`make lua-xcframework` packages it all in a `SharedCoreLua` framework target, with the Lua sources as resources,
+and Swift makes every call through the Lua C API itself (`LuaSharedCore`). An error raised past the core is a
+bug and aborts the app. dkjson serves only the decode workload.
+
 To keep the SQLite comparison fair, all three use the same SQLite version bundled into the core
 rather than the OS copy (noted as a deviation if a library forces otherwise).
 
@@ -175,6 +181,8 @@ build time, lines of hand-written glue.
 Glue on Android after M4: KMP's adapter `KmpSharedCore` is 181 lines with the cores' factory;
 Rust's is `RustSharedCore` (142) and `RustStoragePort` (132) in Kotlin, over 3 730 generated lines,
 plus `ffi.rs` (361) on the Rust side and the `:rust` module's build (144).
+Glue on iOS after M6, with the boundary and decode workloads: KMP 226 lines, Rust 702 (`ffi.rs` included) and
+Lua 754 (79 of them C); `docs/checkpoints/M6.md` has the parts.
 
 Results go into a single report with a chart per workload and a short verdict per hypothesis.
 
@@ -354,7 +362,8 @@ exists, so the remaining unknowns are the bridge and the core, not the app.
 4. **iOS + Rust/UniFFI**: XCFramework packaging, UniFFI Swift bindings.
    With 3 and 4 done, the UniFFI performance question has its answer (`docs/checkpoints/M5.md` →
    The UniFFI verdict).
-5. **iOS + Lua**: Swift calls the Lua C API directly; hand-written bridge.
+5. **iOS + Lua**: Swift calls the Lua C API directly; hand-written bridge. Lua proved viable, so the track
+   continues (`docs/checkpoints/M6.md` → The Lua verdict on iOS).
 6. **Android + Lua**: hardest — hand-written JNI on top of the C bridge.
 7. **Report** across all six combinations and the delegated-storage experiment.
 
