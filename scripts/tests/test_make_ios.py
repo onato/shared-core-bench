@@ -79,18 +79,19 @@ def test_make_ios_checks_its_result_bundle_ran_every_contract_case(target, bundl
 
 
 @pytest.mark.parametrize(
-    "target", [["test-ios"], ["test-ios-ui"], ["coverage-ios"], ["bench", "PLATFORM=ios"]]
+    "target",
+    [["test-ios"], ["test-ios-ui"], ["coverage-ios"], ["bench", "PLATFORM=ios"], ["bootstrap"]],
 )
-def test_the_rust_xcframework_is_built_before_xcodegen_reads_its_generated_bindings(target):
+def test_the_rust_and_lua_xcframeworks_are_built_before_xcodegen_reads_the_project(target):
     run = subprocess.run(
-        ["make", "--no-print-directory", "-n", *target, "SIM_UDID=sim-1"],
+        ["make", "--no-print-directory", "-n", *target, "SIM_UDID=sim-1", "IS_MACOS=Darwin"],
         cwd=ROOT,
         capture_output=True,
         text=True,
     )
 
-    steps = re.findall(r"make rust-xcframework|xcodegen generate", run.stdout)
-    assert steps == ["make rust-xcframework", "xcodegen generate"]
+    steps = re.findall(r"make (?:rust|lua)-xcframework|xcodegen generate", run.stdout)
+    assert steps == ["make rust-xcframework", "make lua-xcframework", "xcodegen generate"]
 
 
 def test_make_test_ios_ui_hands_the_ui_tests_the_core_it_is_given():

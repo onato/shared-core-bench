@@ -5,7 +5,7 @@ XcodeGen and is not checked in; `make test-ios` regenerates it each run. To open
 
 ```bash
 make bootstrap                  # XcodeGen, SwiftLint, ViewInspector
-make ios-framework rust-xcframework
+make ios-framework rust-xcframework lua-xcframework
 cd ios && xcodegen generate && open SharedCoreBench.xcodeproj
 ```
 
@@ -44,6 +44,20 @@ no exclusion. XcodeGen fails on a missing `SharedCoreRust` folder, so run `make 
 replace the OS's SQLite under every `import SQLite3` in the app, which
 `linkingTheRustCoreLeavesSwiftOnTheOperatingSystemsSQLite` guards. Its types share names with the app's
 (`Query`, `PageResult`); `RustBindingsTests` uses them bare only because it doesn't import the app.
+
+The Lua core arrives as the `SharedCoreLua` framework target: `make lua-xcframework`, which the same make targets
+run, compiles the vendored Lua, lua-cjson, lsqlite3 with its SQLite, and the C bridge into
+`core-lua/build/SharedCoreLua.xcframework`, for the device and the Apple-silicon simulator. The target links it
+whole (`-all_load`: its one Swift file calls none of it), copies `core-lua/src` in as the folder `src`, and
+re-exports the C module `SharedCoreLuaBridge` (`lua.h`, `lauxlib.h`, `scb.h`), so `import SharedCoreLua` is enough to
+call `scb_open(LuaCore.directory.path())`. Swift sees C functions only: Lua's function-like macros (`lua_pcall`,
+`lua_tostring`) are written as what they expand to (`lua_pcallk`, `lua_tolstring`). The module map sits in
+`Headers/SharedCoreLuaBridge/`, not at the top as `SharedCoreRust`'s does: Xcode copies every XCFramework's headers
+into one `include` folder, where two top-level `module.modulemap` files collide. Its `sqlite3_*` symbols stay
+unexported for the reason above, guarded by `linkingTheLuaCoreLeavesSwiftOnTheOperatingSystemsSQLite`.
+The coverage gate reads only the app's target, so nothing in `SharedCoreLua` is measured. `LuaCore.swift` is there
+only because a bundle is found from a class inside it, and `LuaBridgeTests` runs its one line. Swift that wraps the
+Lua core goes in the app target (`SharedCoreBench/Core/`), where the gate reads it, never beside `LuaCore.swift`.
 
 `SqliteStoragePort` is the app's own storage for the KMP core (`KmpSharedCore.create(swiftPortAt:calls:)`):
 core-kmp's `Product.sq` copied statement for statement onto the SQLite3 C API, linking the OS's SQLite as

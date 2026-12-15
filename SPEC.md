@@ -132,6 +132,9 @@ The Rust core keeps the SQLite rusqlite bundles, 3.54.1, on iOS too. Its static 
 OS copy: the app's Swift storage port read 3.54.1 instead of 3.51.0, while KMP's framework, linked
 on its own, stayed on the OS copy. The framework therefore keeps those symbols unexported
 (`ios/project.yml`), so Swift and KMP stay on the OS's SQLite and the iOS + KMP numbers don't move.
+The Lua core runs the SQLite 3.53.0 amalgamation that lsqlite3 0.9.7 bundles (`core-lua/vendor/lsqlite3`), on iOS
+too. Exported from the `SharedCoreLua` framework it did the same, the app reading 3.53.0, so that framework keeps
+its `sqlite3_*` symbols unexported as well.
 
 ## Benchmarks
 

@@ -1,0 +1,6 @@
+module SharedCoreLuaBridge {
+    header "lua.h"
+    header "lauxlib.h"
+    header "scb.h"
+    export *
+}
