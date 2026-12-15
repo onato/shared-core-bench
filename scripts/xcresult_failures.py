@@ -6,11 +6,12 @@ crash the bundle has only a mangled frame, so the Swift lines come from macOS's 
 
 import json
 import sys
+import time
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from time import sleep
 
-REPORTS = Path.home() / "Library/Logs/DiagnosticReports"
+CRASH_REPORTS = Path.home() / "Library/Logs/DiagnosticReports"
 # macOS writes a report up to 10 s after the crash.
 REPORT_WAIT_S = 20
 
@@ -23,10 +24,10 @@ def source_lines(report: dict) -> list[str]:
     ]
 
 
-def crash_reports(simulators: list[str], started: float) -> dict[str, dict]:
+def crash_reports(folder: Path, simulators: list[str], started: float) -> dict[str, dict]:
     """The app's crash reports from `simulators` since `started`, by file name."""
     found = {}
-    for path in sorted(REPORTS.glob("SharedCoreBench*.ips")):
+    for path in sorted(folder.glob("SharedCoreBench*.ips")):
         # One line of JSON names the app; the report is the JSON after it.
         report = json.loads(path.read_text().split("\n", 1)[1])
         captured = datetime.strptime(report["captureTime"], "%Y-%m-%d %H:%M:%S.%f %z")
@@ -36,10 +37,10 @@ def crash_reports(simulators: list[str], started: float) -> dict[str, dict]:
     return found
 
 
-def print_crashes(summary: dict) -> None:
+def print_crashes(summary: dict, folder: Path, sleep: Callable[[float], None]) -> None:
     simulators = [run["device"]["deviceId"] for run in summary["devicesAndConfigurations"]]
     for _ in range(REPORT_WAIT_S):
-        if reports := crash_reports(simulators, summary["startTime"]):
+        if reports := crash_reports(folder, simulators, summary["startTime"]):
             break
         sleep(1)
     else:
@@ -53,7 +54,7 @@ def print_crashes(summary: dict) -> None:
             print(f"  {line}")
 
 
-def main() -> int:
+def main(folder: Path = CRASH_REPORTS, sleep: Callable[[float], None] = time.sleep) -> int:
     text = sys.stdin.read()
     if not text:
         return 0
@@ -63,7 +64,7 @@ def main() -> int:
         for line in failure["failureText"].splitlines():
             print(f"  {line}")
     if any("crash" in failure["failureText"].lower() for failure in summary["testFailures"]):
-        print_crashes(summary)
+        print_crashes(summary, folder, sleep)
     return 0
 
 

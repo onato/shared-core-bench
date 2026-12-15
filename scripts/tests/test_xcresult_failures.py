@@ -11,15 +11,13 @@ STARTED = 1_800_000_000
 SIM = "SIM-1"
 
 
-@pytest.fixture(autouse=True)
-def reports(tmp_path, monkeypatch):
-    monkeypatch.setattr(xcresult_failures, "REPORTS", tmp_path)
-    return tmp_path
+def no_wait(seconds):
+    raise AssertionError("waited for a crash report")
 
 
-def run(capsys, monkeypatch, text):
+def run(capsys, monkeypatch, text, reports=None, sleep=no_wait):
     monkeypatch.setattr("sys.stdin", io.StringIO(text))
-    status = xcresult_failures.main()
+    status = xcresult_failures.main(reports, sleep)
     return status, capsys.readouterr().out
 
 
@@ -98,9 +96,9 @@ def write_report(reports, name, *frames, sim=SIM, after=2):
     (reports / f"SharedCoreBench-{name}.ips").write_text(f"{header}\n{json.dumps(body)}")
 
 
-def test_a_crash_prints_the_source_lines_of_the_crashed_thread(capsys, monkeypatch, reports):
+def test_a_crash_prints_the_source_lines_of_the_crashed_thread(capsys, monkeypatch, tmp_path):
     write_report(
-        reports,
+        tmp_path,
         "1",
         frame("_assertionFailure(_:_:file:line:flags:)"),
         frame("static LuaSharedCore.open(_:)", "LuaSharedCore.swift", 28),
@@ -109,7 +107,7 @@ def test_a_crash_prints_the_source_lines_of_the_crashed_thread(capsys, monkeypat
         frame("closure #1 in lua()", "@__swiftmacro_4Test.swift", 5),
     )
 
-    assert run(capsys, monkeypatch, crashed_summary()) == (
+    assert run(capsys, monkeypatch, crashed_summary(), tmp_path) == (
         0,
         CRASHED + "Crash, from SharedCoreBench-1.ips:\n"
         "  LuaSharedCore.swift:28 static LuaSharedCore.open(_:)\n"
@@ -119,43 +117,41 @@ def test_a_crash_prints_the_source_lines_of_the_crashed_thread(capsys, monkeypat
 
 @pytest.mark.parametrize("other", [{"sim": "SIM-2"}, {"after": -60}])
 def test_a_report_from_another_simulator_or_an_earlier_run_is_left_out(
-    capsys, monkeypatch, reports, other
+    capsys, monkeypatch, tmp_path, other
 ):
-    write_report(reports, "1", frame("other()", "Other.swift", 1), **other)
-    write_report(reports, "2", frame("mine()", "Mine.swift", 2))
+    write_report(tmp_path, "1", frame("other()", "Other.swift", 1), **other)
+    write_report(tmp_path, "2", frame("mine()", "Mine.swift", 2))
 
-    assert run(capsys, monkeypatch, crashed_summary()) == (
+    assert run(capsys, monkeypatch, crashed_summary(), tmp_path) == (
         0,
         CRASHED + "Crash, from SharedCoreBench-2.ips:\n  Mine.swift:2 mine()\n",
     )
 
 
-def test_a_report_macos_has_not_written_yet_is_waited_for(capsys, monkeypatch, reports):
+def test_a_report_macos_has_not_written_yet_is_waited_for(capsys, monkeypatch, tmp_path):
     slept = []
 
     def write_after_two_sleeps(seconds):
         slept.append(seconds)
         if len(slept) == 2:
-            write_report(reports, "1", frame("late()", "Late.swift", 3))
+            write_report(tmp_path, "1", frame("late()", "Late.swift", 3))
 
-    monkeypatch.setattr(xcresult_failures, "sleep", write_after_two_sleeps)
-
-    assert run(capsys, monkeypatch, crashed_summary()) == (
+    assert run(capsys, monkeypatch, crashed_summary(), tmp_path, write_after_two_sleeps) == (
         0,
         CRASHED + "Crash, from SharedCoreBench-1.ips:\n  Late.swift:3 late()\n",
     )
 
 
-def test_a_crash_whose_report_never_comes_says_so_instead_of_waiting_on(capsys, monkeypatch):
+def test_a_crash_whose_report_never_comes_says_so_instead_of_waiting_on(
+    capsys, monkeypatch, tmp_path
+):
     waited = []
 
     def give_up_after_a_minute(seconds):
         waited.append(seconds)
         assert sum(waited) < 60, "still waiting"
 
-    monkeypatch.setattr(xcresult_failures, "sleep", give_up_after_a_minute)
-
-    assert run(capsys, monkeypatch, crashed_summary()) == (
+    assert run(capsys, monkeypatch, crashed_summary(), tmp_path, give_up_after_a_minute) == (
         0,
         CRASHED + "No crash report for this run in ~/Library/Logs/DiagnosticReports after 20 s.\n",
     )
