@@ -53,6 +53,9 @@ targets:
       - path: ../core-lua/src
         type: folder
         buildPhase: resources
+      # The decode benchmark's second decoder; the core itself runs on lua-cjson.
+      - path: ../core-lua/vendor/dkjson/dkjson.lua
+        buildPhase: resources
     dependencies:
       - framework: ../core-lua/build/SharedCoreLua.xcframework
         embed: false

@@ -2,8 +2,8 @@ import Foundation
 @testable import SharedCoreBench
 import XCTest
 
-/// SPEC.md boundary micro-benchmarks 1–5 through the bridge of the core `BENCH_CORE` names: K/N → Objective-C
-/// or UniFFI's Swift bindings. Each name ends in the workload's size.
+/// SPEC.md boundary micro-benchmarks 1–5 through the bridge of the core `BENCH_CORE` names: K/N → Objective-C,
+/// UniFFI's Swift bindings or the Lua C API. Each name ends in the workload's size.
 final class BoundaryBenchmark: XCTestCase {
     private static let kibibyte = 1_024
 
@@ -52,7 +52,7 @@ final class BoundaryBenchmark: XCTestCase {
     }
 
     /// KMP's echo comes back as a bridged `NSString`, whose `length` is O(1); `utf8.count` would walk all 100 KB
-    /// inside the timing. Rust's comes back a native ASCII `String`, whose `length` is O(1) as well.
+    /// inside the timing. Rust's and Lua's come back as native ASCII `String`s, whose `length` is O(1) as well.
     private func stringLength(_ workload: BoundaryWorkload) -> Int {
         (workload.stringRoundTrip() as NSString).length
     }
@@ -62,6 +62,7 @@ final class BoundaryBenchmark: XCTestCase {
         let workload: BoundaryWorkload = switch try BenchRun.core() {
         case .kmp: KmpBoundaryWorkload(size: size)
         case .rust: RustBoundaryWorkload(size: size)
+        case .lua: LuaBoundaryWorkload(size: size)
         }
         XCTAssertEqual(run(workload), size)
 
