@@ -13,7 +13,7 @@ final class LuaStoragePortTests {
 
     @Test(arguments: [PortCalls.batched, .chatty])
     func aWriteThePortFailsPartwayThroughAPageFailsTheIngestWithNothingStored(calls: PortCalls) throws {
-        let core = LuaSharedCore.create(swiftPortAt: dbPath, calls: calls)
+        let core = try #require(LuaSharedCore.create(swiftPortAt: dbPath, calls: calls))
         try execute("""
             CREATE TRIGGER fail_insert BEFORE INSERT ON product WHEN (SELECT count(*) FROM product) = 1
             BEGIN SELECT RAISE(ABORT, 'disk full'); END
@@ -24,7 +24,7 @@ final class LuaStoragePortTests {
     }
 
     @Test func aSoftDeleteThatFailsAtTheEndOfAWalkFailsTheIngestWithNoneOfItsPageStored() throws {
-        let core = LuaSharedCore.create(swiftPortAt: dbPath, calls: .batched)
+        let core = try #require(LuaSharedCore.create(swiftPortAt: dbPath, calls: .batched))
         _ = core.ingest(requestId: 1, status: 200, body: page(count: 1))
         core.refresh()
         let request = try #require(core.nextFetch())
@@ -37,7 +37,7 @@ final class LuaStoragePortTests {
     }
 
     @Test func aReadTheSqlitePortFailsIsAStorageFailureFromEachOfTheCoresReads() throws {
-        let core = LuaSharedCore.create(swiftPortAt: dbPath, calls: .batched)
+        let core = try #require(LuaSharedCore.create(swiftPortAt: dbPath, calls: .batched))
         try execute("DROP TABLE product")
 
         #expect(core.page(cursor: nil, size: 20, query: Query()) == .storageFailed)

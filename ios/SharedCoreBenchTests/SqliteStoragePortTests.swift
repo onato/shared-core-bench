@@ -11,8 +11,8 @@ final class SqliteStoragePortTests {
         try? FileManager.default.removeItem(atPath: dbPath)
     }
 
-    @Test func aWriteSQLiteFailsReturnsSQLitesMessage() {
-        let port = SqliteStoragePort(dbPath: dbPath)
+    @Test func aWriteSQLiteFailsReturnsSQLitesMessage() throws {
+        let port = try #require(SqliteStoragePort(dbPath: dbPath))
         _ = port.upsertOne(item: product(id: 1), generation: 1)
         otherConnection { exec($0, """
             CREATE TRIGGER fail_insert BEFORE INSERT ON product BEGIN SELECT RAISE(ABORT, 'disk full'); END;
@@ -28,8 +28,8 @@ final class SqliteStoragePortTests {
         #expect(results.map { $0 as? StorageError } == Array(repeating: StorageError(message: "disk full"), count: 3))
     }
 
-    @Test func aReadSQLiteFailsReturnsSQLitesMessage() {
-        let port = SqliteStoragePort(dbPath: dbPath)
+    @Test func aReadSQLiteFailsReturnsSQLitesMessage() throws {
+        let port = try #require(SqliteStoragePort(dbPath: dbPath))
 
         let results = otherConnection { writer in
             // An exclusive lock keeps every other connection from reading.
@@ -44,8 +44,8 @@ final class SqliteStoragePortTests {
                 == Array(repeating: StorageError(message: "database is locked"), count: 4))
     }
 
-    @Test func aTransactionWhoseBlockReturnsAnErrorKeepsNoneOfItsWritesAndTheNextOneCommits() {
-        let port = SqliteStoragePort(dbPath: dbPath)
+    @Test func aTransactionWhoseBlockReturnsAnErrorKeepsNoneOfItsWritesAndTheNextOneCommits() throws {
+        let port = try #require(SqliteStoragePort(dbPath: dbPath))
 
         let failed = port.transaction {
             _ = port.upsertOne(item: self.product(id: 1), generation: 1)
@@ -57,8 +57,8 @@ final class SqliteStoragePortTests {
         #expect([1, 2].map { storedId(port, $0) } == [nil, 2])
     }
 
-    @Test func aCommitThatFailsKeepsNoneOfTheTransactionsWritesAndTheNextOneCommits() {
-        let port = SqliteStoragePort(dbPath: dbPath)
+    @Test func aCommitThatFailsKeepsNoneOfTheTransactionsWritesAndTheNextOneCommits() throws {
+        let port = try #require(SqliteStoragePort(dbPath: dbPath))
         _ = port.transaction { port.upsertOne(item: self.product(id: 1), generation: 1) }
 
         let failed = otherConnection { reader in

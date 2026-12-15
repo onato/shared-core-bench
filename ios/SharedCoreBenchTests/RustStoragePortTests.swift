@@ -17,14 +17,14 @@ final class RustStoragePortTests {
 
     @Test func aRustCoreOnThePortPagesBackAnIngestedPageAsTheEmbeddedCoreDoes() throws {
         let embedded = try #require(RustSharedCore.open(.embedded, dbPath: path("embedded.db"), empty: false))
-        let onThePort = RustSharedCore.create(swiftPortAt: path("port.db"), calls: .batched)
+        let onThePort = try #require(RustSharedCore.create(swiftPortAt: path("port.db"), calls: .batched))
 
         #expect(ingestAndPage(onThePort) == ingestAndPage(embedded))
     }
 
     @Test func aWriteTheSqlitePortFailsIsAStorageErrorCarryingSqlitesReasonWithNothingStored() throws {
         let dbPath = path("port.db")
-        let port = RustStoragePort(port: SqliteStoragePort(dbPath: dbPath))
+        let port = RustStoragePort(port: try #require(SqliteStoragePort(dbPath: dbPath)))
         let writer = try Connection(dbPath: dbPath)
         try writer.execute("BEGIN IMMEDIATE")
         port.begin()
@@ -36,7 +36,7 @@ final class RustStoragePortTests {
     }
 
     @Test func writesRolledBackAreLeftOutOfTheNextCommit() throws {
-        let port = RustStoragePort(port: SqliteStoragePort(dbPath: path("port.db")))
+        let port = RustStoragePort(port: try #require(SqliteStoragePort(dbPath: path("port.db"))))
 
         port.begin()
         port.upsert(items: [Self.row], generation: 1)
@@ -48,7 +48,7 @@ final class RustStoragePortTests {
     }
 
     @Test func aQueryWithoutTextPagesEveryProduct() throws {
-        let port = RustStoragePort(port: SqliteStoragePort(dbPath: path("port.db")))
+        let port = RustStoragePort(port: try #require(SqliteStoragePort(dbPath: path("port.db"))))
         port.upsert(items: [Self.row], generation: 1)
         try port.commit()
 

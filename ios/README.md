@@ -90,11 +90,11 @@ each time, so the list's "Updated" time changes on every load however fast it is
 
 Launched with `-core rust` or `-core lua`, the app opens that core instead of KMP, as choosing it in Settings does.
 Each core keeps its own database in the app's documents, `products.db` for KMP, `rust-products.db` for Rust and
-`lua-products.db` for Lua, so a switch never opens another core's schema. A Rust or Lua core that can't open its
-database shows "Couldn't open <core> <storage>" in Settings and in place of the list. KMP stops the app instead
-(`KmpSharedCore.create`). On the delegated variants, `RustStoragePort` hands the Rust core's UniFFI `StoragePort`
-calls to the same `SqliteStoragePort` KMP uses. That port runs a transaction as one block, so the writes between the
-Rust core's `begin` and `commit` wait in `RustStoragePort` and run inside the block at `commit`.
+`lua-products.db` for Lua, so a switch never opens another core's schema. A core that can't open its database,
+embedded or delegated, shows "Couldn't open <core> <storage>" in Settings and in place of the list. On the delegated
+variants, `RustStoragePort` hands the Rust core's UniFFI `StoragePort` calls to the same `SqliteStoragePort` KMP uses.
+That port runs a transaction as one block, so the writes between the Rust core's `begin` and `commit` wait in
+`RustStoragePort` and run inside the block at `commit`.
 
 `make test-ios-ui SIM_UDID=…` runs the XCUITests in `SharedCoreBenchUITests` in fixture mode, outside
 `make test` like Android's `test-android-device`. It uninstalls the app first, so no database from an earlier
