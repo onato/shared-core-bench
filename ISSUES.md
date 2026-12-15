@@ -30,7 +30,7 @@ learned.
   ## Contract cases            ← files in contract/cases/, all written first, red together
   - [ ] `<case>.json` — <the behaviour it pins>
   ## Tests to write first      ← unit, app and UI tests, one at a time, each red before its code;
-                               an error arm stays TODO() until its own test fails
+                               no test's red comes from hitting a stub
   - [ ] <behaviour>
   ## Done when
   - Contract cases seen failing together before any code, and each test seen failing before its

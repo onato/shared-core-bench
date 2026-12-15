@@ -64,10 +64,18 @@ Two loops, as in *Growing Object-Oriented Software, Guided by Tests*:
   expected reason before writing production code. A test that passes on first run proves
   nothing: drop it if it adds no behaviour, or rewrite it until it demands code that doesn't exist
   yet. `REVIEW.md` → Evidence says how to mark a dropped listed test, and what a red run is for a
-  test added after its code. Never break code on purpose to see it fail. A branch the compiler
-  forces before its test exists (an exhaustive `when` or `match`, a required override) is `TODO()` /
-  `todo!()` until its own test has failed, including while the contract cases go green: an `Err` arm
-  that a listed test covers starts as `todo!()`, not as the code that test will demand.
+  test added after its code. Never break code on purpose to see it fail.
+- The red comes from the test alone, never from code written for it. A test for a method, type or
+  case that doesn't exist yet is red when it fails to compile, in every language: record that
+  compile error as the evidence. Don't declare a stub first to make the test compile.
+- Build a type's methods one test at a time before declaring that it conforms to a protocol,
+  interface or trait, so each method's test fails to compile until the method exists. Declare the
+  conformance (`: SharedCore`, `impl … for`) last, when every method it needs exists. That step's
+  red is the compile error of a test that uses the type through the protocol.
+- A stub (`TODO()`, `todo!()`, `fatalError("TODO")`) goes only where the compiler forces a body
+  that no test can reach yet and the conformance can't wait, such as an arm of an exhaustive `when`
+  or `match`. Its own test then fails on an assertion about behaviour, not by hitting the stub: a
+  crash or panic in the stub is not a red run.
 - Implement only enough to pass. Refactor only when green, in named steps (Extract Function,
   Inline Variable, …), running the tests after each. The refactor step reshapes only code this
   branch added. Extracting from, renaming or moving code already on `main` is a structural change:
