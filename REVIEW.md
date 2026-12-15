@@ -34,6 +34,7 @@ set or loosened anywhere else, such as a `--fail-under` or `-A` in a `Makefile` 
 ## Vendored files
 
 The vendored folders `.github/pr-size-exclude` matches (the agent skills under `.claude/skills/`,
-and any folder named `vendor`) are copied unchanged from upstream. Don't review their content. Check only that each such folder
-has the upstream `LICENSE` and a `SOURCE.md` naming the repo and the tag or commit it came from,
-and that `THIRD_PARTY_NOTICES.md` names its authors. A missing one is a **hard** finding.
+and each library's folder under a folder named `vendor`, such as `core-lua/vendor/dkjson/`) are
+copied unchanged from upstream. Don't review their content. Check only that each such folder has
+the upstream `LICENSE` and a `SOURCE.md` naming the repo and the tag or commit it came from, and
+that `THIRD_PARTY_NOTICES.md` names its authors. A missing one is a **hard** finding.
