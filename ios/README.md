@@ -55,6 +55,9 @@ call `scb_open(LuaCore.directory.path())`. Swift sees C functions only: Lua's fu
 `Headers/SharedCoreLuaBridge/`, not at the top as `SharedCoreRust`'s does: Xcode copies every XCFramework's headers
 into one `include` folder, where two top-level `module.modulemap` files collide. Its `sqlite3_*` symbols stay
 unexported for the reason above, guarded by `linkingTheLuaCoreLeavesSwiftOnTheOperatingSystemsSQLite`.
+The coverage gate reads only the app's target, so nothing in `SharedCoreLua` is measured. `LuaCore.swift` is there
+only because a bundle is found from a class inside it, and `LuaBridgeTests` runs its one line. Swift that wraps the
+Lua core goes in the app target (`SharedCoreBench/Core/`), where the gate reads it, never beside `LuaCore.swift`.
 
 `SqliteStoragePort` is the app's own storage for the KMP core (`KmpSharedCore.create(swiftPortAt:calls:)`):
 core-kmp's `Product.sq` copied statement for statement onto the SQLite3 C API, linking the OS's SQLite as
