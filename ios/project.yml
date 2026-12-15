@@ -20,6 +20,7 @@ targets:
     dependencies:
       - framework: ../core-kmp/build/XCFrameworks/$(CONFIGURATION:lower)/SharedCore.xcframework
       - target: SharedCoreRust
+      - target: SharedCoreLua
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -43,6 +44,24 @@ targets:
         # rusqlite's bundled SQLite stays private to this framework; exported, its symbols would replace the OS's
         # SQLite under the app's own SQLite3 calls (SPEC.md → Per-technology stack).
         OTHER_LDFLAGS: ["-Wl,-unexported_symbol,_sqlite3*"]
+  # The static libraries `make lua-xcframework` builds, with core-lua's sources beside them for `scb_open` to load.
+  SharedCoreLua:
+    type: framework
+    platform: iOS
+    sources:
+      - SharedCoreLua
+      - path: ../core-lua/src
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - framework: ../core-lua/build/SharedCoreLua.xcframework
+        embed: false
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        # Swift calls none of the library itself, so the linker would leave all of it out. lsqlite3's SQLite stays
+        # private to this framework, as SharedCoreRust's does and for the same reason.
+        OTHER_LDFLAGS: ["-Wl,-all_load", "-Wl,-unexported_symbol,_sqlite3*"]
   SharedCoreBenchTests:
     type: bundle.unit-test
     platform: iOS

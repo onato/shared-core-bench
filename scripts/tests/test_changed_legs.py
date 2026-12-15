@@ -54,8 +54,8 @@ def test_a_change_under_core_kmp_reaches_every_leg_but_rust():
     assert legs(["core-kmp/src/commonMain/sq.kt"]) == ["scripts", "kmp", "android", "ios"]
 
 
-def test_a_change_under_core_lua_reaches_scripts_and_lua():
-    assert legs(["core-lua/src/shared_core/init.lua"]) == ["scripts", "lua"]
+def test_a_change_under_core_lua_reaches_the_app_whose_build_links_it():
+    assert legs(["core-lua/src/shared_core/init.lua"]) == ["scripts", "ios", "lua"]
 
 
 def git(*args):

@@ -1,5 +1,5 @@
 .PHONY: help bootstrap test lint coverage test-core test-scripts lint-scripts coverage-scripts \
-	check-changed test-kmp lint-kmp coverage-kmp test-rust lint-rust coverage-rust lua-rocks test-lua test-lua-bridge lint-lua coverage-lua coverage-lua-bridge ios-framework rust-xcframework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
+	check-changed test-kmp lint-kmp coverage-kmp test-rust lint-rust coverage-rust lua-rocks test-lua test-lua-bridge lint-lua coverage-lua coverage-lua-bridge ios-framework rust-xcframework lua-xcframework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
 
 # uv would warn about, then ignore, a VIRTUAL_ENV inherited from another checkout's shell.
 unexport VIRTUAL_ENV
@@ -25,6 +25,7 @@ bootstrap: ## Install tools and configure the clone
 	cd core-rust && rustup target add aarch64-linux-android x86_64-linux-android
 	$(if $(IS_MACOS),brew install xcodegen swiftlint)
 	$(if $(IS_MACOS),$(MAKE) rust-xcframework)
+	$(if $(IS_MACOS),$(MAKE) lua-xcframework)
 	$(if $(IS_MACOS),cd ios && xcodegen generate --quiet && xcodebuild -resolvePackageDependencies -quiet)
 	$(if $(IS_MACOS),brew install lua@5.4 luarocks)
 	$(MAKE) lua-rocks
@@ -194,6 +195,29 @@ rust-xcframework: ## Build core-rust's SharedCoreRust.xcframework and its Swift 
 	cd core-rust && xcodebuild -create-xcframework -output target/SharedCoreRust.xcframework \
 		$(foreach target,$(RUST_IOS_TARGETS),-library $(call RUST_IOS_LIBRARY,$(target)) -headers $(RUST_SWIFT)/headers)
 
+LUA_IOS := core-lua/build
+LUA_IOS_SDKS := iphoneos iphonesimulator
+LUA_IOS_MODULE := headers/SharedCoreLuaBridge
+lua_ios_triple = arm64-apple-ios18.0$(if $(filter iphonesimulator,$(1)),-simulator)
+
+# LUA_USE_IOS keeps Lua off system(), which iOS doesn't have. HAVE_GETHOSTUUID=0 is what the amalgamation works out
+# for iOS by itself, with a #warning on every build; given it, SQLite skips the probe.
+define LUA_IOS_SLICE
+	cd $(LUA_IOS)/$(1) && xcrun --sdk $(1) clang -target $(call lua_ios_triple,$(1)) -O2 -DLUA_USE_IOS \
+		-DHAVE_GETHOSTUUID=0 -I../../vendor/lua -c ../../vendor/*/*.c ../../bridge/scb.c
+	cd $(LUA_IOS)/$(1) && ar rcs libshared_core_lua.a *.o
+
+endef
+
+# The module map sits in a folder named for its module: Xcode copies every XCFramework's headers into one include
+# folder, where a second top-level module.modulemap would collide with SharedCoreRust's.
+lua-xcframework: ## Build core-lua's SharedCoreLua.xcframework: Lua, lua-cjson, lsqlite3, SQLite and the bridge
+	rm -rf $(LUA_IOS) && mkdir -p $(LUA_IOS)/$(LUA_IOS_MODULE) $(addprefix $(LUA_IOS)/,$(LUA_IOS_SDKS))
+	cp $(addprefix $(VENDOR)/lua/,lua.h luaconf.h lauxlib.h) $(BRIDGE)/scb.h $(BRIDGE)/module.modulemap $(LUA_IOS)/$(LUA_IOS_MODULE)
+	$(foreach sdk,$(LUA_IOS_SDKS),$(call LUA_IOS_SLICE,$(sdk)))
+	cd $(LUA_IOS) && xcodebuild -create-xcframework -output SharedCoreLua.xcframework \
+		$(foreach sdk,$(LUA_IOS_SDKS),-library $(sdk)/libshared_core_lua.a -headers headers)
+
 IOS_TESTS := ios/build/tests
 
 # xcodebuild -quiet names a failing test but not why; the result bundle has the message.
@@ -210,6 +234,7 @@ test-ios: ## iOS app unit tests on SIM_UDID; ONLY=<Target>/<Suite>[/<test>] runs
 	@test -n "$(SIM_UDID)" || { echo "test-ios: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
 	$(MAKE) rust-xcframework
+	$(MAKE) lua-xcframework
 	cd ios && xcodegen generate --quiet
 	rm -rf $(IOS_TESTS).xcresult
 	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBench \
@@ -231,6 +256,7 @@ test-ios-ui: ## XCUITests in fixture mode on SIM_UDID, on CORE=kmp|rust (default
 	@test -n "$(SIM_UDID)" || { echo "test-ios-ui: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
 	$(MAKE) rust-xcframework
+	$(MAKE) lua-xcframework
 	cd ios && xcodegen generate --quiet
 	xcrun simctl uninstall $(SIM_UDID) bench.ios.SharedCoreBench
 	rm -rf $(IOS_UI_TESTS).xcresult
@@ -244,6 +270,7 @@ coverage-ios: ## iOS app unit tests on SIM_UDID, failing below 100% lines
 	@test -n "$(SIM_UDID)" || { echo "coverage-ios: set SIM_UDID to a simulator from \`simpool acquire\`" >&2; exit 1; }
 	$(MAKE) ios-framework
 	$(MAKE) rust-xcframework
+	$(MAKE) lua-xcframework
 	cd ios && xcodegen generate --quiet
 	rm -rf $(IOS_COVERAGE).xcresult
 	xcodebuild test -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBench \
@@ -318,6 +345,7 @@ IOS_BENCH_ONLY_chatty = $(IOS_BENCH_ONLY_batched)
 define BENCH_IOS_BUILD
 	$(MAKE) ios-framework CONFIG=Release
 	$(MAKE) rust-xcframework
+	$(MAKE) lua-xcframework
 	cd ios && xcodegen generate --quiet
 	mkdir -p $(dir $(IOS_BENCH))
 
