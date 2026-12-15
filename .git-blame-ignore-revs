@@ -62,3 +62,5 @@ e44753dbfaa1f6f37f91481471125f0d0a381caa
 
 # Structural: BoundaryWorkload an interface with KMP and Rust implementations (#519)
 4aa42fa0a37ce97c24ef3be2829e43b7344d1787
+# Structural: iOS boundary and decode workloads behind protocols (#577)
+333f47473af7ad9ca42705a122b0fae0d513cb97
