@@ -1,5 +1,6 @@
 """`make bench`'s recipe: read with `make -n` so nothing runs, or run against a fake adb."""
 
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -175,3 +176,50 @@ def test_ios_on_the_rust_core_runs_and_labels_every_run_with_it(suite):
     cores = re.findall(r"TEST_RUNNER_BENCH_CORE=(\w+) \S+ xcodebuild test ", commands)
     labels = re.findall(r"bench_collect\.py --platform ios --core (\w+)", commands)
     assert (cores, labels) == (["rust"] * len(runs), ["rust"] * len(runs))
+
+
+# Run for real, since `make -n` only prints the check that refuses a core.
+@pytest.mark.parametrize(("suite", "runs"), [("SUITE=all", 3), ("SUITE=app", 1)])
+def test_ios_on_the_lua_core_runs_and_labels_every_run_with_it(suite, runs, tmp_path):
+    calls = tmp_path / "calls"
+    for tool in ("xcodegen", "xcodebuild", "uv"):
+        fake = tmp_path / tool
+        fake.write_text(f'#!/bin/sh\necho "{tool} core=$TEST_RUNNER_BENCH_CORE $*" >> "{calls}"\n')
+        fake.chmod(0o755)
+
+    run = subprocess.run(
+        [
+            "make",
+            "--no-print-directory",
+            "bench",
+            "PLATFORM=ios",
+            "CORE=lua",
+            suite,
+            "STORAGE=all",
+            "SIM_UDID=SIM-1234",
+            "MAKE=true",
+            f"IOS_BENCH={tmp_path / 'bench'}",
+        ],
+        cwd=ROOT,
+        env=os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+    )
+
+    assert (run.returncode, run.stderr) == (0, "")
+    commands = calls.read_text()
+    cores = re.findall(r"xcodebuild core=(\w*) test ", commands)
+    labels = re.findall(r"bench_collect\.py --platform ios --core (\w+)", commands)
+    assert (cores, labels) == (["lua"] * runs, ["lua"] * runs)
+
+
+def test_ios_on_every_core_runs_kmp_rust_then_lua_into_one_results_directory():
+    commands = bench_commands("PLATFORM=ios", "CORE=all", "STORAGE=embedded", "SIM_UDID=SIM-1234")
+
+    runs = re.findall(r"TEST_RUNNER_BENCH_CORE=(\w+) \S+ xcodebuild test ", commands)
+    collected = re.findall(
+        r"bench_collect\.py --platform ios --core (\w+) .*?--out (\S+)", commands
+    )
+    assert runs == ["kmp", "rust", "lua"]
+    assert [core for core, _ in collected] == ["kmp", "rust", "lua"]
+    assert len({out for _, out in collected}) == 1

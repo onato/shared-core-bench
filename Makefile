@@ -293,7 +293,7 @@ coverage-android:
 	$(ANDROID_GRADLE) :app:koverXmlReportApp :app:koverVerifyApp :app:koverLogApp
 
 PLATFORM ?= all
-BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp rust,$(CORE)) \
+BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp rust $(if $(BENCH_ON_ANDROID),,lua),$(CORE)) \
 	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)))
 
 BOUNDARY_BENCHMARK = bench.benchmark.BoundaryBenchmark
@@ -366,7 +366,7 @@ define BENCH_IOS
 endef
 
 BENCH_ANDROID_CORES = $(or $(filter-out all,$(CORE)),kmp rust)
-BENCH_IOS_CORES = $(or $(filter-out all,$(CORE)),kmp rust)
+BENCH_IOS_CORES = $(or $(filter-out all,$(CORE)),kmp rust lua)
 BENCH_ON_ANDROID = $(filter all android,$(PLATFORM))
 BENCH_ON_IOS = $(filter all ios,$(PLATFORM))
 
