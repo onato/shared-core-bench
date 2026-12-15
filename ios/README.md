@@ -59,6 +59,11 @@ The coverage gate reads only the app's target, so nothing in `SharedCoreLua` is 
 only because a bundle is found from a class inside it, and `LuaBridgeTests` runs its one line. Swift that wraps the
 Lua core goes in the app target (`SharedCoreBench/Core/`), where the gate reads it, never beside `LuaCore.swift`.
 
+`LuaSharedCore` is that Swift: one Lua state per core, with the core at stack index 1 and each call's result read at
+index 2 before `lua_settop(state, 1)` drops it. It calls with `lua_callk`, unprotected, so an error raised past the
+core aborts in Lua's panic handler, which prints the message to stderr; a test that hits one reports "crashed with
+signal abrt". The core's results are tables: a failure has an `error` field, read before any other.
+
 `SqliteStoragePort` is the app's own storage for the KMP core (`KmpSharedCore.create(swiftPortAt:calls:)`):
 core-kmp's `Product.sq` copied statement for statement onto the SQLite3 C API, linking the OS's SQLite as
 the KMP native driver does.
