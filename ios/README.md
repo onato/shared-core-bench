@@ -118,10 +118,10 @@ times lua-cjson and then dkjson, whose rows end in `Dkjson`. The others go throu
 `BoundaryBenchmark` (benchmarks 1–5) calls the KMP `Boundary` object through `Core/KmpBoundaryWorkload.swift`, the
 Rust probes through `Core/RustBoundaryWorkload.swift` or the Lua ones through `Core/LuaBoundaryWorkload.swift`; the
 scheme runs it alongside the core workloads, and `-only-testing:BenchTests/BoundaryBenchmark` runs it alone. Boundary,
-decode, ingest and catalogue run on the core named by `TEST_RUNNER_BENCH_CORE` (`kmp` or `rust`, `BENCH_CORE` inside
-the tests; `kmp` when unset), and an unknown name fails the run. `lua` runs boundary and decode only. Ingest and
-catalogue open the core on the `BENCH_STORAGE` variant through `BenchRun.open`, so Rust runs embedded or on
-`RustStoragePort`.
+decode, ingest and catalogue run on the core named by `TEST_RUNNER_BENCH_CORE` (`kmp`, `rust` or `lua`, `BENCH_CORE`
+inside the tests; `kmp` when unset), and an unknown name fails the run. Ingest and catalogue open the core on the
+`BENCH_STORAGE` variant through `BenchRun.open`, so Rust runs embedded or on `RustStoragePort`, and Lua embedded or on
+`LuaStoragePort`.
 
 The app-level benchmarks (10–11, `SUITE=app`) are XCUITests in the `BenchUITests` target and scheme, also Release:
 `StartupBenchmark` times cold starts with `XCTApplicationLaunchMetric` and the app's `firstPage` signpost interval
