@@ -328,7 +328,7 @@ previews, each listed with a reason.
 |---|---|
 | core-kmp | Kover (`koverVerify`), JVM target — Kotlin/Native has no coverage tool, so `iosMain` stays thin |
 | core-rust | cargo-llvm-cov `--fail-under-lines 100` |
-| core-lua | busted + luacov; llvm-cov for the C bridge |
+| core-lua | busted + luacov; llvm-cov for the C bridge, checked by `scripts/coverage_llvm.py`: lines and branches |
 | ios | `xcodebuild -enableCodeCoverage YES` + `xccov`, checked by `scripts/coverage_ios.py`; lines only, xccov reports no branches |
 | android | Kover for unit/Robolectric tests, JaCoCo for instrumented tests, merged |
 

@@ -139,7 +139,7 @@ function of the spec port fail from its nth call on, either way.
 
 `bridge/` is plain C. `make test-core CORE=lua` also builds it with clang and runs `bridge/tests`, each
 a `.c` file linked into one binary that exits non-zero on a failure. `make coverage` reads that run
-with llvm-cov and `scripts/coverage_llvm.py` fails it below the 100% lines in `gates.mk`.
+with llvm-cov and `scripts/coverage_llvm.py` fails it below the 100% lines or the 95% branches in `gates.mk`.
 
 - Only `bridge/*.c` is compiled with `-fcoverage-mapping`, so the report holds the bridge and not its
   tests, with no filter to keep. A source no test calls is still linked in, and counts as missed lines.

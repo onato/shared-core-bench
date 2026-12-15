@@ -141,11 +141,12 @@ $(VENDOR_LIB): $(VENDOR_SOURCES)
 	cd $(VENDOR)/build && ar rcs libvendor.a *.o
 
 # Only the bridge's own sources carry coverage mapping, so llvm-cov measures them and not their tests.
+# Fortify is off: on macOS its libc macros, such as snprintf's, each add a branch that no test can take.
 # A stale object would link a source that has since been deleted, so the build starts empty.
 # The tests' arguments: the rockspec, the core's directory, and the directory of cores that fail to load.
 test-lua-bridge: $(VENDOR_LIB)
 	rm -rf $(BRIDGE)/build && mkdir $(BRIDGE)/build
-	$(IN_BRIDGE_BUILD) $(BRIDGE_CC) -fcoverage-mapping $(BRIDGE_INCLUDES) -c ../*.c
+	$(IN_BRIDGE_BUILD) $(BRIDGE_CC) -fcoverage-mapping -D_FORTIFY_SOURCE=0 $(BRIDGE_INCLUDES) -c ../*.c
 	$(IN_BRIDGE_BUILD) $(BRIDGE_CC) $(BRIDGE_INCLUDES) *.o ../tests/*.c ../../vendor/build/libvendor.a -lm -lpthread -ldl -o tests
 	$(IN_BRIDGE_BUILD) LLVM_PROFILE_FILE=tests.profraw ./tests ../../shared-core-dev-1.rockspec ../../src ../tests/cores
 
