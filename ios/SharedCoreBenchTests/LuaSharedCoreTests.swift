@@ -52,6 +52,27 @@ final class LuaSharedCoreTests {
         #expect(core.stats() == .storageFailed)
     }
 
+    @Test func aStorageFailureInTheCoreReachesTheAppAsAFailedPage() throws {
+        let core = try openedCore()
+        try execute("DROP TABLE product")
+
+        #expect(core.page(cursor: nil, size: 20, query: Query()) == .storageFailed)
+    }
+
+    @Test func aStorageFailureInTheCoreReachesTheAppAsAFailedDetail() throws {
+        let core = try openedCore()
+        try execute("DROP TABLE product")
+
+        #expect(core.detail(id: 1) == .storageFailed)
+    }
+
+    @Test func aStorageFailureInTheCoreReachesTheAppAsFailedCategories() throws {
+        let core = try openedCore()
+        try execute("DROP TABLE product")
+
+        #expect(core.categories() == .storageFailed)
+    }
+
     @Test func afterARefreshTheCoreAsksForTheFirstPageAgainUnderANewId() throws {
         let core = try openedCore()
         _ = core.ingest(requestId: 1, status: 200, body: page(count: 20, total: 40))
