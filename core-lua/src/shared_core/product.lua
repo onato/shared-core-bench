@@ -2,9 +2,8 @@ local cjson = require("cjson.safe")
 
 local product = {}
 
--- `math.tointeger` alone would take the string "2".
 local function is_integer(value)
-    return type(value) == "number" and math.tointeger(value) ~= nil
+    return math.type(value) == "integer"
 end
 
 local function has_fields_of(type_name, item, fields)

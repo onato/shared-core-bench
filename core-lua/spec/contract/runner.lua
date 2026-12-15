@@ -7,7 +7,6 @@ local runner = { null = json.null }
 
 local STEPS = { ingest = 1, page = 1, detail = 1, nextFetch = 1, refresh = 1, categories = 1, stats = 1 }
 
--- Read with dkjson: lua-cjson decodes `10` and `10.0` to the same float.
 local function read_json(path)
     local file = assert(io.open(path))
     local text = file:read("a")

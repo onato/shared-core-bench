@@ -301,7 +301,7 @@ seven choices the drafts make.
 
 At the end of M6 the iOS app runs any of the three cores, chosen in Settings, the contract suite passes
 through the Swift `LuaSharedCore` embedded and on both port variants, and `make bench PLATFORM=ios
-CORE=all` runs the three side by side. Done, but for #651: see `docs/checkpoints/M6.md`, which also
+CORE=all` runs the three side by side. Done: see `docs/checkpoints/M6.md`, which also
 gives the Lua verdict on iOS: viable, so the track continues to Android.
 
 ---
