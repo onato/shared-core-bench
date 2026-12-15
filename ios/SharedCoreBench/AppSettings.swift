@@ -36,12 +36,13 @@ enum StorageVariant: String, CaseIterable {
 
 /// The shared core the app runs on.
 enum CoreKind: String, CaseIterable {
-    case kmp, rust
+    case kmp, rust, lua
 
     var label: String {
         switch self {
         case .kmp: "KMP"
         case .rust: "Rust (UniFFI)"
+        case .lua: "Lua"
         }
     }
 }

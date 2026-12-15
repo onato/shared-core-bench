@@ -17,9 +17,9 @@ struct FirstPageTests {
             onFirstPage: { reports += 1 }
         )
 
-        await model.list.loadMore()
+        await model.list?.loadMore()
         let afterTheFirstPage = reports
-        await model.list.refresh()
+        await model.list?.refresh()
 
         #expect(afterTheFirstPage == 1)
         #expect(reports == 1)

@@ -22,13 +22,13 @@ final class SettingsTests {
         #expect(try view.inspect().find(text: "Storage: Embedded").string() == "Storage: Embedded")
     }
 
-    @Test func theSettingsScreenListsKmpAndRustWithKmpSelectedOnFirstLaunch() throws {
+    @Test func theSettingsScreenListsKmpRustAndLuaInThatOrderWithKmpSelectedOnFirstLaunch() throws {
         let view = RootView(model: model { _, _ in FakeSharedCore() })
 
         try view.inspect().find(button: "Settings").tap()
 
-        #expect(try view.inspect().find(button: "KMP").labelView().text().string() == "KMP")
-        #expect(try view.inspect().find(button: "Rust (UniFFI)").labelView().text().string() == "Rust (UniFFI)")
+        let buttons = try view.inspect().findAll(ViewType.Button.self).map { try $0.labelView().text().string() }
+        #expect(buttons.prefix { $0 != "Embedded" } == ["KMP", "Rust (UniFFI)", "Lua"])
         #expect(try view.inspect().find(text: "Core: KMP").string() == "Core: KMP")
     }
 
