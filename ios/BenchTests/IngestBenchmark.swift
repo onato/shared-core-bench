@@ -6,6 +6,14 @@ import XCTest
 final class IngestBenchmark: XCTestCase {
     private let dbPath = FileManager.default.temporaryDirectory.appending(path: "ingest-bench.db").path()
 
+    func testTheNamedCoreCountsEveryProductOfATinyPage() throws {
+        let workload = try IngestWorkload(count: 10, seed: 17, open: BenchRun.open(dbPath: dbPath))
+        let core = try XCTUnwrap(workload.freshCore())
+
+        XCTAssertEqual(workload.ingest(into: core), .ingested(accepted: 10, rejected: 0))
+        XCTAssertEqual(core.stats(), .stats(CoreStats(productCount: 10, deletedCount: 0)))
+    }
+
     func testIngest100Products() throws {
         try benchmark(products: 100)
     }
