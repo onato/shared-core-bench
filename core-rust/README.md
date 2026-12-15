@@ -30,8 +30,9 @@ cover it.
 If the contract cases call a function that doesn't exist, the build fails and no case runs, so
 that isn't a red run. Declare the function first with a `todo!()` body. The cases then compile and
 fail by panicking. Each run stops at the first case that panics, not after listing all of them
-(#477). A compiler-forced arm whose test is on the issue's list also stays `todo!()` until that
-test has failed (`CLAUDE.md` → TDD).
+(#477). This is for the contract cases only. A test on the issue's list that calls a missing
+function is red when it fails to compile, and a panic on a `todo!()` is not a red run (`CLAUDE.md` →
+TDD).
 
 ## What UniFFI asks of the core
 

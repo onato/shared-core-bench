@@ -12,6 +12,9 @@ result. A contract case that went green partway through the inner loop is expect
 
 - A red run made by breaking code on purpose, or a test that passed on its first run and was
   kept, is a **hard** finding.
+- A red run that came from hitting a stub (`TODO()`, `todo!()`, `fatalError("TODO")`) of the code
+  under test is a **hard** finding too. For code that didn't exist, the red run is the compile error
+  (`CLAUDE.md` → TDD). The contract cases' one run together is the outer loop and isn't held to this.
 - Missing or unconvincing evidence is a **hard** finding.
 - A listed test that was dropped stays unticked and struck through in the issue, with the reason on
   its line (`- [ ] ~~A failed commit …~~ dropped: passed on its first run, pinned by <spec>`), so a
