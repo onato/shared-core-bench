@@ -40,7 +40,7 @@ learned.
 
   Either list may be `none` (say why). Order the tests to write first so each one needs code the
   earlier ones didn't: a test the previous step already satisfies belongs in no list.
-- **Before filing an issue**, check these nine things. Each one cost a session time when an issue
+- **Before filing an issue**, check these ten things. Each one cost a session time when an issue
   left it out:
   - **Where the code goes.** Name the module, and check that the module can depend on what the
     code uses. An Android library can't depend on `:app`, so #123 had to be split partway
@@ -111,6 +111,14 @@ learned.
     mid-session and #611 split out #651, which waits for the owner. When the issue mirrors code
     another core already has, size it from that code and its tests (`wc -l`): #609 mirrored a
     runner of 541 lines with its tests, and its session wrote 465 before splitting off #646.
+  - **Which test pins the recipe.** When the issue changes a `Makefile` recipe, run
+    `grep -ln '<target or command>' scripts/tests/test_make_*.py` and list the tests whose expected
+    commands change: they are its tests to write first, edited before the recipe. #651 listed none,
+    and five tests in `test_make_lua.py` pinned the commands it changed (#729); #587 and #687 found
+    theirs at the first `make check-changed`. Run the listed `make -n` command on `main` too, since
+    it may already print what the test wants (#698). `-n` also prints a check that refuses an option
+    without running it, so a change to what a recipe refuses needs a test that runs it with fake
+    tools, as `test_make_bench.py` does (#706).
 - Hierarchy uses GitHub sub-issues: one parent issue per milestone, tasks as its sub-issues, and
   GitHub issue dependencies ("blocked by") for order.
 - Board: https://github.com/users/onato/projects/2
