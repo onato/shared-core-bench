@@ -189,3 +189,9 @@ Both are up to date until one of those sources changes: SQLite takes most of the
 `LUA_BRIDGE_WARNING_FLAGS` in `gates.mk` covers the JNI C alone. Everything is compiled with
 `-fvisibility=hidden`, so only the `JNIEXPORT` functions are exported and neither Lua's nor
 SQLite's symbols meet another library's. AGP packages the library unstripped, as it does `:rust`'s.
+
+`make coverage-android` fails below `LUA_JNI_COVERAGE_FLAGS` (`gates.mk`) for the JNI C. Only that C
+is instrumented, in the host library alone, so llvm-cov reports neither `scb.c`, which has its own
+gate, nor the vendored C. Each `:lua` test worker writes a profile on exit to
+`lua/build/jniProfiles/<test task>/<pid>.profraw`, and the target merges them all. The folder is an
+output of the test task, so a cached run restores its profiles.
