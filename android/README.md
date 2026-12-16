@@ -197,9 +197,9 @@ on Robolectric with `LuaBridge` left out of its sandbox: the JVM loads the libra
 `LuaCoreTest` loads it in the same JVM.
 
 `LuaCore.openOnPort` runs the core on a Kotlin `bench.core.StoragePort`, through `bridge/jni/storage_port.c`. That
-file finds `LuaBlock`, `StoragePort`, `Stored`, `StorageError` and `bench.core.ProductDetail` by name and signature,
-so a change to one of them compiles and then fails in `LuaStoragePortTest`. A port call the bridge lacks is
-`StorageFailed`: for now the reads, `query`, `get`, `categories` and `stats`. So is a port that throws.
+file finds `LuaBlock`, `StoragePort`, `Stored`, `StorageError` and the `bench.core` types a port takes and returns
+(`ProductDetail`, `ProductSummary`, `CoreStats`, `Query`, `Sort`) by name and signature, so a change to one of them
+compiles and then fails in `LuaStoragePortTest` or `LuaSharedCoreContractTest`. A port that throws is `StorageFailed`.
 
 The app's unit tests open the same host library through `LuaSharedCore`: `app/build.gradle.kts` sets its
 `java.library.path` and `lua.core` too, since neither reaches `:app` through its dependency on `:lua`.

@@ -100,6 +100,20 @@ class AndroidCoresTest {
     }
 
     @Test
+    fun choosingLuaOnEachDelegatedVariantOpensACoreThatStoresItsFirstPage() {
+        val delegated = listOf(Storage.Batched, Storage.Chatty)
+
+        assertEquals(
+            delegated.associateWith { StatsResult.Stats(CoreStats(productCount = 20, deletedCount = 0)) },
+            delegated.associateWith { storage ->
+                val core = cores.open(CoreChoice(CoreKind.Lua, storage), empty = true).core()
+                ingestFirstPage(core)
+                core.stats()
+            },
+        )
+    }
+
+    @Test
     fun kmpEmbeddedAtAnUnwritablePathFailsToOpenNamingThatChoice() {
         val choice = CoreChoice(CoreKind.Kmp, Storage.Embedded)
 
@@ -125,16 +139,6 @@ class AndroidCoresTest {
         val choice = CoreChoice(CoreKind.Rust, Storage.Batched)
 
         assertEquals(OpenedCore.OpenFailed(choice), unwritable.open(choice, empty = false))
-    }
-
-    @Test
-    fun luaOpensOnEmbeddedStorageAlone() {
-        val choices = Storage.entries.map { CoreChoice(CoreKind.Lua, it) }
-
-        assertEquals(
-            listOf(CoreChoice(CoreKind.Lua, Storage.Batched), CoreChoice(CoreKind.Lua, Storage.Chatty)),
-            choices.filter { cores.open(it, empty = true) == OpenedCore.OpenFailed(it) },
-        )
     }
 }
 
