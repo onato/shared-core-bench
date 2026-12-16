@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "lauxlib.h"
+#include "lua_bridge.h"
 #include "scb.h"
 
 static const char OPENER[] =
@@ -46,7 +47,7 @@ static jlong integer_field(lua_State *state, const char *field) {
     return lua_tointeger(state, -1);
 }
 
-static jdouble number_field(lua_State *state, int table, const char *field) {
+jdouble number_field(lua_State *state, int table, const char *field) {
     lua_getfield(state, table, field);
     return lua_tonumber(state, -1);
 }
@@ -65,7 +66,7 @@ static jstring ascii_field(JNIEnv *env, lua_State *state, const char *field) {
     return string;
 }
 
-static jobject new_object(JNIEnv *env, const char *type, const char *constructor, ...) {
+jobject new_object(JNIEnv *env, const char *type, const char *constructor, ...) {
     jclass class = (*env)->FindClass(env, type);
     va_list arguments;
     va_start(arguments, constructor);
@@ -75,7 +76,7 @@ static jobject new_object(JNIEnv *env, const char *type, const char *constructor
 }
 
 /* Decoded by Java: NewStringUTF takes modified UTF-8, which has no 4-byte form for an emoji. */
-static jstring text_field(JNIEnv *env, lua_State *state, int table, const char *field) {
+jstring text_field(JNIEnv *env, lua_State *state, int table, const char *field) {
     if (lua_getfield(state, table, field) == LUA_TNIL) {
         return NULL;
     }
@@ -120,7 +121,7 @@ static jobject summary(JNIEnv *env, lua_State *state, int item) {
 
 /* The list of what `read` makes of each element, at the index it is given, of the array on top of the stack. Each
    turn frees its stack slots and its JNI local references, so a long array exhausts neither. */
-static jobject list(JNIEnv *env, lua_State *state, jobject (*read)(JNIEnv *, lua_State *, int)) {
+jobject list(JNIEnv *env, lua_State *state, jobject (*read)(JNIEnv *, lua_State *, int)) {
     int array = lua_gettop(state);
     jobject list = new_object(env, "java/util/ArrayList", "()V");
     jmethodID add = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, list), "add", "(Ljava/lang/Object;)Z");
@@ -151,7 +152,7 @@ static jobject page_result(JNIEnv *env, lua_State *state) {
 }
 
 /* `text_field` for an element of an array, at `index`, as `list` reads it. */
-static jobject text_element(JNIEnv *env, lua_State *state, int index) {
+jobject text_element(JNIEnv *env, lua_State *state, int index) {
     size_t length;
     const char *utf8 = lua_tolstring(state, index, &length);
     jbyteArray bytes = (*env)->NewByteArray(env, (jsize)length);
@@ -259,7 +260,7 @@ JNIEXPORT void JNICALL Java_bench_lua_LuaBridge_refresh(JNIEnv *env, jobject bri
     lua_settop(state, 1);
 }
 
-static void push_bytes(JNIEnv *env, lua_State *state, jbyteArray array) {
+void push_bytes(JNIEnv *env, lua_State *state, jbyteArray array) {
     jbyte *bytes = (*env)->GetByteArrayElements(env, array, NULL);
     lua_pushlstring(state, (const char *)bytes, (size_t)(*env)->GetArrayLength(env, array));
     (*env)->ReleaseByteArrayElements(env, array, bytes, JNI_ABORT);
