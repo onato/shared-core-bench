@@ -133,6 +133,8 @@ rather than the OS copy (noted as a deviation if a library forces otherwise).
 
 Deviation: on iOS, KMP's SQLDelight `native-driver` links the OS copy (`/usr/lib/libsqlite3.dylib`),
 so its SQLite version is the device's. `sqlite3_libversion()` on the iOS 26.5 simulator: 3.51.0.
+On Android, KMP's `AndroidSqliteDriver` uses the OS copy too, while the app's storage port runs on the bundled one
+(#791).
 The Rust core keeps the SQLite rusqlite bundles, 3.54.1, on iOS too. Its static library defines every
 `sqlite3_*` symbol, and exported from the `SharedCoreRust` framework they won at link time over the
 OS copy: the app's Swift storage port read 3.54.1 instead of 3.51.0, while KMP's framework, linked
@@ -141,6 +143,11 @@ on its own, stayed on the OS copy. The framework therefore keeps those symbols u
 The Lua core runs the SQLite 3.53.0 amalgamation that lsqlite3 0.9.7 bundles (`core-lua/vendor/lsqlite3`), on iOS
 too. Exported from the `SharedCoreLua` framework it did the same, the app reading 3.53.0, so that framework keeps
 its `sqlite3_*` symbols unexported as well.
+
+On Android the same C bridge sits under hand-written JNI (`core-lua/bridge/jni`), in the library module
+`android/lua`. There C does the marshalling, one native method per core call, because each Lua C API call from Kotlin
+would be a JNI crossing. The Lua sources ship as assets, copied out on the first start. `LuaSharedCore` holds a lock,
+since the app calls its core from several threads and a Lua state allows one.
 
 ## Benchmarks
 
@@ -178,9 +185,8 @@ on the app's `SharedCore`, so each core can mirror them as plain functions.
 
 **Static**: added binary size per ABI/arch, peak memory during workload 7, clean and incremental
 build time, lines of hand-written glue.
-Glue on Android after M4: KMP's adapter `KmpSharedCore` is 181 lines with the cores' factory;
-Rust's is `RustSharedCore` (142) and `RustStoragePort` (132) in Kotlin, over 3 730 generated lines,
-plus `ffi.rs` (361) on the Rust side and the `:rust` module's build (144).
+Glue on Android after M7, with the boundary and decode workloads: KMP 165 lines, Rust 687 (`ffi.rs` included, over 3 730
+generated) and Lua 1 480 (917 of them C); `docs/checkpoints/M7.md` has the parts and the builds.
 Glue on iOS after M6, with the boundary and decode workloads: KMP 226 lines, Rust 702 (`ffi.rs` included) and
 Lua 754 (79 of them C); `docs/checkpoints/M6.md` has the parts.
 
@@ -254,7 +260,8 @@ and not a different database layer.
 **Reported as** the overhead over the embedded baseline per core and platform (ms and %), plus the
 added glue (lines of port code per platform). On Android the Rust port, `android/rust`'s `RustStoragePort`, is 132
 lines: it buffers the writes between `begin` and `commit` and replays them inside
-`SqliteStoragePort`'s transaction, so both cores run the same SQL. Expected outcome to confirm or refute: batched
+`SqliteStoragePort`'s transaction, so both cores run the same SQL. The Lua core calls `SqliteStoragePort` from C
+(`storage_port.c`, 343 lines). Expected outcome to confirm or refute: batched
 delegation is close to embedded for all cores, while chatty delegation exposes the per-call cost —
 worst for UniFFI on Android (JNA) and Lua, and zero-cost for KMP on Android.
 
@@ -364,7 +371,8 @@ exists, so the remaining unknowns are the bridge and the core, not the app.
    The UniFFI verdict).
 5. **iOS + Lua**: Swift calls the Lua C API directly; hand-written bridge. Lua proved viable, so the track
    continues (`docs/checkpoints/M6.md` → The Lua verdict on iOS).
-6. **Android + Lua**: hardest — hand-written JNI on top of the C bridge.
+6. **Android + Lua**: hardest — hand-written JNI on top of the C bridge
+   (`docs/checkpoints/M7.md` → The Lua verdict on Android).
 7. **Report** across all six combinations and the delegated-storage experiment.
 
 Rules for the sequence:
