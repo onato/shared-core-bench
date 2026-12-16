@@ -148,9 +148,7 @@ class AndroidCores(
         empty: Boolean,
     ): OpenedCore {
         if (empty) SQLITE_FILES.forEach { File(pathOf(choice.core) + it).delete() }
-        if (choice.core != CoreKind.Kmp) {
-            return notKmp(choice)?.let(OpenedCore::Opened) ?: OpenedCore.OpenFailed(choice)
-        }
+        openOtherThanKmp(choice)?.let { return it }
         val config = CoreConfig(path)
         return when (choice.storage) {
             Storage.Embedded -> {
@@ -180,8 +178,18 @@ class AndroidCores(
             )?.let { OpenedCore.Opened(KmpSharedCore(Core.create(CoreConfig(path), it, calls))) }
             ?: OpenedCore.OpenFailed(choice)
 
-    private fun notKmp(choice: CoreChoice): SharedCore? =
-        if (choice.core == CoreKind.Rust) rust(choice.storage) else lua(choice.storage)
+    /** Null when [choice] is KMP. */
+    private fun openOtherThanKmp(choice: CoreChoice): OpenedCore? =
+        when (choice.core) {
+            CoreKind.Kmp -> null
+            CoreKind.Rust -> openedOrFailed(choice, rust(choice.storage))
+            CoreKind.Lua -> openedOrFailed(choice, lua(choice.storage))
+        }
+
+    private fun openedOrFailed(
+        choice: CoreChoice,
+        core: SharedCore?,
+    ): OpenedCore = core?.let(OpenedCore::Opened) ?: OpenedCore.OpenFailed(choice)
 
     private fun lua(storage: Storage): SharedCore? =
         if (storage == Storage.Embedded) LuaSharedCore.open(luaCoreDir(), luaPath) else null
