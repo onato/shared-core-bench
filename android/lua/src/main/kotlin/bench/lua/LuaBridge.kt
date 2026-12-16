@@ -1,5 +1,7 @@
 package bench.lua
 
+import bench.core.StoragePort
+
 /**
  * The Lua core's C bridge; its native side is `core-lua/bridge/jni`. A state is the address of a `lua_State`
  * that holds the core at stack index 1.
@@ -13,6 +15,13 @@ internal object LuaBridge {
     external fun open(
         coreDir: String,
         dbPath: String,
+    ): Long
+
+    /** [calls] is the core's name for how it hands over a page: "batched" or "chatty". */
+    external fun openOnPort(
+        coreDir: String,
+        port: StoragePort,
+        calls: String,
     ): Long
 
     external fun nextFetch(state: Long): FetchRequest?

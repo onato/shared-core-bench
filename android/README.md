@@ -196,6 +196,11 @@ itself (the `lua.core` system property). The app packages that folder as assets,
 on Robolectric with `LuaBridge` left out of its sandbox: the JVM loads the library for one class loader only, and
 `LuaCoreTest` loads it in the same JVM.
 
+`LuaCore.openOnPort` runs the core on a Kotlin `bench.core.StoragePort`, through `bridge/jni/storage_port.c`. That
+file finds `LuaBlock`, `StoragePort`, `Stored`, `StorageError` and `bench.core.ProductDetail` by name and signature,
+so a change to one of them compiles and then fails in `LuaStoragePortTest`. A port call the bridge lacks is
+`StorageFailed`: for now every one but `transaction` and `upsert`.
+
 The app's unit tests open the same host library through `LuaSharedCore`: `app/build.gradle.kts` sets its
 `java.library.path` and `lua.core` too, since neither reaches `:app` through its dependency on `:lua`.
 A crash in the bridge kills the whole test worker, so Gradle reports `non-zero exit value 134` and no failed

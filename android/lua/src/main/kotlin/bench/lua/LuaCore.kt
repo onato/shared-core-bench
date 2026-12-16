@@ -1,5 +1,7 @@
 package bench.lua
 
+import bench.core.PortCalls
+import bench.core.StoragePort
 import java.io.File
 
 /** The Lua core on a state of its own, which is no more thread-safe than the core. */
@@ -56,5 +58,12 @@ class LuaCore private constructor(
             coreDir: File,
             dbPath: String,
         ): LuaCore? = LuaBridge.open(coreDir.path, dbPath).takeIf { it != 0L }?.let(::LuaCore)
+
+        /** Opens the core on storage the app owns, [port], handing it each ingested page as [calls] says. */
+        fun openOnPort(
+            coreDir: File,
+            port: StoragePort,
+            calls: PortCalls,
+        ): LuaCore = LuaCore(LuaBridge.openOnPort(coreDir.path, port, calls.name.lowercase()))
     }
 }

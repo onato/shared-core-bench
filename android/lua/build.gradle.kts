@@ -167,14 +167,21 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
             test.inputs.files(hostLuaBridge).withPropertyName("hostLuaBridge")
-            test.systemProperty(
-                "java.library.path",
+            val luaBridge =
                 hostLuaBridge
                     .get()
                     .libraries
                     .get()
-                    .asFile.path,
-            )
+                    .asFile
+            // The storage port's tests run on the app's SQLite port, which loads its host natives.
+            test.dependsOn(":storage:hostSqliteNatives")
+            val sqliteNatives =
+                project(":storage")
+                    .layout.buildDirectory
+                    .dir("hostSqliteNatives")
+                    .get()
+                    .asFile
+            test.systemProperty("java.library.path", listOf(luaBridge, sqliteNatives).joinToString(File.pathSeparator))
             val luaSources = coreDir.resolve("src")
             test.inputs.dir(luaSources).withPropertyName("luaSources")
             test.systemProperty("lua.core", luaSources.path)
@@ -202,7 +209,9 @@ kotlin {
 }
 
 dependencies {
+    implementation("bench:core-kmp")
     testImplementation(project(":fixtures"))
+    testImplementation(project(":storage"))
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
 }

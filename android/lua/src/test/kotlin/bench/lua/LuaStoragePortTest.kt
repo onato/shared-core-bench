@@ -1,0 +1,133 @@
+package bench.lua
+
+import bench.android.core.SqliteStoragePort
+import bench.core.CoreStats
+import bench.core.PortCalls
+import bench.core.StorageError
+import bench.core.StoragePort
+import bench.core.StorageResult
+import bench.core.Stored
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import java.lang.ref.WeakReference
+import java.nio.file.Files
+import bench.core.ProductDetail as Row
+
+class LuaStoragePortTest {
+    private val sqlite = SqliteStoragePort.open(":memory:")
+
+    @Test
+    fun anIngestedPageReachesTheBatchedPortAsOneUpsertWithEveryFieldInsideOneTransaction() {
+        val port = RecordingPort(sqlite)
+
+        val result = LuaCore.openOnPort(coreDir, port, PortCalls.BATCHED).use { it.ingest(1, 200, TWO_PRODUCTS) }
+
+        assertEquals(IngestResult.Ingested(accepted = 2, rejected = 0), result)
+        assertEquals(listOf(Begin, Upsert(listOf(LIPSTICK, PHONE), generation = 0), End(Stored(Unit))), port.calls)
+    }
+
+    @Test
+    fun aWriteThePortFailsPartwayIsAStorageFailureThatRollsBackTheTransaction() {
+        val port = RecordingPort(FailingOnPhones(sqlite))
+
+        val result = LuaCore.openOnPort(coreDir, port, PortCalls.BATCHED).use { it.ingest(1, 200, TWO_PRODUCTS) }
+
+        assertEquals(IngestResult.StorageFailed, result)
+        assertEquals(End(StorageError("disk full 💾")), port.calls.last())
+        assertEquals(Stored(CoreStats(productCount = 0, deletedCount = 0)), sqlite.stats())
+    }
+
+    @Test
+    fun aDirectoryWithoutTheCoreThrowsWithLuasMessage() {
+        val emptyDir = Files.createTempDirectory("no-core").toFile()
+
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                LuaCore.openOnPort(emptyDir, sqlite, PortCalls.BATCHED)
+            }
+
+        assertEquals("module 'shared_core' not found:", error.message!!.lines().first())
+    }
+
+    @Test
+    fun aClosedCoreLetsGoOfItsPort() {
+        val port = coreClosedOnAPort()
+
+        // A collection or two is enough; a port still held outlives them all.
+        repeat(10) { if (port.get() != null) System.gc() }
+
+        assertNull(port.get())
+    }
+
+    /** Apart from the test, whose own frame would keep the port alive. */
+    private fun coreClosedOnAPort(): WeakReference<StoragePort> {
+        val port = RecordingPort(sqlite)
+        LuaCore.openOnPort(coreDir, port, PortCalls.BATCHED).close()
+        return WeakReference(port)
+    }
+}
+
+private val LIPSTICK =
+    Row(1, "Rosé 💄", "A lipstick", "beauty", "Essence", 10.0, 7.5, 4.5, 5, "https://cdn/1.png", listOf("lips", "💋"))
+private val PHONE = Row(2, "Phone", "A phone", "phones", null, 99.99, 0.0, 3.0, 0, "https://cdn/2.png", emptyList())
+
+/** [LIPSTICK] and [PHONE], the first page of a longer walk. */
+private val TWO_PRODUCTS =
+    """
+    {"products": [
+      {"id": 1, "title": "Rosé 💄", "description": "A lipstick", "category": "beauty", "brand": "Essence",
+       "price": 10.0, "discountPercentage": 7.5, "rating": 4.5, "stock": 5, "thumbnail": "https://cdn/1.png",
+       "tags": ["lips", "💋"]},
+      {"id": 2, "title": "Phone", "description": "A phone", "category": "phones",
+       "price": 99.99, "discountPercentage": 0.0, "rating": 3.0, "stock": 0, "thumbnail": "https://cdn/2.png",
+       "tags": []}
+    ], "total": 194}
+    """.encodeToByteArray()
+
+private sealed interface Call
+
+private data object Begin : Call
+
+private data class End(
+    val result: StorageResult<Unit>,
+) : Call
+
+private data class Upsert(
+    val items: List<Row>,
+    val generation: Long,
+) : Call
+
+/** Logs the writes [port] is asked for, and where each transaction begins and how it ends. */
+private class RecordingPort(
+    private val port: StoragePort,
+) : StoragePort by port {
+    val calls = mutableListOf<Call>()
+
+    override fun transaction(block: () -> StorageResult<Unit>): StorageResult<Unit> {
+        calls += Begin
+        return port.transaction(block).also { calls += End(it) }
+    }
+
+    override fun upsert(
+        items: List<Row>,
+        generation: Long,
+    ): StorageResult<Unit> {
+        calls += Upsert(items, generation)
+        return port.upsert(items, generation)
+    }
+}
+
+/** [port], failing the write of [PHONE] once the products before it are written. */
+private class FailingOnPhones(
+    private val port: StoragePort,
+) : StoragePort by port {
+    override fun upsert(
+        items: List<Row>,
+        generation: Long,
+    ): StorageResult<Unit> {
+        port.upsert(items - PHONE, generation)
+        return StorageError("disk full 💾")
+    }
+}
