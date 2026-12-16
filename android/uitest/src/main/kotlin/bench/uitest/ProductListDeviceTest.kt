@@ -89,7 +89,7 @@ class ProductListDeviceTest {
         const val TIMEOUT_MS = 90_000L
         const val STEPS = 20
         const val MAX_SWIPES = 60
-        val CORE_LABELS = mapOf("kmp" to "KMP", "rust" to "Rust (UniFFI)")
+        val CORE_LABELS = mapOf("kmp" to "KMP", "rust" to "Rust (UniFFI)", "lua" to "Lua")
         val PRODUCT_TITLE: Pattern = Pattern.compile("Product \\d+")
     }
 }
