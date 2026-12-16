@@ -162,7 +162,9 @@ android {
                 .get()
                 .toInt()
     }
+    sourceSets.named("main") { assets.directories.add(coreDir.resolve("src").path) }
     testOptions {
+        unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
             test.inputs.files(hostLuaBridge).withPropertyName("hostLuaBridge")
             test.systemProperty(
@@ -173,6 +175,9 @@ android {
                     .get()
                     .asFile.path,
             )
+            val luaSources = coreDir.resolve("src")
+            test.inputs.dir(luaSources).withPropertyName("luaSources")
+            test.systemProperty("lua.core", luaSources.path)
             // An output, so a run restored from the build cache brings its profiles back with it.
             val profiles =
                 layout.buildDirectory
@@ -198,6 +203,7 @@ kotlin {
 
 dependencies {
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }
 
 // Measured and gated with the app: its `app` variant takes this module's debug unit tests.
