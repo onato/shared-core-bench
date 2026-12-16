@@ -3,6 +3,12 @@ on:
   pull_request:
   push:
     branches: [main]
+# A new push to a PR cancels its older run, ci-ios's macOS runner included. A push to main is
+# never cancelled: each commit there keeps its own result, which the loop's red-main check reads.
+# Its group is the commit, not the branch, as a group holds one pending run and drops the rest.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   ci:
     runs-on: ubuntu-latest
