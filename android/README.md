@@ -196,6 +196,11 @@ itself (the `lua.core` system property). The app packages that folder as assets,
 on Robolectric with `LuaBridge` left out of its sandbox: the JVM loads the library for one class loader only, and
 `LuaCoreTest` loads it in the same JVM.
 
+The app's unit tests open the same host library through `LuaSharedCore`: `app/build.gradle.kts` sets its
+`java.library.path` and `lua.core` too, since neither reaches `:app` through its dependency on `:lua`.
+A crash in the bridge kills the whole test worker, so Gradle reports `non-zero exit value 134` and no failed
+test; the Lua panic or `SIGSEGV` is in the output above it.
+
 `make coverage-android` fails below `LUA_JNI_COVERAGE_FLAGS` (`gates.mk`) for the JNI C. Only that C
 is instrumented, in the host library alone, so llvm-cov reports neither `scb.c`, which has its own
 gate, nor the vendored C. Each `:lua` test worker writes a profile on exit to

@@ -39,16 +39,27 @@ android {
             val contractCases = rootDir.resolve("../contract/cases").canonicalFile
             test.inputs.dir(contractCases).withPropertyName("contractCases")
             test.systemProperty("contract.cases", contractCases.path)
-            // The contract runs open the storage module's port, which loads its host SQLite natives.
-            test.dependsOn(":storage:hostSqliteNatives")
-            test.systemProperty(
-                "java.library.path",
+            // The contract runs open the storage module's port and the Lua core, which load their host natives.
+            test.dependsOn(":storage:hostSqliteNatives", ":lua:hostLuaBridge")
+            val luaBridge =
+                project(":lua")
+                    .layout.buildDirectory
+                    .dir("hostLuaBridge")
+                    .get()
+                    .asFile
+            val sqliteNatives =
                 project(":storage")
                     .layout.buildDirectory
                     .dir("hostSqliteNatives")
                     .get()
-                    .asFile.path,
-            )
+                    .asFile
+            test.systemProperty("java.library.path", listOf(sqliteNatives, luaBridge).joinToString(File.pathSeparator))
+            test.inputs.dir(luaBridge).withPropertyName("hostLuaBridge")
+            val luaSources = rootDir.resolve("../core-lua/src").canonicalFile
+            test.inputs.dir(luaSources).withPropertyName("luaSources")
+            test.systemProperty("lua.core", luaSources.path)
+            // The host library is instrumented for `:lua`'s own gate; here its profile would land in this folder.
+            test.environment("LLVM_PROFILE_FILE", "/dev/null")
             // The plain JNA jar loads the Rust core's host build, as in `:rust`'s own tests.
             test.dependsOn(":rust:cargoBuildHost")
             test.systemProperty(
