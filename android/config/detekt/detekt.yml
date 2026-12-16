@@ -11,6 +11,9 @@ style:
         reason: 'The app knows cores only through SharedCore; core types stay in the adapter.'
       - value: 'bench.rust.*'
         reason: 'The app knows cores only through SharedCore; core types stay in the adapter.'
+      - value: 'bench.lua.*'
+        reason: 'The app knows cores only through SharedCore; core types stay in the adapter.'
     # The adapters wrap the cores; the benchmark module measures the core without the app; the Rust
-    # module's storage port maps the Rust core's records onto the app's KMP-typed port.
-    excludes: ['**/bench/android/core/**', '**/bench/benchmark/**', '**/bench/rust/**']
+    # module's storage port maps the Rust core's records onto the app's KMP-typed port;
+    # the Lua module is `bench.lua` itself.
+    excludes: ['**/bench/android/core/**', '**/bench/benchmark/**', '**/bench/rust/**', '**/bench/lua/**']
