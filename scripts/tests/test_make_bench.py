@@ -158,14 +158,63 @@ def test_android_on_the_rust_core_runs_and_labels_every_run_with_it(suite):
     assert (cores, labels) == (["rust"] * len(runs), ["rust"] * len(runs))
 
 
-def test_android_on_every_core_runs_kmp_then_rust_into_one_results_directory():
+def test_android_on_every_core_runs_kmp_rust_then_lua_into_one_results_directory():
     commands = bench_commands("PLATFORM=android", "CORE=all", "STORAGE=embedded")
 
     runs = re.findall(r"connectedReleaseAndroidTest .*?core=(\w+)", commands)
     collected = re.findall(r"bench_collect\.py --core (\w+) .*?--out (\S+)", commands)
-    assert runs == ["kmp", "rust"]
-    assert [core for core, _ in collected] == ["kmp", "rust"]
+    assert runs == ["kmp", "rust", "lua"]
+    assert [core for core, _ in collected] == ["kmp", "rust", "lua"]
     assert len({out for _, out in collected}) == 1
+
+
+def bench_with_fake_tools(tmp_path, *variables):
+    calls = tmp_path / "calls"
+    for tool in ("gradle", "uv", "xcodegen", "xcodebuild"):
+        fake = tmp_path / tool
+        fake.write_text(f'#!/bin/sh\necho "{tool} core=$TEST_RUNNER_BENCH_CORE $*" >> "{calls}"\n')
+        fake.chmod(0o755)
+
+    run = subprocess.run(
+        [
+            "make",
+            "--no-print-directory",
+            "bench",
+            "ANDROID_SERIAL=emulator-5554",
+            "SIM_UDID=SIM-1234",
+            "MAKE=true",
+            "ANDROID_GRADLE=gradle",
+            f"IOS_BENCH={tmp_path / 'bench'}",
+            *variables,
+        ],
+        cwd=ROOT,
+        env=os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+    )
+
+    assert (run.returncode, run.stderr) == (0, "")
+    return calls.read_text()
+
+
+@pytest.mark.parametrize(
+    ("suite", "runs"),
+    [("SUITE=all", 3), ("SUITE=core", 3), ("SUITE=boundary", 1), ("SUITE=app", 1)],
+)
+def test_android_on_the_lua_core_runs_and_labels_every_run_with_it(suite, runs, tmp_path):
+    commands = bench_with_fake_tools(tmp_path, "PLATFORM=android", "CORE=lua", suite, "STORAGE=all")
+
+    cores = re.findall(r"gradle .*?AndroidTest .*?\.core=(\w+)", commands)
+    labels = re.findall(r"bench_collect\.py --core (\w+)", commands)
+    assert (cores, labels) == (["lua"] * runs, ["lua"] * runs)
+
+
+def test_both_platforms_run_on_the_lua_core(tmp_path):
+    commands = bench_with_fake_tools(tmp_path, "PLATFORM=all", "CORE=lua", "STORAGE=embedded")
+
+    android = re.findall(r"gradle .*?AndroidTest .*?\.core=(\w+)", commands)
+    ios = re.findall(r"xcodebuild core=(\w*) test ", commands)
+    assert (android, ios) == (["lua"], ["lua"])
 
 
 @pytest.mark.parametrize("suite", ["SUITE=all", "SUITE=app"])

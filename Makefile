@@ -309,7 +309,7 @@ coverage-android:
 	uv run python scripts/coverage_llvm.py $(LUA_JNI_BUILD)/jni-coverage.json $(LUA_JNI_COVERAGE_FLAGS)
 
 PLATFORM ?= all
-BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp rust $(if $(BENCH_ON_ANDROID),,lua),$(CORE)) \
+BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp rust lua,$(CORE)) \
 	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)))
 
 BOUNDARY_BENCHMARK = bench.benchmark.BoundaryBenchmark
@@ -381,7 +381,7 @@ define BENCH_IOS
 
 endef
 
-BENCH_ANDROID_CORES = $(or $(filter-out all,$(CORE)),kmp rust)
+BENCH_ANDROID_CORES = $(or $(filter-out all,$(CORE)),kmp rust lua)
 BENCH_IOS_CORES = $(or $(filter-out all,$(CORE)),kmp rust lua)
 BENCH_ON_ANDROID = $(filter all android,$(PLATFORM))
 BENCH_ON_IOS = $(filter all ios,$(PLATFORM))
