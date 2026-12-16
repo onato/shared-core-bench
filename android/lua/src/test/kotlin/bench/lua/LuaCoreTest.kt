@@ -90,8 +90,85 @@ class LuaCoreTest {
             assertEquals(StatsResult.StorageFailed, core.stats())
         }
 
+    @Test
+    fun pagesListTheStoredProductsInOrderWithACursorUntilTheLast() =
+        withCore { core ->
+            core.ingest(1, 200, products(product(id = 1), product(id = 2), product(id = 3)))
+
+            assertEquals(PageResult.Page(listOf(summary(id = 1), summary(id = 2)), nextCursor = 2), core.page(null, 2))
+            assertEquals(PageResult.Page(listOf(summary(id = 3)), nextCursor = null), core.page(2, 2))
+        }
+
+    @Test
+    fun eachFilterAndEachSortReachesTheCore() =
+        withCore { core ->
+            core.ingest(
+                requestId = 1,
+                status = 200,
+                body =
+                    products(
+                        product(id = 1, price = 10.0, rating = 4.0),
+                        product(id = 2, title = "Phone", category = "phones", price = 30.0, rating = 3.0),
+                        product(id = 3, price = 20.0, rating = 5.0),
+                    ),
+            )
+
+            assertEquals(listOf(2L), core.ids(Filters(text = "phone")))
+            assertEquals(listOf(1L, 3L), core.ids(Filters(category = "beauty")))
+            assertEquals(listOf(2L, 3L), core.ids(Filters(minPrice = 18.0)))
+            assertEquals(listOf(1L), core.ids(Filters(maxPrice = 9.0)))
+            assertEquals(listOf(1L, 2L, 3L), core.ids(sort = Sort.Id))
+            assertEquals(listOf(1L, 3L, 2L), core.ids(sort = Sort.PriceAsc))
+            assertEquals(listOf(2L, 3L, 1L), core.ids(sort = Sort.PriceDesc))
+            assertEquals(listOf(3L, 1L, 2L), core.ids(sort = Sort.RatingDesc))
+        }
+
+    @Test
+    fun aPageOfSizeZeroIsTheInvalidSizeResult() =
+        withCore { core ->
+            assertEquals(PageResult.InvalidSize, core.page(null, 0))
+        }
+
+    @Test
+    fun aTitleWithAnEmojiComesBackUnchangedAndASearchForTheEmojiFindsIt() =
+        withCore { core ->
+            core.ingest(1, 200, products(product(id = 1), product(id = 2, title = "Rosé 10 € 💄")))
+
+            val found = core.page(null, 2, Filters(text = "💄")) as PageResult.Page
+
+            assertEquals(listOf("Rosé 10 € 💄"), found.items.map { it.title })
+        }
+
+    @Test
+    fun aPageOfABrokenDatabaseIsAStorageFailure() =
+        withCore { core ->
+            breakDatabase()
+
+            assertEquals(PageResult.StorageFailed, core.page(null, 2))
+        }
+
+    private fun LuaCore.ids(
+        filters: Filters = Filters(),
+        sort: Sort = Sort.Id,
+    ) = (page(null, 3, filters, sort) as PageResult.Page).items.map { it.id }
+
     private fun withCore(calls: (LuaCore) -> Unit) = LuaCore.open(coreDir, dbPath.path)!!.use(calls)
 
     /** Overwrites the open database behind the core's back, as a corrupted disk would. */
     private fun breakDatabase() = dbPath.writeText("not a database".repeat(1000))
+
+    private fun products(vararg products: String) =
+        """{"products":[${products.joinToString()}],"total":${products.size}}""".encodeToByteArray()
+
+    private fun product(
+        id: Long,
+        title: String = "Mascara",
+        category: String = "beauty",
+        price: Double = 10.0,
+        rating: Double = 4.5,
+    ) = """{"id":$id,"title":"$title","description":"Volume","category":"$category","brand":"Essence",""" +
+        """"price":$price,"discountPercentage":10.0,"rating":$rating,"stock":5,"thumbnail":"https://cdn/$id.png",""" +
+        """"tags":["eyes"]}"""
+
+    private fun summary(id: Long) = ProductSummary(id, "Mascara", 10.0, 9.0, 4.5, "https://cdn/$id.png")
 }

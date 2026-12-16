@@ -36,3 +36,24 @@ sealed interface StatsResult {
 
     data object StorageFailed : StatsResult
 }
+
+data class ProductSummary(
+    val id: Long,
+    val title: String,
+    val price: Double,
+    val discountedPrice: Double,
+    val rating: Double,
+    val thumbnail: String,
+)
+
+sealed interface PageResult {
+    /** [nextCursor] is null on the last page. */
+    data class Page(
+        val items: List<ProductSummary>,
+        val nextCursor: Long?,
+    ) : PageResult
+
+    data object InvalidSize : PageResult
+
+    data object StorageFailed : PageResult
+}

@@ -19,6 +19,27 @@ class LuaCore private constructor(
     /** Starts a new walk of the API from its first page. */
     fun refresh() = LuaBridge.refresh(state)
 
+    /**
+     * Up to [size] of the products [filters] keeps, in [sort] order, after the one with the id [cursor], or from the
+     * first when it is null.
+     */
+    fun page(
+        cursor: Long?,
+        size: Int,
+        filters: Filters = Filters(),
+        sort: Sort = Sort.Id,
+    ): PageResult =
+        LuaBridge.page(
+            state,
+            cursor,
+            size,
+            filters.text?.encodeToByteArray(),
+            filters.category?.encodeToByteArray(),
+            filters.minPrice,
+            filters.maxPrice,
+            sort.luaName.encodeToByteArray(),
+        )
+
     fun stats(): StatsResult = LuaBridge.stats(state)
 
     override fun close() = LuaBridge.close(state)
