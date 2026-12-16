@@ -176,11 +176,15 @@ test-android: ## Android app unit and Robolectric tests
 	$(ANDROID_GRADLE) :app:testDebugUnitTest :benchmark:testReleaseUnitTest :fixtures:testDebugUnitTest :lua:testDebugUnitTest :rust:testDebugUnitTest :storage:testDebugUnitTest \
 		:benchmark:compileReleaseAndroidTestKotlin :uitest:compileDebugKotlin :macrobenchmark:compileBenchmarkKotlin
 
+# When the test APK can't be installed, Gradle still ends BUILD SUCCESSFUL, with no test run.
+UITEST_REPORTS = android/uitest/build/outputs/androidTest-results
 test-android-device: ## Instrumented UI tests in fixture mode on ANDROID_SERIAL, on CORE=kmp|rust|lua (default kmp; not part of make test)
 	@test -n "$(ANDROID_SERIAL)" || { echo "test-android-device: set ANDROID_SERIAL to a simpool lease" >&2; exit 1; }
 	@$(DEVICE_CHECK)
+	rm -rf $(UITEST_REPORTS)
 	ANDROID_SERIAL=$(ANDROID_SERIAL) $(ANDROID_GRADLE) :uitest:connectedDebugAndroidTest \
 		$(if $(CORE),-Pandroid.testInstrumentationRunnerArguments.core=$(CORE))
+	@grep -rqs '<testcase' $(UITEST_REPORTS) || { echo "test-android-device: no test ran on $(ANDROID_SERIAL)" >&2; exit 1; }
 
 ios-framework: ## Build core-kmp's SharedCore.xcframework (CONFIG=Debug|Release, default Debug)
 	$(GRADLE) assembleSharedCore$(or $(CONFIG),Debug)XCFramework

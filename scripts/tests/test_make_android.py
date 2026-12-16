@@ -1,4 +1,4 @@
-"""The Android make targets, read with `make -n` so nothing runs."""
+"""The Android make targets: read with `make -n` so nothing runs, or run against fake tools."""
 
 import subprocess
 from pathlib import Path
@@ -36,3 +36,43 @@ def test_coverage_merges_the_jni_profiles_and_fails_below_the_jni_line_and_branc
         "uv run python scripts/coverage_llvm.py android/lua/build/jni-coverage.json"
         " --fail-under-lines 100 --fail-under-branches 95",
     ]
+
+
+def test_a_device_run_that_wrote_no_report_fails(tmp_path):
+    run = device_run_without_a_report(tmp_path, tmp_path / "reports")
+
+    assert "BUILD SUCCESSFUL" in run.stdout
+    assert run.returncode == 2
+    assert "test-android-device: no test ran on emulator-5554" in run.stderr
+
+
+def test_an_earlier_runs_report_does_not_count_for_a_run_that_wrote_none(tmp_path):
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "TEST-scb-1.xml").write_text('<testsuite><testcase name="opens"/></testsuite>')
+
+    run = device_run_without_a_report(tmp_path, reports)
+
+    assert run.returncode == 2
+    assert "test-android-device: no test ran on emulator-5554" in run.stderr
+
+
+def device_run_without_a_report(tmp_path, reports):
+    adb = tmp_path / "adb"
+    adb.write_text("#!/bin/sh\necho Pixel\n")
+    adb.chmod(0o755)
+
+    return subprocess.run(
+        [
+            "make",
+            "--no-print-directory",
+            "test-android-device",
+            "ANDROID_SERIAL=emulator-5554",
+            f"ADB={adb}",
+            "ANDROID_GRADLE=echo BUILD SUCCESSFUL",
+            f"UITEST_REPORTS={reports}",
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
