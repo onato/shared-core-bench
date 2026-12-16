@@ -136,7 +136,7 @@ private fun summary(summary: CoreProductSummary) =
 
 /**
  * Opens the chosen core on its own database beside [path]: KMP embedded on [drivers] or on the app's
- * [SqliteStoragePort], Rust embedded or on the same port, Lua embedded only, from its files in [luaCoreDir].
+ * [SqliteStoragePort], Rust and Lua embedded or on the same port, Lua from its files in [luaCoreDir].
  */
 class AndroidCores(
     private val path: String,
@@ -192,7 +192,11 @@ class AndroidCores(
     ): OpenedCore = core?.let(OpenedCore::Opened) ?: OpenedCore.OpenFailed(choice)
 
     private fun lua(storage: Storage): SharedCore? =
-        if (storage == Storage.Embedded) LuaSharedCore.open(luaCoreDir(), luaPath) else null
+        when (storage) {
+            Storage.Embedded -> LuaSharedCore.open(luaCoreDir(), luaPath)
+            Storage.Batched -> LuaSharedCore.onPort(luaCoreDir(), luaPath, PortCalls.BATCHED)
+            Storage.Chatty -> LuaSharedCore.onPort(luaCoreDir(), luaPath, PortCalls.CHATTY)
+        }
 
     private fun rust(storage: Storage): SharedCore? =
         when (storage) {

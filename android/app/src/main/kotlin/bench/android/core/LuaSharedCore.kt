@@ -1,5 +1,6 @@
 package bench.android.core
 
+import bench.core.PortCalls
 import bench.lua.Filters
 import bench.lua.LuaCore
 import java.io.File
@@ -82,6 +83,17 @@ class LuaSharedCore private constructor(
             coreDir: File,
             dbPath: String,
         ): LuaSharedCore? = LuaCore.open(coreDir, dbPath)?.let(::LuaSharedCore)
+
+        /**
+         * Opens the Lua core whose files are in [coreDir] on the app's [SqliteStoragePort] at [dbPath], writing each
+         * page the way [calls] says; null when the port can't open there.
+         */
+        fun onPort(
+            coreDir: File,
+            dbPath: String,
+            calls: PortCalls,
+        ): LuaSharedCore? =
+            SqliteStoragePort.openOrNull(dbPath)?.let { LuaSharedCore(LuaCore.openOnPort(coreDir, it, calls)) }
     }
 }
 

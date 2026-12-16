@@ -14,6 +14,8 @@ import org.junit.Test
 import java.lang.ref.WeakReference
 import java.nio.file.Files
 import bench.core.ProductDetail as Row
+import bench.core.Query as PortQuery
+import bench.core.Sort as PortSort
 
 class LuaStoragePortTest {
     private val sqlite = SqliteStoragePort.open(":memory:")
@@ -108,6 +110,115 @@ class LuaStoragePortTest {
 
         assertEquals(listOf(IngestResult.StorageFailed, IngestResult.StorageFailed), results)
         assertEquals(End(StorageError("java.lang.IllegalStateException: disk gone 💾")), inside.calls.last())
+    }
+
+    @Test
+    fun aStoredPageReadsBackThroughThePortWithEveryField() {
+        LuaCore.openOnPort(coreDir, sqlite, PortCalls.BATCHED).use { core ->
+            core.ingest(1, 200, TWO_PRODUCTS)
+
+            val lipstick = ProductSummary(1, "Rosé 💄", 10.0, 9.25, 4.5, "https://cdn/1.png")
+            assertEquals(PageResult.Page(listOf(lipstick), nextCursor = 1), core.page(cursor = null, size = 1))
+            assertEquals(
+                listOf(
+                    DetailResult.Found(
+                        ProductDetail(
+                            1,
+                            "Rosé 💄",
+                            "A lipstick",
+                            "beauty",
+                            "Essence",
+                            10.0,
+                            7.5,
+                            9.25,
+                            4.5,
+                            RatingBucket.Excellent,
+                            5,
+                            StockStatus.LowStock,
+                            "https://cdn/1.png",
+                            listOf("lips", "💋"),
+                        ),
+                    ),
+                    DetailResult.Found(
+                        ProductDetail(
+                            2,
+                            "Phone",
+                            "A phone",
+                            "phones",
+                            null,
+                            99.99,
+                            0.0,
+                            99.99,
+                            3.0,
+                            RatingBucket.Fair,
+                            0,
+                            StockStatus.OutOfStock,
+                            "https://cdn/2.png",
+                            emptyList(),
+                        ),
+                    ),
+                    null,
+                ),
+                listOf(core.detail(1), core.detail(2), core.detail(3)),
+            )
+            assertEquals(CategoriesResult.Categories(listOf("beauty", "phones")), core.categories())
+            assertEquals(StatsResult.Stats(productCount = 2, deletedCount = 0), core.stats())
+        }
+    }
+
+    @Test
+    fun aReadThePortFailsIsAStorageFailureFromPageDetailCategoriesAndStats() {
+        val port = FailingReads(sqlite)
+        val filters = Filters(text = "rosé 💄", category = "beauty", minPrice = 1.5, maxPrice = 20.0)
+
+        val results =
+            LuaCore.openOnPort(coreDir, port, PortCalls.BATCHED).use { core ->
+                listOf(
+                    core.page(cursor = null, size = 20),
+                    core.page(cursor = 7, size = 2, filters, Sort.PriceDesc),
+                    core.detail(1),
+                    core.categories(),
+                    core.stats(),
+                )
+            }
+
+        assertEquals(
+            listOf(
+                PageResult.StorageFailed,
+                PageResult.StorageFailed,
+                DetailResult.StorageFailed,
+                CategoriesResult.StorageFailed,
+                StatsResult.StorageFailed,
+            ),
+            results,
+        )
+        // Each page asks for one row more than its size, to tell whether more follow.
+        assertEquals(
+            listOf(
+                Read("query", PortQuery(), null, 21),
+                Read("query", PortQuery("rosé 💄", "beauty", 1.5, 20.0, PortSort.PriceDesc), 7L, 3),
+                Read("get", 1L),
+                Read("categories"),
+                Read("stats"),
+            ),
+            port.reads,
+        )
+    }
+
+    @Test
+    fun aReadThatThrowsIsAStorageFailure() {
+        var asked = 0
+        val port =
+            object : StoragePort by sqlite {
+                override fun stats(): StorageResult<CoreStats> {
+                    asked += 1
+                    error("disk gone 💾")
+                }
+            }
+
+        val result = LuaCore.openOnPort(coreDir, port, PortCalls.BATCHED).use { it.stats() }
+
+        assertEquals(StatsResult.StorageFailed to 1, result to asked)
     }
 
     @Test
@@ -247,4 +358,35 @@ private class FailingToDelete(
 ) : StoragePort by port {
     override fun markMissingDeleted(generation: Long) =
         if (generation == failing) StorageError("disk full 💾") else port.markMissingDeleted(generation)
+}
+
+private data class Read(
+    val method: String,
+    val arguments: List<Any?>,
+) {
+    constructor(method: String, vararg arguments: Any?) : this(method, arguments.toList())
+}
+
+/** [port], logging each read it is asked for and failing it. */
+private class FailingReads(
+    private val port: StoragePort,
+) : StoragePort by port {
+    val reads = mutableListOf<Read>()
+
+    override fun query(
+        query: PortQuery,
+        cursor: Long?,
+        size: Int,
+    ) = failed(Read("query", query, cursor, size))
+
+    override fun get(id: Long) = failed(Read("get", id))
+
+    override fun categories() = failed(Read("categories"))
+
+    override fun stats() = failed(Read("stats"))
+
+    private fun failed(read: Read): StorageError {
+        reads += read
+        return StorageError("disk gone 💾")
+    }
 }
