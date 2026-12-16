@@ -3,6 +3,8 @@ package bench.benchmark
 import androidx.benchmark.junit4.BenchmarkRule
 import androidx.benchmark.junit4.measureRepeated
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import bench.lua.LuaSources
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -47,19 +49,26 @@ class BoundaryBenchmark {
     @Test
     fun callback10000Calls() = measure(10_000) { it.callbacks() }
 
-    /** Checks the workload returns [size] once at full size, then times it. */
     private fun measure(
         size: Int,
         run: (BoundaryWorkload) -> Int,
+    ) = when (benchCore()) {
+        CoreName.KMP -> measure(KmpBoundaryWorkload(size), size, run)
+        CoreName.RUST -> measure(RustBoundaryWorkload(size), size, run)
+        CoreName.LUA -> LuaBoundaryWorkload(size, luaSources()).use { measure(it, size, run) }
+    }
+
+    /** Checks the workload returns [size] once at full size, then times it. */
+    private fun measure(
+        workload: BoundaryWorkload,
+        size: Int,
+        run: (BoundaryWorkload) -> Int,
     ) {
-        val workload =
-            when (benchCore()) {
-                CoreName.KMP -> KmpBoundaryWorkload(size)
-                CoreName.RUST -> RustBoundaryWorkload(size)
-            }
         assertEquals(size, run(workload))
         benchmark.measureRepeated { run(workload) }
     }
+
+    private fun luaSources() = LuaSources(InstrumentationRegistry.getInstrumentation().targetContext).directory()
 
     private companion object {
         const val KB = 1_024
