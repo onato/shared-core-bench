@@ -96,7 +96,7 @@ Issues point here for what a device run needs; they don't carry their own copy.
 
 ## UI tests on a chosen core
 
-`ProductListDeviceTest` launches the app with a `core` intent extra (`kmp` or `rust`) beside
+`ProductListDeviceTest` launches the app with a `core` intent extra (`kmp`, `rust` or `lua`) beside
 `fixtureRecords` and `fixtureSeed`. The app opens that core with the storage variant Settings holds,
 and leaves Settings as it was; an unknown or missing extra keeps the stored core. The extra comes
 from the instrumentation argument `core`, `kmp` by default, which `make test-android-device CORE=rust`
@@ -192,7 +192,8 @@ SQLite's symbols meet another library's. AGP packages the library unstripped, as
 
 `LuaCore.open` takes the directory of the core's Lua files and a database path. JVM tests pass `core-lua/src`
 itself (the `lua.core` system property). The app packages that folder as assets, which Lua can't read, so
-`LuaSources` copies them to `codeCacheDir` on the first start after an install or upgrade. `LuaSourcesTest` runs
+`LuaSources` copies them to `codeCacheDir` on the first start after an install or upgrade. Android empties that
+folder on `adb install -r` too, so a reinstalled build runs its own Lua files (#720). `LuaSourcesTest` runs
 on Robolectric with `LuaBridge` left out of its sandbox: the JVM loads the library for one class loader only, and
 `LuaCoreTest` loads it in the same JVM.
 
