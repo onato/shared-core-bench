@@ -12,7 +12,10 @@ permissions: {}
 jobs:
   owner-gate:
     uses: Onato-Limited/dev-tooling/.github/workflows/owner-gate.yml@v2
-    secrets: inherit
+    # Not `inherit`: GitHub allows that only within one organization, and dev-tooling is in another.
+    # The app's ID and key come from the `owner-gate` environment, which the called job enters.
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     permissions:
       contents: read
       pull-requests: read
