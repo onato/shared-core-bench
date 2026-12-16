@@ -76,7 +76,9 @@ static jobject new_object(JNIEnv *env, const char *type, const char *constructor
 
 /* Decoded by Java: NewStringUTF takes modified UTF-8, which has no 4-byte form for an emoji. */
 static jstring text_field(JNIEnv *env, lua_State *state, int table, const char *field) {
-    lua_getfield(state, table, field);
+    if (lua_getfield(state, table, field) == LUA_TNIL) {
+        return NULL;
+    }
     size_t length;
     const char *utf8 = lua_tolstring(state, -1, &length);
     jbyteArray bytes = (*env)->NewByteArray(env, (jsize)length);
@@ -146,6 +148,70 @@ static jobject page_result(JNIEnv *env, lua_State *state) {
     lua_getfield(state, 2, "items");
     return new_object(env, "bench/lua/PageResult$Page", "(Ljava/util/List;Ljava/lang/Long;)V",
                       list(env, state, summary), next_cursor);
+}
+
+/* `text_field` for an element of an array, at `index`, as `list` reads it. */
+static jobject text_element(JNIEnv *env, lua_State *state, int index) {
+    size_t length;
+    const char *utf8 = lua_tolstring(state, index, &length);
+    jbyteArray bytes = (*env)->NewByteArray(env, (jsize)length);
+    (*env)->SetByteArrayRegion(env, bytes, 0, (jsize)length, (const jbyte *)utf8);
+    return new_object(env, "java/lang/String", "([BLjava/lang/String;)V", bytes, (*env)->NewStringUTF(env, "UTF-8"));
+}
+
+/* The constant of the Kotlin enum `type` at the place in `constants` that the field's value has in `names`. */
+static jobject enum_field(JNIEnv *env, lua_State *state, const char *field, const char *type,
+                          const char *const names[], const char *const constants[]) {
+    lua_getfield(state, 2, field);
+    const char *constant = constants[luaL_checkoption(state, -1, NULL, names)];
+    jclass class = (*env)->FindClass(env, type);
+    const char *signature = lua_pushfstring(state, "L%s;", type);
+    return (*env)->GetStaticObjectField(env, class, (*env)->GetStaticFieldID(env, class, constant, signature));
+}
+
+static jobject rating_bucket(JNIEnv *env, lua_State *state) {
+    static const char *const NAMES[] = {"excellent", "good", "fair", "poor", NULL};
+    static const char *const CONSTANTS[] = {"Excellent", "Good", "Fair", "Poor"};
+    return enum_field(env, state, "rating_bucket", "bench/lua/RatingBucket", NAMES, CONSTANTS);
+}
+
+static jobject stock_status(JNIEnv *env, lua_State *state) {
+    static const char *const NAMES[] = {"in-stock", "low-stock", "out-of-stock", NULL};
+    static const char *const CONSTANTS[] = {"InStock", "LowStock", "OutOfStock"};
+    return enum_field(env, state, "stock_status", "bench/lua/StockStatus", NAMES, CONSTANTS);
+}
+
+static jobject detail_result(JNIEnv *env, lua_State *state) {
+    /* The core has no other error than "storage-failed". */
+    if (lua_getfield(state, 2, "error") != LUA_TNIL) {
+        return data_object(env, state, "bench/lua/DetailResult$StorageFailed");
+    }
+    /* Past the 20 stack slots and 16 local references that Lua and JNI promise: every field leaves some behind. */
+    lua_checkstack(state, 40);
+    (*env)->EnsureLocalCapacity(env, 64);
+    lua_getfield(state, 2, "tags");
+    jobject tags = list(env, state, text_element);
+    jobject product = new_object(
+        env, "bench/lua/ProductDetail",
+        "(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDDDLbench/lua/RatingBucket;"
+        "JLbench/lua/StockStatus;Ljava/lang/String;Ljava/util/List;)V",
+        integer_field(state, "id"), text_field(env, state, 2, "title"), text_field(env, state, 2, "description"),
+        text_field(env, state, 2, "category"), text_field(env, state, 2, "brand"), number_field(state, 2, "price"),
+        number_field(state, 2, "discount_percentage"), number_field(state, 2, "discounted_price"),
+        number_field(state, 2, "rating"), rating_bucket(env, state),
+        integer_field(state, "stock"), stock_status(env, state),
+        text_field(env, state, 2, "thumbnail"), tags);
+    return new_object(env, "bench/lua/DetailResult$Found", "(Lbench/lua/ProductDetail;)V", product);
+}
+
+static jobject categories_result(JNIEnv *env, lua_State *state) {
+    /* The core has no other error than "storage-failed". */
+    if (lua_getfield(state, 2, "error") != LUA_TNIL) {
+        return data_object(env, state, "bench/lua/CategoriesResult$StorageFailed");
+    }
+    lua_settop(state, 2);
+    return new_object(env, "bench/lua/CategoriesResult$Categories", "(Ljava/util/List;)V",
+                      list(env, state, text_element));
 }
 
 static jobject stats_result(JNIEnv *env, lua_State *state) {
@@ -236,6 +302,25 @@ JNIEXPORT jobject JNICALL Java_bench_lua_LuaBridge_page(JNIEnv *env, jobject bri
     push_bytes(env, state, sort);
     lua_call(state, 5, 1);
     jobject result = page_result(env, state);
+    lua_settop(state, 1);
+    return result;
+}
+
+JNIEXPORT jobject JNICALL Java_bench_lua_LuaBridge_detail(JNIEnv *env, jobject bridge, jlong address, jlong id) {
+    (void)bridge;
+    lua_State *state = push_method(address, "detail");
+    lua_pushinteger(state, id);
+    lua_call(state, 2, 1);
+    jobject result = lua_isnil(state, 2) ? NULL : detail_result(env, state);
+    lua_settop(state, 1);
+    return result;
+}
+
+JNIEXPORT jobject JNICALL Java_bench_lua_LuaBridge_categories(JNIEnv *env, jobject bridge, jlong address) {
+    (void)bridge;
+    lua_State *state = push_method(address, "categories");
+    lua_call(state, 1, 1);
+    jobject result = categories_result(env, state);
     lua_settop(state, 1);
     return result;
 }

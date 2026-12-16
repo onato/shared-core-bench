@@ -57,3 +57,40 @@ sealed interface PageResult {
 
     data object StorageFailed : PageResult
 }
+
+enum class RatingBucket { Excellent, Good, Fair, Poor }
+
+enum class StockStatus { InStock, LowStock, OutOfStock }
+
+data class ProductDetail(
+    val id: Long,
+    val title: String,
+    val description: String,
+    val category: String,
+    val brand: String?,
+    val price: Double,
+    val discountPercentage: Double,
+    val discountedPrice: Double,
+    val rating: Double,
+    val ratingBucket: RatingBucket,
+    val stock: Long,
+    val stockStatus: StockStatus,
+    val thumbnail: String,
+    val tags: List<String>,
+)
+
+sealed interface DetailResult {
+    data class Found(
+        val product: ProductDetail,
+    ) : DetailResult
+
+    data object StorageFailed : DetailResult
+}
+
+sealed interface CategoriesResult {
+    data class Categories(
+        val names: List<String>,
+    ) : CategoriesResult
+
+    data object StorageFailed : CategoriesResult
+}
