@@ -80,6 +80,8 @@ Two loops, as in *Growing Object-Oriented Software, Guided by Tests*:
   Inline Variable, …), running the tests after each. The refactor step reshapes only code this
   branch added. Extracting from, renaming or moving code already on `main` is a structural change:
   stop and open it as a `Structural:` PR first (next bullet), or leave the new code inline.
+  Widening a function's visibility for a new caller (dropping `static` or `private`), with its body,
+  name and place unchanged, is part of the behavioural change that needs it; list it in the PR body.
 - One test at a time. Run all tests (except benchmarks) each time. On iOS a red run may be limited
   to the new test's suite (`make test-ios ONLY=<Target>/<Suite>`); every green step runs all tests,
   and an item is ticked or committed only after that full run.
