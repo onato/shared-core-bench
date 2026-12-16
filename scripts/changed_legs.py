@@ -9,13 +9,14 @@ from typing import TextIO
 # No other leg's tests read a repo .md, so a Markdown file reaches scripts alone wherever it sits.
 # Every core and app reads contract/; android includes core-kmp's build and ios links its framework.
 # android/rust builds core-rust and generates its Kotlin bindings (#544); ios links it too.
+# android/lua builds core-lua's C bridge.
 # ios links core-lua's static libraries and copies its sources into the SharedCoreLua framework.
 # ci-ios skips its build unless this prints ios, so a change to that job reaches ios too.
 EVERY_BUILD = ("contract/", "Makefile", "gates.mk")
 KMP_BUILD = ("core-kmp/", *EVERY_BUILD)
 REACHED_BY = {
     "kmp": KMP_BUILD,
-    "android": ("android/", "core-rust/", *KMP_BUILD),
+    "android": ("android/", "core-rust/", "core-lua/", *KMP_BUILD),
     "ios": (
         "ios/",
         "scripts/coverage_ios.py",

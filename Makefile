@@ -173,7 +173,7 @@ coverage-lua-bridge: test-lua-bridge
 # Only a device runs the benchmark's androidTest sources, uitest and macrobenchmark, so compiling them here is the only
 # check that they still build.
 test-android: ## Android app unit and Robolectric tests
-	$(ANDROID_GRADLE) :app:testDebugUnitTest :benchmark:testReleaseUnitTest :fixtures:testDebugUnitTest :rust:testDebugUnitTest :storage:testDebugUnitTest \
+	$(ANDROID_GRADLE) :app:testDebugUnitTest :benchmark:testReleaseUnitTest :fixtures:testDebugUnitTest :lua:testDebugUnitTest :rust:testDebugUnitTest :storage:testDebugUnitTest \
 		:benchmark:compileReleaseAndroidTestKotlin :uitest:compileDebugKotlin :macrobenchmark:compileBenchmarkKotlin
 
 test-android-device: ## Instrumented UI tests in fixture mode on ANDROID_SERIAL, on CORE=kmp|rust (default kmp; not part of make test)
