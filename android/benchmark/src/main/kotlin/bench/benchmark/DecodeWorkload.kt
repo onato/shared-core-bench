@@ -8,11 +8,11 @@ import bench.fixtures.ProductFixtures
 class DecodeWorkload(
     count: Int,
     seed: Long,
-    private val decode: (ByteArray) -> IngestResult = Workloads::decode,
+    private val decode: (ByteArray) -> IngestResult? = Workloads::decode,
 ) {
     private val body = ProductFixtures.page(count, seed)
 
-    fun decode(): IngestResult = decode(body)
+    fun decode(): IngestResult? = decode(body)
 }
 
 /** The Rust core's `decode`, reported the way the KMP core reports a decoded page. */
