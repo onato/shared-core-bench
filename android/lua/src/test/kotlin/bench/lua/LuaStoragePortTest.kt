@@ -40,6 +40,77 @@ class LuaStoragePortTest {
     }
 
     @Test
+    fun aChattyPageIsOneUpsertPerItemInOneTransactionWhichAFailurePartwayRollsBack() {
+        val port = RecordingPort(FailingOnPhones(sqlite))
+
+        val result = LuaCore.openOnPort(coreDir, port, PortCalls.CHATTY).use { it.ingest(1, 200, TWO_PRODUCTS) }
+
+        assertEquals(IngestResult.StorageFailed, result)
+        assertEquals(
+            listOf(
+                Begin,
+                UpsertOne(LIPSTICK, generation = 0),
+                UpsertOne(PHONE, generation = 0),
+                End(StorageError("disk full 💾")),
+            ),
+            port.calls,
+        )
+        assertEquals(Stored(CoreStats(productCount = 0, deletedCount = 0)), sqlite.stats())
+    }
+
+    @Test
+    fun thePageThatEndsAWalkMarksTheMissingDeletedAndFailsWhenThatDoes() {
+        val port = RecordingPort(FailingToDelete(sqlite, failing = 1))
+
+        val results =
+            LuaCore.openOnPort(coreDir, port, PortCalls.BATCHED).use { core ->
+                val first = core.ingest(1, 200, WHOLE_WALK)
+                core.refresh()
+                listOf(first, core.ingest(core.nextFetch()!!.requestId, 200, WHOLE_WALK))
+            }
+
+        assertEquals(listOf(IngestResult.Ingested(accepted = 1, rejected = 0), IngestResult.StorageFailed), results)
+        assertEquals(
+            listOf(
+                Begin,
+                Upsert(listOf(PHONE), generation = 0),
+                MarkMissingDeleted(generation = 0),
+                End(Stored(Unit)),
+                Begin,
+                Upsert(listOf(PHONE), generation = 1),
+                MarkMissingDeleted(generation = 1),
+                End(StorageError("disk full 💾")),
+            ),
+            port.calls,
+        )
+    }
+
+    @Test
+    fun aPortThatThrowsIsAStorageFailureFromInsideTheTransactionOrFromTheTransactionItself() {
+        val inside =
+            RecordingPort(
+                object : StoragePort by sqlite {
+                    override fun upsert(
+                        items: List<Row>,
+                        generation: Long,
+                    ): StorageResult<Unit> = error("disk gone 💾")
+                },
+            )
+        val itself =
+            object : StoragePort by sqlite {
+                override fun transaction(block: () -> StorageResult<Unit>): StorageResult<Unit> = error("disk gone 💾")
+            }
+
+        val results =
+            listOf(inside, itself).map { port ->
+                LuaCore.openOnPort(coreDir, port, PortCalls.BATCHED).use { it.ingest(1, 200, TWO_PRODUCTS) }
+            }
+
+        assertEquals(listOf(IngestResult.StorageFailed, IngestResult.StorageFailed), results)
+        assertEquals(End(StorageError("java.lang.IllegalStateException: disk gone 💾")), inside.calls.last())
+    }
+
+    @Test
     fun aDirectoryWithoutTheCoreThrowsWithLuasMessage() {
         val emptyDir = Files.createTempDirectory("no-core").toFile()
 
@@ -86,6 +157,16 @@ private val TWO_PRODUCTS =
     ], "total": 194}
     """.encodeToByteArray()
 
+/** [PHONE], all there is to walk. */
+private val WHOLE_WALK =
+    """
+    {"products": [
+      {"id": 2, "title": "Phone", "description": "A phone", "category": "phones",
+       "price": 99.99, "discountPercentage": 0.0, "rating": 3.0, "stock": 0, "thumbnail": "https://cdn/2.png",
+       "tags": []}
+    ], "total": 1}
+    """.encodeToByteArray()
+
 private sealed interface Call
 
 private data object Begin : Call
@@ -96,6 +177,15 @@ private data class End(
 
 private data class Upsert(
     val items: List<Row>,
+    val generation: Long,
+) : Call
+
+private data class UpsertOne(
+    val item: Row,
+    val generation: Long,
+) : Call
+
+private data class MarkMissingDeleted(
     val generation: Long,
 ) : Call
 
@@ -117,6 +207,19 @@ private class RecordingPort(
         calls += Upsert(items, generation)
         return port.upsert(items, generation)
     }
+
+    override fun upsertOne(
+        item: Row,
+        generation: Long,
+    ): StorageResult<Unit> {
+        calls += UpsertOne(item, generation)
+        return port.upsertOne(item, generation)
+    }
+
+    override fun markMissingDeleted(generation: Long): StorageResult<Unit> {
+        calls += MarkMissingDeleted(generation)
+        return port.markMissingDeleted(generation)
+    }
 }
 
 /** [port], failing the write of [PHONE] once the products before it are written. */
@@ -130,4 +233,18 @@ private class FailingOnPhones(
         port.upsert(items - PHONE, generation)
         return StorageError("disk full 💾")
     }
+
+    override fun upsertOne(
+        item: Row,
+        generation: Long,
+    ) = if (item == PHONE) StorageError("disk full 💾") else port.upsertOne(item, generation)
+}
+
+/** [port], failing the soft delete that ends the walk of generation [failing]. */
+private class FailingToDelete(
+    private val port: StoragePort,
+    private val failing: Long,
+) : StoragePort by port {
+    override fun markMissingDeleted(generation: Long) =
+        if (generation == failing) StorageError("disk full 💾") else port.markMissingDeleted(generation)
 }

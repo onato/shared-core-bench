@@ -60,11 +60,18 @@ static int failed(JNIEnv *env, lua_State *state, jstring message) {
     return 2;
 }
 
-/* Ends a call that writes, leaving what it returns to Lua: true, or nil and a message. */
+/* Ends a call that writes, leaving what it returns to Lua: true, or nil and a message. A port that throws has failed
+   too: an exception left pending would crash the VM at the next JNI call. */
 static int written(JNIEnv *env, lua_State *state, jobject result) {
     int returned = 1;
+    jthrowable thrown = (*env)->ExceptionOccurred(env);
+    (*env)->ExceptionClear(env);
     jclass error = (*env)->FindClass(env, "bench/core/StorageError");
-    if ((*env)->IsInstanceOf(env, result, error)) {
+    if (thrown != NULL) {
+        jmethodID describe = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, thrown), "toString",
+                                                 "()Ljava/lang/String;");
+        returned = failed(env, state, (*env)->CallObjectMethod(env, thrown, describe));
+    } else if ((*env)->IsInstanceOf(env, result, error)) {
         jmethodID message = (*env)->GetMethodID(env, error, "getMessage", "()Ljava/lang/String;");
         returned = failed(env, state, (*env)->CallObjectMethod(env, result, message));
     } else {
@@ -124,8 +131,23 @@ static int upsert(lua_State *state) {
                                          list(env, state, row), generation));
 }
 
+static int upsert_one(lua_State *state) {
+    JNIEnv *env = begin_call(state);
+    jlong generation = lua_tointeger(state, 2);
+    return written(env, state, call_port(env, state, "upsertOne",
+                                         "(Lbench/core/ProductDetail;J)Lbench/core/StorageResult;",
+                                         row(env, state, 1), generation));
+}
+
+static int mark_missing_deleted(lua_State *state) {
+    JNIEnv *env = begin_call(state);
+    return written(env, state, call_port(env, state, "markMissingDeleted", "(J)Lbench/core/StorageResult;",
+                                         (jlong)lua_tointeger(state, 1)));
+}
+
 static void push_port(JNIEnv *env, lua_State *state, jobject port) {
-    static const luaL_Reg FUNCTIONS[] = {{"transaction", transaction}, {"upsert", upsert}, {NULL, NULL}};
+    static const luaL_Reg FUNCTIONS[] = {{"transaction", transaction}, {"upsert", upsert}, {"upsert_one", upsert_one},
+                                         {"mark_missing_deleted", mark_missing_deleted}, {NULL, NULL}};
     luaL_newlibtable(state, FUNCTIONS);
     PortReference *reference = lua_newuserdatauv(state, sizeof *reference, 0);
     (*env)->GetJavaVM(env, &reference->vm);
