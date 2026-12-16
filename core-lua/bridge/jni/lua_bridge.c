@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <stdarg.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "lauxlib.h"
@@ -40,14 +41,28 @@ static lua_State *push_method(jlong address, const char *method) {
     return state;
 }
 
-static jlong integer_field(lua_State *state, int table, const char *field) {
-    lua_getfield(state, table, field);
+static jlong integer_field(lua_State *state, const char *field) {
+    lua_getfield(state, 2, field);
     return lua_tointeger(state, -1);
 }
 
 static jdouble number_field(lua_State *state, int table, const char *field) {
     lua_getfield(state, table, field);
     return lua_tonumber(state, -1);
+}
+
+/* For a field that is always ASCII, as the URL is: only there are UTF-8's bytes also the UTF-16 units. */
+static jstring ascii_field(JNIEnv *env, lua_State *state, const char *field) {
+    lua_getfield(state, 2, field);
+    size_t length;
+    const char *bytes = lua_tolstring(state, -1, &length);
+    jchar *units = malloc(length * sizeof *units);
+    for (size_t i = 0; i < length; i++) {
+        units[i] = (jchar)bytes[i];
+    }
+    jstring string = (*env)->NewString(env, units, (jsize)length);
+    free(units);
+    return string;
 }
 
 static jobject new_object(JNIEnv *env, const char *type, const char *constructor, ...) {
@@ -83,20 +98,22 @@ static jobject ingest_result(JNIEnv *env, lua_State *state) {
         "bench/lua/IngestResult$UnknownRequest", "bench/lua/IngestResult$InvalidJson",
         "bench/lua/IngestResult$NotAProductPage", "bench/lua/IngestResult$StorageFailed"};
     if (lua_getfield(state, 2, "error") == LUA_TNIL) {
-        return new_object(env, "bench/lua/IngestResult$Ingested", "(JJ)V", integer_field(state, 2, "accepted"),
-                          integer_field(state, 2, "rejected"));
+        return new_object(env, "bench/lua/IngestResult$Ingested", "(JJ)V", integer_field(state, "accepted"),
+                          integer_field(state, "rejected"));
     }
     if (strcmp(lua_tostring(state, -1), "http-status") == 0) {
-        return new_object(env, "bench/lua/IngestResult$HttpStatus", "(I)V", (jint)integer_field(state, 2, "status"));
+        return new_object(env, "bench/lua/IngestResult$HttpStatus", "(I)V", (jint)integer_field(state, "status"));
     }
     return data_object(env, state, TYPES[luaL_checkoption(state, -1, NULL, ERRORS)]);
 }
 
 static jobject summary(JNIEnv *env, lua_State *state, int item) {
+    lua_getfield(state, item, "id");
+    jlong id = lua_tointeger(state, -1);
     return new_object(env, "bench/lua/ProductSummary", "(JLjava/lang/String;DDDLjava/lang/String;)V",
-                      integer_field(state, item, "id"), text_field(env, state, item, "title"),
-                      number_field(state, item, "price"), number_field(state, item, "discounted_price"),
-                      number_field(state, item, "rating"), text_field(env, state, item, "thumbnail"));
+                      id, text_field(env, state, item, "title"), number_field(state, item, "price"),
+                      number_field(state, item, "discounted_price"), number_field(state, item, "rating"),
+                      text_field(env, state, item, "thumbnail"));
 }
 
 /* The list of what `read` makes of each element, at the index it is given, of the array on top of the stack. Each
@@ -136,8 +153,8 @@ static jobject stats_result(JNIEnv *env, lua_State *state) {
     if (lua_getfield(state, 2, "error") != LUA_TNIL) {
         return data_object(env, state, "bench/lua/StatsResult$StorageFailed");
     }
-    return new_object(env, "bench/lua/StatsResult$Stats", "(JJ)V", integer_field(state, 2, "product_count"),
-                      integer_field(state, 2, "deleted_count"));
+    return new_object(env, "bench/lua/StatsResult$Stats", "(JJ)V", integer_field(state, "product_count"),
+                      integer_field(state, "deleted_count"));
 }
 
 JNIEXPORT jobject JNICALL Java_bench_lua_LuaBridge_nextFetch(JNIEnv *env, jobject bridge, jlong address) {
@@ -147,7 +164,7 @@ JNIEXPORT jobject JNICALL Java_bench_lua_LuaBridge_nextFetch(JNIEnv *env, jobjec
     jobject request = NULL;
     if (!lua_isnil(state, 2)) {
         request = new_object(env, "bench/lua/FetchRequest", "(JLjava/lang/String;)V",
-                             integer_field(state, 2, "request_id"), text_field(env, state, 2, "url"));
+                             integer_field(state, "request_id"), ascii_field(env, state, "url"));
     }
     lua_settop(state, 1);
     return request;
