@@ -34,6 +34,7 @@ abstract class LuaBridgeBuild : DefaultTask() {
         library: File,
         clang: String,
         flags: List<String>,
+        jniFlags: List<String> = emptyList(),
         linkerFlags: List<String> = emptyList(),
     ) {
         val (jni, linked) = sources.filter { it.extension == "c" }.partition { it.parentFile.name == "jni" }
@@ -44,10 +45,14 @@ abstract class LuaBridgeBuild : DefaultTask() {
         library.parentFile.mkdirs()
         exec.exec {
             workingDir(temporaryDir)
-            commandLine(common + warningFlags.get() + "-I$coreDir/bridge" + "-c" + jni)
+            commandLine(common + warningFlags.get() + jniFlags + "-I$coreDir/bridge" + "-c" + jni)
         }
         exec.exec {
-            commandLine(common + "-shared" + linkerFlags + linked + temporaryDir.listFiles()!!)
+            workingDir(temporaryDir)
+            commandLine(common + "-c" + linked)
+        }
+        exec.exec {
+            commandLine(common + "-shared" + linkerFlags + temporaryDir.listFiles()!!)
             args("-lm", "-ldl", "-o", library)
         }
     }
@@ -62,6 +67,9 @@ abstract class HostLuaBridge : LuaBridgeBuild() {
             libraries.get().asFile.resolve(System.mapLibraryName("shared_core_lua")),
             "clang",
             listOf("-I$headers", "-I$platform"),
+            jniFlags = listOf("-fprofile-instr-generate", "-fcoverage-mapping"),
+            // Compiling and linking in one command would instrument the vendored C too.
+            linkerFlags = listOf("-fprofile-instr-generate"),
         )
     }
 
@@ -165,6 +173,15 @@ android {
                     .get()
                     .asFile.path,
             )
+            // An output, so a run restored from the build cache brings its profiles back with it.
+            val profiles =
+                layout.buildDirectory
+                    .dir("jniProfiles/${test.name}")
+                    .get()
+                    .asFile
+            test.outputs.dir(profiles).withPropertyName("jniProfiles")
+            test.environment("LLVM_PROFILE_FILE", "$profiles/%p.profraw")
+            test.doFirst { profiles.listFiles()?.forEach { it.delete() } }
         }
     }
 }

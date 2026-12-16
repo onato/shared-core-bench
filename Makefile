@@ -295,8 +295,17 @@ lint-ios:
 lint-android:
 	$(ANDROID_GRADLE) ktlintCheck detekt
 
+# The :lua unit tests that Kover runs also write the JNI C's profiles, one per test worker.
+LUA_JNI_BUILD := android/lua/build
+IN_LUA_JNI_BUILD := cd $(LUA_JNI_BUILD) &&
+LUA_JNI_LIBRARY = hostLuaBridge/libshared_core_lua.$(if $(IS_MACOS),dylib,so) -instr-profile=jni.profdata
+
 coverage-android:
 	$(ANDROID_GRADLE) :app:koverXmlReportApp :app:koverVerifyApp :app:koverLogApp
+	$(IN_LUA_JNI_BUILD) $(call LLVM_TOOL,profdata) merge jniProfiles/testDebugUnitTest/*.profraw -o jni.profdata
+	$(IN_LUA_JNI_BUILD) $(call LLVM_TOOL,cov) report $(LUA_JNI_LIBRARY)
+	$(IN_LUA_JNI_BUILD) $(call LLVM_TOOL,cov) export $(LUA_JNI_LIBRARY) -summary-only > jni-coverage.json
+	uv run python scripts/coverage_llvm.py $(LUA_JNI_BUILD)/jni-coverage.json $(LUA_JNI_COVERAGE_FLAGS)
 
 PLATFORM ?= all
 BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-out all kmp rust $(if $(BENCH_ON_ANDROID),,lua),$(CORE)) \

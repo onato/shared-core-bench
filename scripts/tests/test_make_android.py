@@ -20,3 +20,18 @@ def test_android_tests_compile_the_sources_only_a_device_runs():
         ":macrobenchmark:compileBenchmarkKotlin",
     ):
         assert task in gradle
+
+
+def test_coverage_merges_the_lua_tests_profiles_and_fails_below_the_jni_line_and_branch_gates():
+    in_build = "cd android/lua/build &&"
+    cov = "$(clang -print-prog-name=llvm-cov)"
+    library = "hostLuaBridge/libshared_core_lua.so -instr-profile=jni.profdata"
+
+    assert commands("coverage-android", "IS_MACOS=").splitlines()[1:] == [
+        f"{in_build} $(clang -print-prog-name=llvm-profdata) merge"
+        " jniProfiles/testDebugUnitTest/*.profraw -o jni.profdata",
+        f"{in_build} {cov} report {library}",
+        f"{in_build} {cov} export {library} -summary-only > jni-coverage.json",
+        "uv run python scripts/coverage_llvm.py android/lua/build/jni-coverage.json"
+        " --fail-under-lines 100 --fail-under-branches 95",
+    ]
