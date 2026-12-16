@@ -209,6 +209,7 @@ test; the Lua panic or `SIGSEGV` is in the output above it.
 
 `make coverage-android` fails below `LUA_JNI_COVERAGE_FLAGS` (`gates.mk`) for the JNI C. Only that C
 is instrumented, in the host library alone, so llvm-cov reports neither `scb.c`, which has its own
-gate, nor the vendored C. Each `:lua` test worker writes a profile on exit to
-`lua/build/jniProfiles/<test task>/<pid>.profraw`, and the target merges them all. The folder is an
-output of the test task, so a cached run restores its profiles.
+gate, nor the vendored C. Each `:lua` and `:benchmark` test worker writes a profile on exit to its module's
+`build/jniProfiles/<test task>/<pid>.profraw`, and the target merges them all: only `:benchmark`'s
+`LuaBoundaryWorkloadTest` runs the boundary probes (`bridge/jni/boundary.c`). The folder is an output of the
+test task, so a cached run restores its profiles.

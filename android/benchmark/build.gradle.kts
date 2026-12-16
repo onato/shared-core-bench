@@ -26,14 +26,35 @@ android {
         unitTests.all { test ->
             // The port workloads' tests open the storage module's port, which loads its host SQLite natives.
             test.dependsOn(":storage:hostSqliteNatives")
-            test.systemProperty(
-                "java.library.path",
+            // The Lua workload's tests open the host build of core-lua's C bridge.
+            test.dependsOn(":lua:hostLuaBridge")
+            val sqliteNatives =
                 project(":storage")
                     .layout.buildDirectory
                     .dir("hostSqliteNatives")
                     .get()
-                    .asFile.path,
-            )
+                    .asFile
+            val luaBridge =
+                project(":lua")
+                    .layout.buildDirectory
+                    .dir("hostLuaBridge")
+                    .get()
+                    .asFile
+            test.systemProperty("java.library.path", listOf(sqliteNatives, luaBridge).joinToString(File.pathSeparator))
+            test.inputs.dir(luaBridge).withPropertyName("hostLuaBridge")
+            val luaSources = rootDir.resolve("../core-lua/src").canonicalFile
+            test.inputs.dir(luaSources).withPropertyName("luaSources")
+            test.systemProperty("lua.core", luaSources.path)
+            // These tests alone run the bridge's boundary probes, so `make coverage-android` merges their profiles
+            // with `:lua`'s. An output, so a run restored from the build cache brings them back with it.
+            val profiles =
+                layout.buildDirectory
+                    .dir("jniProfiles/${test.name}")
+                    .get()
+                    .asFile
+            test.outputs.dir(profiles).withPropertyName("jniProfiles")
+            test.environment("LLVM_PROFILE_FILE", "$profiles/%p.profraw")
+            test.doFirst { profiles.listFiles()?.forEach { it.delete() } }
             // The Rust workload's tests open the host build of core-rust through the plain JNA jar.
             test.dependsOn(":rust:cargoBuildHost")
             test.systemProperty(
@@ -53,6 +74,7 @@ kotlin {
 dependencies {
     implementation("bench:core-kmp")
     implementation(project(":fixtures"))
+    implementation(project(":lua"))
     implementation(project(":rust"))
     implementation(project(":storage"))
     testImplementation(libs.jna)

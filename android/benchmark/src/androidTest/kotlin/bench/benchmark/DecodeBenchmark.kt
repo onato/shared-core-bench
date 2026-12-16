@@ -29,6 +29,7 @@ class DecodeBenchmark {
             when (benchCore()) {
                 CoreName.KMP -> DecodeWorkload(products, SEED)
                 CoreName.RUST -> DecodeWorkload(products, SEED, ::rustDecode)
+                CoreName.LUA -> TODO("the decode benchmark on the Lua core (#722)")
             }
         assertEquals(IngestResult.Decoded(products, rejected = 0), workload.decode())
         benchmark.measureRepeated { workload.decode() }

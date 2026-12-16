@@ -110,7 +110,7 @@ static jobject ingest_result(JNIEnv *env, lua_State *state) {
     return data_object(env, state, TYPES[luaL_checkoption(state, -1, NULL, ERRORS)]);
 }
 
-static jobject summary(JNIEnv *env, lua_State *state, int item) {
+jobject summary(JNIEnv *env, lua_State *state, int item) {
     lua_getfield(state, item, "id");
     jlong id = lua_tointeger(state, -1);
     return new_object(env, "bench/lua/ProductSummary", "(JLjava/lang/String;DDDLjava/lang/String;)V",

@@ -23,7 +23,7 @@ fun benchCores(): FreshCores {
 }
 
 /** A core the benchmarks can run on, by the name `make bench` passes as the `core` instrumentation argument. */
-enum class CoreName { KMP, RUST }
+enum class CoreName { KMP, RUST, LUA }
 
 fun benchCore(): CoreName {
     val name = InstrumentationRegistry.getArguments().getString("core", "kmp")
