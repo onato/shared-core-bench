@@ -133,8 +133,9 @@ rather than the OS copy (noted as a deviation if a library forces otherwise).
 
 Deviation: on iOS, KMP's SQLDelight `native-driver` links the OS copy (`/usr/lib/libsqlite3.dylib`),
 so its SQLite version is the device's. `sqlite3_libversion()` on the iOS 26.5 simulator: 3.51.0.
-On Android, KMP's `AndroidSqliteDriver` uses the OS copy too, while the app's storage port runs on the bundled one
-(#791).
+On Android, KMP's `AndroidSqliteDriver` uses the OS copy too, while the app's storage port runs on the bundled one.
+This stays, by the owner's ruling on #791: it is what a default SQLDelight setup gives a team. The report says so
+beside every KMP storage row on Android.
 The Rust core keeps the SQLite rusqlite bundles, 3.54.1, on iOS too. Its static library defines every
 `sqlite3_*` symbol, and exported from the `SharedCoreRust` framework they won at link time over the
 OS copy: the app's Swift storage port read 3.54.1 instead of 3.51.0, while KMP's framework, linked
@@ -243,7 +244,8 @@ The core keeps all decision logic (validation, derived fields, dedupe, which row
 cursors); only SQL execution moves to the app. The native implementations use the **same schema and
 SQL** as the embedded cores, on raw SQLite (the SQLite3 C API from Swift;
 `androidx.sqlite:sqlite-bundled` on Android, so the SQLite version is also the bundled one), so the difference measured is the boundary
-and not a different database layer.
+and not a different database layer. That doesn't hold for KMP on Android: its embedded baseline runs on the OS's SQLite
+through another driver (Deviation, above), so its overhead can't be put down to the boundary alone.
 
 **Variants**, each run against all three cores on both platforms:
 
