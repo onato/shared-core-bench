@@ -138,6 +138,8 @@ it took about 13 minutes (#202), most of it in the two 10 000-row paging benchma
   takes over 5 seconds (`scripts/device_check.py`). When adb itself is wedged, Gradle fails with
   `TimeoutException getting properties for device` on every emulator, so the run never starts
   (#122). Restart the adb server or lease another emulator rather than retrying the bench.
+- `CORE` picks the core (`kmp`, `rust` or `lua`); `all`, the default, runs the three in that order into one
+  results table.
 - `STORAGE` picks the storage variants (`all`, the default, runs every one). Each variant is its
   own instrumentation run, passing `storage=<variant>` to the benchmarks; `batched` and `chatty`
   run only `IngestBenchmark` and `CatalogueBenchmark`, on the app's `SqliteStoragePort`. All runs

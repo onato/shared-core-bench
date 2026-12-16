@@ -16,7 +16,7 @@ private const val FIRST_PAGE_TIMEOUT_MS = 30_000L
 
 /**
  * Starts the app in fixture mode, so its "network" serves [records] generated products, on the core the `core`
- * instrumentation argument names (`kmp` or `rust`); without one the app opens the core its Settings hold.
+ * instrumentation argument names (`kmp`, `rust` or `lua`); without one the app opens the core its Settings hold.
  */
 fun fixtureIntent(
     records: Int,
