@@ -33,12 +33,16 @@ REACHED_BY = {
     "rust": ("core-rust/", *EVERY_BUILD),
     "lua": ("core-lua/", *EVERY_BUILD),
 }
+# lua-xcframework compiles bridge/scb.c by name, and nothing under bridge/jni/.
+NOT_READ_BY = {"ios": ("core-lua/bridge/jni/",)}
 
 
 def legs(paths: list[str]) -> list[str]:
     built = [p for p in paths if not p.endswith(".md")]
     return ["scripts"] + [
-        leg for leg, prefixes in REACHED_BY.items() if any(p.startswith(prefixes) for p in built)
+        leg
+        for leg, prefixes in REACHED_BY.items()
+        if any(p.startswith(prefixes) and not p.startswith(NOT_READ_BY.get(leg, ())) for p in built)
     ]
 
 

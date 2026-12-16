@@ -58,6 +58,10 @@ def test_a_change_under_core_lua_reaches_the_apps_whose_builds_link_it():
     assert legs(["core-lua/src/shared_core/init.lua"]) == ["scripts", "android", "ios", "lua"]
 
 
+def test_a_change_to_the_lua_cores_jni_bridge_does_not_reach_the_ios_leg():
+    assert legs(["core-lua/bridge/jni/lua_bridge.c"]) == ["scripts", "android", "lua"]
+
+
 def git(*args):
     subprocess.run(["git", *args], check=True, capture_output=True)
 
