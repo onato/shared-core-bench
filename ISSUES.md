@@ -334,8 +334,29 @@ app issues. #707 lists the eight choices the drafts make.
    CORE=lua|all` (#724).
 8. **Checkpoint** with the Lua verdict on Android (#725).
 
-#327, the recorded bench run, is under #707 and blocked by #725: by the owner's ruling one run covers all
-six OS × core combinations, on a quiet host. Until then a checkpoint's table is a smoke run.
+At the end of M7 all six OS × core combinations are built: the Android app runs any of the three cores, chosen in
+Settings, the contract suite passes through `LuaSharedCore` embedded and on both port variants, and `make bench
+PLATFORM=android CORE=all` runs the three side by side. Done: see `docs/checkpoints/M7.md`, which also gives the Lua
+verdict on Android and what each hypothesis still needs.
+
+---
+
+## M8 — Report
+
+Parent #775. Drafted at the M7 checkpoint as `draft` sub-issues; `plan-approved` on #775 releases them to the loop.
+Nothing is added to the apps or the cores but #778. #775 lists the six choices the drafts make.
+
+1. **Retro fixes** — a device check for emulators that aren't ready (#776); the proposals #789, #790 and #791 wait for
+   the owner.
+2. **Lua's JNI bridge** — one copy of each helper (#777, structural), then class and method lookups cached (#778, the
+   owner's choice).
+3. **What the recorded run collects** — a CSV that names unsteady rows (#779), peak memory on Android (#780) and iOS
+   (#781), clean and incremental build times (#783).
+4. **The recorded run** (#327) — the whole matrix, once, by the owner's ruling. The owner starts it by hand with the loop
+   stopped, so it has no parent issue. Until then a checkpoint's table is a smoke run.
+5. **The report** — binary size and glue (#782), a chart per workload (#784), delegated storage (#785), and what isn't a
+   timing (#786).
+6. **A verdict per hypothesis** from the recorded run (#787), and the last **checkpoint** (#788).
 
 ---
 
@@ -353,9 +374,3 @@ writes `docs/checkpoints/<milestone>.md`.
 - A fix is its own small PR, filed as an issue in the current milestone that blocks the next task.
   Tightening fixes are built by the improver or the checkpoint; anything that loosens a gate or
   changes `SPEC.md` becomes a `retro-proposal` issue for the owner.
-
----
-
-## Later milestones (tasks written at each checkpoint)
-
-- **M8 — Report**: HTML report, physical-device runs, verdict per hypothesis.
