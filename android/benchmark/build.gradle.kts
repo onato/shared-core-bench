@@ -6,6 +6,9 @@ plugins {
     alias(libs.plugins.detekt)
 }
 
+// The decode benchmark's second decoder; the core itself runs on lua-cjson.
+val dkjson = rootDir.resolve("../core-lua/vendor/dkjson").canonicalFile
+
 android {
     namespace = "bench.benchmark"
     compileSdk =
@@ -22,6 +25,7 @@ android {
     }
     // Benchmarks measure release code; androidx.benchmark refuses debuggable builds.
     testBuildType = "release"
+    sourceSets.named("androidTest") { assets.directories.add(dkjson.path) }
     testOptions {
         unitTests.all { test ->
             // The port workloads' tests open the storage module's port, which loads its host SQLite natives.
@@ -45,8 +49,10 @@ android {
             val luaSources = rootDir.resolve("../core-lua/src").canonicalFile
             test.inputs.dir(luaSources).withPropertyName("luaSources")
             test.systemProperty("lua.core", luaSources.path)
-            // These tests alone run the bridge's boundary probes, so `make coverage-android` merges their profiles
-            // with `:lua`'s. An output, so a run restored from the build cache brings them back with it.
+            test.inputs.dir(dkjson).withPropertyName("dkjson")
+            test.systemProperty("lua.dkjson", dkjson.path)
+            // These tests alone run the bridge's boundary probes and workloads, so `make coverage-android` merges their
+            // profiles with `:lua`'s. An output, so a run restored from the build cache brings them back with it.
             val profiles =
                 layout.buildDirectory
                     .dir("jniProfiles/${test.name}")

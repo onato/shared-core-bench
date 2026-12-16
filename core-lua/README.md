@@ -90,9 +90,10 @@ saturates. No contract case may pin either difference.
 
 ## dkjson is vendored, and the specs load that copy
 
-`vendor/dkjson/dkjson.lua` is the file the iOS framework ships for `workloads.decode_dkjson`, so `.busted`'s
-`lpath` puts it ahead of the rock in `lua_modules`: the contract runner's `require("dkjson")` gets it too. Keep
-the rockspec's pin on the vendored version. luacov and luacheck read `src/` and `spec/`, so neither sees it.
+`vendor/dkjson/dkjson.lua` is the file the iOS framework and Android's benchmark APK ship for
+`workloads.decode_dkjson`, so `.busted`'s `lpath` puts it ahead of the rock in `lua_modules`: the contract
+runner's `require("dkjson")` gets it too. Keep the rockspec's pin on the vendored version. luacov and luacheck
+read `src/` and `spec/`, so neither sees it.
 
 What it does differently from lua-cjson:
 

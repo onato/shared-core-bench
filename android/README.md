@@ -202,6 +202,11 @@ file finds `LuaBlock`, `StoragePort`, `Stored`, `StorageError` and the `bench.co
 (`ProductDetail`, `ProductSummary`, `CoreStats`, `Query`, `Sort`) by name and signature, so a change to one of them
 compiles and then fails in `LuaStoragePortTest` or `LuaSharedCoreContractTest`. A port that throws is `StorageFailed`.
 
+`DecodeBenchmark` with `core=lua` times lua-cjson and then dkjson, in rows ending in `Dkjson`. `shared_core.workloads`
+requires dkjson, which the app's core never loads, so only `:benchmark`'s test APK packages `core-lua/vendor/dkjson`
+as assets. The benchmark copies `dkjson.lua` out, and `LuaWorkloads.open` adds its directory to that state's
+`package.path`. On the other cores the `Dkjson` tests are skipped.
+
 The app's unit tests open the same host library through `LuaSharedCore`: `app/build.gradle.kts` sets its
 `java.library.path` and `lua.core` too, since neither reaches `:app` through its dependency on `:lua`.
 A crash in the bridge kills the whole test worker, so Gradle reports `non-zero exit value 134` and no failed
@@ -211,5 +216,5 @@ test; the Lua panic or `SIGSEGV` is in the output above it.
 is instrumented, in the host library alone, so llvm-cov reports neither `scb.c`, which has its own
 gate, nor the vendored C. Each `:lua` and `:benchmark` test worker writes a profile on exit to its module's
 `build/jniProfiles/<test task>/<pid>.profraw`, and the target merges them all: only `:benchmark`'s
-`LuaBoundaryWorkloadTest` runs the boundary probes (`bridge/jni/boundary.c`). The folder is an output of the
-test task, so a cached run restores its profiles.
+`LuaBoundaryWorkloadTest` and `LuaDecodeWorkloadTest` run `boundary.c` and `workloads.c` in `bridge/jni/`. The
+folder is an output of the test task, so a cached run restores its profiles.
