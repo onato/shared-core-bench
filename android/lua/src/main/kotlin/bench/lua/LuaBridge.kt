@@ -26,6 +26,19 @@ internal object LuaBridge {
 
     external fun refresh(state: Long)
 
+    /** [text], [category] and [sort] are UTF-8. */
+    @Suppress("LongParameterList")
+    external fun page(
+        state: Long,
+        cursor: Long?,
+        size: Int,
+        text: ByteArray?,
+        category: ByteArray?,
+        minPrice: Double?,
+        maxPrice: Double?,
+        sort: ByteArray,
+    ): PageResult
+
     external fun stats(state: Long): StatsResult
 
     external fun close(state: Long)
