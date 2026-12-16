@@ -6,6 +6,21 @@ import java.io.File
 class LuaCore private constructor(
     private val state: Long,
 ) : AutoCloseable {
+    /** Null once the walk has reached the total the API reported. */
+    fun nextFetch(): FetchRequest? = LuaBridge.nextFetch(state)
+
+    /** Takes the API's response to the request with [requestId]: its HTTP [status] and its [body], UTF-8 JSON. */
+    fun ingest(
+        requestId: Long,
+        status: Int,
+        body: ByteArray,
+    ): IngestResult = LuaBridge.ingest(state, requestId, status, body)
+
+    /** Starts a new walk of the API from its first page. */
+    fun refresh() = LuaBridge.refresh(state)
+
+    fun stats(): StatsResult = LuaBridge.stats(state)
+
     override fun close() = LuaBridge.close(state)
 
     companion object {
