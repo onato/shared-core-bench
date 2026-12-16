@@ -72,6 +72,6 @@ class FixtureModeTest {
     fun anUnknownCoreExtraKeepsTheStoredChoice() {
         val stored = CoreChoice(CoreKind.Rust, Storage.Batched)
 
-        assertEquals(stored, launchChoice("lua", stored))
+        assertEquals(stored, launchChoice("cobol", stored))
     }
 }

@@ -12,8 +12,8 @@ import org.junit.Test
 import java.io.File
 
 class AndroidCoresTest {
-    private val cores = AndroidCores(File.createTempFile("products", ".db").path, JvmDrivers)
-    private val unwritable = AndroidCores(unwritablePath(), JvmDrivers)
+    private val cores = AndroidCores(File.createTempFile("products", ".db").path, JvmDrivers, { luaCoreDir })
+    private val unwritable = AndroidCores(unwritablePath(), JvmDrivers, { luaCoreDir })
     private val fetcher = OkHttpFetcher(fixtureClient(records = 20, seed = 7))
 
     private fun ingestFirstPage(core: SharedCore) {
@@ -88,6 +88,18 @@ class AndroidCoresTest {
     }
 
     @Test
+    fun choosingLuaLoadsTheFirstPageIntoAnEmptyDatabaseOfItsOwn() {
+        val kmp = CoreChoice(CoreKind.Kmp, Storage.Embedded)
+        ingestFirstPage(cores.open(kmp, empty = true).core())
+
+        val core = cores.open(CoreChoice(CoreKind.Lua, Storage.Embedded), empty = true).core()
+
+        assertEquals(StatsResult.Stats(CoreStats(productCount = 0, deletedCount = 0)), core.stats())
+        ingestFirstPage(core)
+        assertEquals(20, (core.page(cursor = null, size = 20) as PageResult.Page).items.size)
+    }
+
+    @Test
     fun kmpEmbeddedAtAnUnwritablePathFailsToOpenNamingThatChoice() {
         val choice = CoreChoice(CoreKind.Kmp, Storage.Embedded)
 
@@ -113,6 +125,16 @@ class AndroidCoresTest {
         val choice = CoreChoice(CoreKind.Rust, Storage.Batched)
 
         assertEquals(OpenedCore.OpenFailed(choice), unwritable.open(choice, empty = false))
+    }
+
+    @Test
+    fun luaOpensOnEmbeddedStorageAlone() {
+        val choices = Storage.entries.map { CoreChoice(CoreKind.Lua, it) }
+
+        assertEquals(
+            listOf(CoreChoice(CoreKind.Lua, Storage.Batched), CoreChoice(CoreKind.Lua, Storage.Chatty)),
+            choices.filter { cores.open(it, empty = true) == OpenedCore.OpenFailed(it) },
+        )
     }
 }
 

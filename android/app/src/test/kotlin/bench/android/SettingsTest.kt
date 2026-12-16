@@ -1,7 +1,9 @@
 package bench.android
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -58,14 +60,18 @@ class SettingsTest {
     }
 
     @Test
-    fun theSettingsScreenListsKmpAndRustWithKmpSelectedOnFirstLaunch() {
+    fun theSettingsScreenListsKmpRustAndLuaInThatOrderWithKmpSelectedOnFirstLaunch() {
         show()
 
         compose.onNodeWithText("Settings").performClick()
 
-        awaitText("KMP")
-        awaitText("Rust (UniFFI)")
         awaitText("Core: KMP")
+        val buttons = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+        val storages = Storage.entries.size
+        assertEquals(
+            listOf("KMP", "Rust (UniFFI)", "Lua"),
+            buttons.dropLast(storages).map { it.config[SemanticsProperties.Text].single().text },
+        )
     }
 
     @Test

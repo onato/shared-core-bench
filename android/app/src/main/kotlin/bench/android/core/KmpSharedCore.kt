@@ -12,6 +12,7 @@ import bench.core.CoreConfig
 import bench.core.CoreOpenResult
 import bench.core.DriverFactory
 import bench.core.PortCalls
+import bench.lua.LuaSources
 import java.io.File
 import bench.core.CategoriesResult as CoreCategoriesResult
 import bench.core.DetailResult as CoreDetailResult
@@ -135,22 +136,19 @@ private fun summary(summary: CoreProductSummary) =
 
 /**
  * Opens the chosen core on its own database beside [path]: KMP embedded on [drivers] or on the app's
- * [SqliteStoragePort], Rust embedded or on the same port.
+ * [SqliteStoragePort], Rust embedded or on the same port, Lua embedded only, from its files in [luaCoreDir].
  */
 class AndroidCores(
     private val path: String,
     private val drivers: DriverFactory,
+    private val luaCoreDir: () -> File,
 ) : CoreFactory {
     override fun open(
         choice: CoreChoice,
         empty: Boolean,
     ): OpenedCore {
         if (empty) SQLITE_FILES.forEach { File(pathOf(choice.core) + it).delete() }
-        if (choice.core ==
-            CoreKind.Rust
-        ) {
-            return rust(choice.storage)?.let(OpenedCore::Opened) ?: OpenedCore.OpenFailed(choice)
-        }
+        openOtherThanKmp(choice)?.let { return it }
         val config = CoreConfig(path)
         return when (choice.storage) {
             Storage.Embedded -> {
@@ -180,6 +178,22 @@ class AndroidCores(
             )?.let { OpenedCore.Opened(KmpSharedCore(Core.create(CoreConfig(path), it, calls))) }
             ?: OpenedCore.OpenFailed(choice)
 
+    /** Null when [choice] is KMP. */
+    private fun openOtherThanKmp(choice: CoreChoice): OpenedCore? =
+        when (choice.core) {
+            CoreKind.Kmp -> null
+            CoreKind.Rust -> openedOrFailed(choice, rust(choice.storage))
+            CoreKind.Lua -> openedOrFailed(choice, lua(choice.storage))
+        }
+
+    private fun openedOrFailed(
+        choice: CoreChoice,
+        core: SharedCore?,
+    ): OpenedCore = core?.let(OpenedCore::Opened) ?: OpenedCore.OpenFailed(choice)
+
+    private fun lua(storage: Storage): SharedCore? =
+        if (storage == Storage.Embedded) LuaSharedCore.open(luaCoreDir(), luaPath) else null
+
     private fun rust(storage: Storage): SharedCore? =
         when (storage) {
             Storage.Embedded -> RustSharedCore.open(rustPath)
@@ -187,18 +201,24 @@ class AndroidCores(
             Storage.Chatty -> RustSharedCore.onPort(rustPath, RustPortCalls.CHATTY)
         }
 
-    // Each core keeps its own file, so a switch never opens the other core's schema.
+    // Each core keeps its own file, so a switch never opens another core's schema.
     private val rustPath = File(path).resolveSibling("rust-${File(path).name}").path
+    private val luaPath = File(path).resolveSibling("lua-${File(path).name}").path
 
     private fun pathOf(core: CoreKind) =
         when (core) {
             CoreKind.Kmp -> path
             CoreKind.Rust -> rustPath
+            CoreKind.Lua -> luaPath
         }
 
     companion object {
         fun create(context: Context) =
-            AndroidCores(context.getDatabasePath("products.db").path, AndroidDrivers(context))
+            AndroidCores(
+                context.getDatabasePath("products.db").path,
+                AndroidDrivers(context),
+                LuaSources(context)::directory,
+            )
     }
 }
 

@@ -33,6 +33,7 @@ enum class CoreKind(
 ) {
     Kmp("KMP", "KMP"),
     Rust("Rust (UniFFI)", "Rust"),
+    Lua("Lua", "Lua"),
 }
 
 enum class Storage(
