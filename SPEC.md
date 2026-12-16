@@ -4,7 +4,7 @@
 
 Decide which technology to use for business logic shared between an iOS and an Android app, using
 evidence instead of reputation. One demo app per platform, one shared core implemented three times
-behind the same contract, and a benchmark screen that runs identical workloads against each core.
+behind the same contract, and benchmark suites that run identical workloads against each core.
 
 Questions to answer:
 
@@ -151,9 +151,9 @@ since the app calls its core from several threads and a Lua state allows one.
 
 ## Benchmarks
 
-Run from a Benchmark screen in each app (and from a headless instrumented test / XCTest for CI-style
-runs). Release builds, physical devices where possible, warm-up iterations discarded, median and
-p95 over N runs, results exported as CSV.
+Run headless with `make bench` (Running benchmarks, below) and read in the M8 report; neither app has
+a Benchmark screen. Release builds, physical devices where possible, warm-up iterations discarded,
+median and p95 over N runs, results exported as CSV.
 
 **Boundary micro-benchmarks** (isolate the claim about UniFFI):
 
@@ -282,10 +282,10 @@ shared-core-bench/
   core-lua/            # Lua sources + C/JNI/Swift bridge
   fixtures/            # deterministic data generator + local fixture server (M1's generator is
                        #   android/fixtures' ProductFixtures, until another core needs it)
-  ios/                 # SwiftUI app, backend picker, benchmark screen; the Xcode project is
+  ios/                 # SwiftUI app, backend picker; the Xcode project is
                        #   generated from project.yml by XcodeGen. Targets: the app, its unit
                        #   tests (ViewInspector), SharedCoreBenchUITests, BenchTests, BenchUITests
-  android/             # Compose app, backend picker, benchmark screen; its own Gradle build
+  android/             # Compose app, backend picker; its own Gradle build
                        #   modules: app, storage (the storage port), fixtures, benchmark,
                        #   macrobenchmark, uitest, rust (the Rust core's bindings, cargo-ndk, JNA)
   report/              # CSV results + generated report
