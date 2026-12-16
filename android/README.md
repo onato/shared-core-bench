@@ -138,6 +138,11 @@ it took about 13 minutes (#202), most of it in the two 10 000-row paging benchma
   takes over 5 seconds (`scripts/device_check.py`). When adb itself is wedged, Gradle fails with
   `TimeoutException getting properties for device` on every emulator, so the run never starts
   (#122). Restart the adb server or lease another emulator rather than retrying the bench.
+- **`Could not launch intent … androidx.benchmark.IsolationActivity … within 45000 milliseconds` isn't
+  the core's failure.** androidx.benchmark launches that activity before the test's own code runs.
+  It has failed one test of a run on a busy host, soon after the emulator booted, and in the first
+  benchmark after an install (#541, #773, #774). Each time the run's other tests passed, and so did
+  the next run. The failed test can still print its row, so a full table doesn't mean the run passed.
 - `CORE` picks the core (`kmp`, `rust` or `lua`); `all`, the default, runs the three in that order into one
   results table.
 - `STORAGE` picks the storage variants (`all`, the default, runs every one). Each variant is its
