@@ -15,5 +15,18 @@ internal object LuaBridge {
         dbPath: String,
     ): Long
 
+    external fun nextFetch(state: Long): FetchRequest?
+
+    external fun ingest(
+        state: Long,
+        requestId: Long,
+        status: Int,
+        body: ByteArray,
+    ): IngestResult
+
+    external fun refresh(state: Long)
+
+    external fun stats(state: Long): StatsResult
+
     external fun close(state: Long)
 }

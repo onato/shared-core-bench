@@ -202,6 +202,7 @@ kotlin {
 }
 
 dependencies {
+    testImplementation(project(":fixtures"))
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
 }
