@@ -1,10 +1,19 @@
 package bench.lua
 
-/** The Lua core's C bridge; its native side is `core-lua/bridge/jni`. */
-object LuaBridge {
+/**
+ * The Lua core's C bridge; its native side is `core-lua/bridge/jni`. A state is the address of a `lua_State`
+ * that holds the core at stack index 1.
+ */
+internal object LuaBridge {
     init {
         System.loadLibrary("shared_core_lua")
     }
 
-    external fun version(): String
+    /** 0 when the database can't be opened; throws Lua's message when no core loads from [coreDir]. */
+    external fun open(
+        coreDir: String,
+        dbPath: String,
+    ): Long
+
+    external fun close(state: Long)
 }

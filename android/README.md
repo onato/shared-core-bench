@@ -178,7 +178,7 @@ AGP packages `libshared_core.so` unstripped ("Unable to strip"): the app declare
 compile. Two tasks build it with `core-lua/vendor` and `bridge/scb.c` into `shared_core_lua`:
 
 - `hostLuaBridge` runs `clang` for JVM tests, which find the library through `java.library.path`
-  (`LuaBridgeTest`). `jni.h` comes from the JDK running Gradle. Android Studio's JDK ships none, so
+  (`LuaCoreTest`). `jni.h` comes from the JDK running Gradle. Android Studio's JDK ships none, so
   under it the task takes the one `/usr/libexec/java_home` names.
 - `ndkLuaBridge` runs the NDK's clang for `arm64-v8a` and `x86_64` into the module's generated
   `jniLibs`. Only the tasks that package native libraries depend on it, so `make test`, `make lint`
@@ -189,6 +189,12 @@ Both are up to date until one of those sources changes: SQLite takes most of the
 `LUA_BRIDGE_WARNING_FLAGS` in `gates.mk` covers the JNI C alone. Everything is compiled with
 `-fvisibility=hidden`, so only the `JNIEXPORT` functions are exported and neither Lua's nor
 SQLite's symbols meet another library's. AGP packages the library unstripped, as it does `:rust`'s.
+
+`LuaCore.open` takes the directory of the core's Lua files and a database path. JVM tests pass `core-lua/src`
+itself (the `lua.core` system property). The app packages that folder as assets, which Lua can't read, so
+`LuaSources` copies them to `codeCacheDir` on the first start after an install or upgrade. `LuaSourcesTest` runs
+on Robolectric with `LuaBridge` left out of its sandbox: the JVM loads the library for one class loader only, and
+`LuaCoreTest` loads it in the same JVM.
 
 `make coverage-android` fails below `LUA_JNI_COVERAGE_FLAGS` (`gates.mk`) for the JNI C. Only that C
 is instrumented, in the host library alone, so llvm-cov reports neither `scb.c`, which has its own
