@@ -147,6 +147,96 @@ class LuaCoreTest {
             assertEquals(PageResult.StorageFailed, core.page(null, 2))
         }
 
+    @Test
+    fun aDetailHoldsEveryFieldOfTheProduct() =
+        withCore { core ->
+            core.ingest(1, 200, products(product(id = 1)))
+
+            val expected =
+                ProductDetail(
+                    id = 1,
+                    title = "Mascara",
+                    description = "Volume",
+                    category = "beauty",
+                    brand = "Essence",
+                    price = 10.0,
+                    discountPercentage = 10.0,
+                    discountedPrice = 9.0,
+                    rating = 4.5,
+                    ratingBucket = RatingBucket.Excellent,
+                    stock = 5,
+                    stockStatus = StockStatus.LowStock,
+                    thumbnail = "https://cdn/1.png",
+                    tags = listOf("eyes"),
+                )
+            assertEquals(DetailResult.Found(expected), core.detail(1))
+        }
+
+    @Test
+    fun aMissingBrandIsNull() =
+        withCore { core ->
+            core.ingest(1, 200, products(product(id = 1).replace("\"brand\":\"Essence\",", "")))
+
+            assertNull(core.found(1).brand)
+        }
+
+    @Test
+    fun eachRatingBucketAndEachStockStatusReachesKotlin() =
+        withCore { core ->
+            core.ingest(
+                requestId = 1,
+                status = 200,
+                body =
+                    products(
+                        product(id = 1, rating = 4.5).replace("\"stock\":5", "\"stock\":10"),
+                        product(id = 2, rating = 4.0),
+                        product(id = 3, rating = 3.0).replace("\"stock\":5", "\"stock\":0"),
+                        product(id = 4, rating = 2.0),
+                    ),
+            )
+
+            assertEquals(
+                listOf(RatingBucket.Excellent, RatingBucket.Good, RatingBucket.Fair, RatingBucket.Poor),
+                listOf(1L, 2L, 3L, 4L).map { core.found(it).ratingBucket },
+            )
+            assertEquals(
+                listOf(StockStatus.InStock, StockStatus.LowStock, StockStatus.OutOfStock),
+                listOf(1L, 2L, 3L).map { core.found(it).stockStatus },
+            )
+        }
+
+    @Test
+    fun theDetailOfAnUnknownIdIsNull() =
+        withCore { core ->
+            assertNull(core.detail(99))
+        }
+
+    @Test
+    fun categoriesAreTheStoredProductsCategoryNamesSorted() =
+        withCore { core ->
+            core.ingest(1, 200, products(product(id = 1, category = "phones"), product(id = 2), product(id = 3)))
+
+            assertEquals(CategoriesResult.Categories(listOf("beauty", "phones")), core.categories())
+        }
+
+    @Test
+    fun theDetailOfABrokenDatabaseIsAStorageFailure() =
+        withCore { core ->
+            breakDatabase()
+
+            assertEquals(DetailResult.StorageFailed, core.detail(1))
+        }
+
+    @Test
+    fun theCategoriesOfABrokenDatabaseAreAStorageFailure() =
+        withCore { core ->
+            breakDatabase()
+
+            assertEquals(CategoriesResult.StorageFailed, core.categories())
+        }
+
+    private fun LuaCore.found(id: Long) = (detail(id) as DetailResult.Found).product
+
     private fun LuaCore.ids(
         filters: Filters = Filters(),
         sort: Sort = Sort.Id,

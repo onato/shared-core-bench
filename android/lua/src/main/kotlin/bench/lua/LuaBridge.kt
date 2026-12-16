@@ -39,6 +39,13 @@ internal object LuaBridge {
         sort: ByteArray,
     ): PageResult
 
+    external fun detail(
+        state: Long,
+        id: Long,
+    ): DetailResult?
+
+    external fun categories(state: Long): CategoriesResult
+
     external fun stats(state: Long): StatsResult
 
     external fun close(state: Long)

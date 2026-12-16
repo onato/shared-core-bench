@@ -40,6 +40,12 @@ class LuaCore private constructor(
             sort.luaName.encodeToByteArray(),
         )
 
+    /** The stored product with [id]; null when there is none or it is soft-deleted. */
+    fun detail(id: Long): DetailResult? = LuaBridge.detail(state, id)
+
+    /** The categories of the products a page can show, sorted. */
+    fun categories(): CategoriesResult = LuaBridge.categories(state)
+
     fun stats(): StatsResult = LuaBridge.stats(state)
 
     override fun close() = LuaBridge.close(state)
