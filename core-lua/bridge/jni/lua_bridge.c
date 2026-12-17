@@ -51,6 +51,14 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
     return JNI_VERSION_1_6;
 }
 
+jclass java_class(enum JavaClass class) {
+    return classes[class];
+}
+
+jstring utf8(void) {
+    return utf8_name;
+}
+
 jmethodID java_method(enum JavaMethod method) {
     return methods[method];
 }
@@ -125,26 +133,11 @@ static jstring ascii_field(JNIEnv *env, lua_State *state, const char *field) {
     return string;
 }
 
-jobject new_object(JNIEnv *env, const char *type, const char *constructor, ...) {
-    jclass class = (*env)->FindClass(env, type);
-    va_list arguments;
-    va_start(arguments, constructor);
-    jobject object = (*env)->NewObjectV(env, class, (*env)->GetMethodID(env, class, "<init>", constructor), arguments);
-    va_end(arguments);
-    return object;
-}
-
 jstring text_field(JNIEnv *env, lua_State *state, int table, const char *field) {
     if (lua_getfield(state, table, field) == LUA_TNIL) {
         return NULL;
     }
     return text_element(env, state, -1);
-}
-
-jobject static_field(JNIEnv *env, lua_State *state, const char *type, const char *name) {
-    jclass class = (*env)->FindClass(env, type);
-    const char *signature = lua_pushfstring(state, "L%s;", type);
-    return (*env)->GetStaticObjectField(env, class, (*env)->GetStaticFieldID(env, class, name, signature));
 }
 
 static jobject ingest_result(JNIEnv *env, lua_State *state) {
