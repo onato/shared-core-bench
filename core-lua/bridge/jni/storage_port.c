@@ -39,22 +39,18 @@ static JNIEnv *begin_call(lua_State *state) {
     return env;
 }
 
-static jobject call_port(JNIEnv *env, lua_State *state, const char *method, const char *signature, ...) {
+static jobject call_port(JNIEnv *env, lua_State *state, enum JavaMethod method, ...) {
     PortReference *reference = lua_touserdata(state, lua_upvalueindex(1));
-    jclass class = (*env)->FindClass(env, "bench/core/StoragePort");
     va_list arguments;
-    va_start(arguments, signature);
-    jobject result = (*env)->CallObjectMethodV(env, reference->port, (*env)->GetMethodID(env, class, method, signature),
-                                               arguments);
+    va_start(arguments, method);
+    jobject result = (*env)->CallObjectMethodV(env, reference->port, java_method(method), arguments);
     va_end(arguments);
     return result;
 }
 
 /* Encoded by Java: GetStringUTFChars gives modified UTF-8, where an emoji is two surrogates of 3 bytes each. */
 static void push_text(JNIEnv *env, lua_State *state, jobject text) {
-    jmethodID encode = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, text), "getBytes",
-                                           "(Ljava/lang/String;)[B");
-    push_bytes(env, state, (*env)->CallObjectMethod(env, text, encode, (*env)->NewStringUTF(env, "UTF-8")));
+    push_bytes(env, state, (*env)->CallObjectMethod(env, text, java_method(STRING_GET_BYTES), utf8()));
 }
 
 /* Leaves nil and `message`. */
@@ -70,14 +66,10 @@ static int written(JNIEnv *env, lua_State *state, jobject result) {
     int returned = 1;
     jthrowable thrown = (*env)->ExceptionOccurred(env);
     (*env)->ExceptionClear(env);
-    jclass error = (*env)->FindClass(env, "bench/core/StorageError");
     if (thrown != NULL) {
-        jmethodID describe = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, thrown), "toString",
-                                                 "()Ljava/lang/String;");
-        returned = failed(env, state, (*env)->CallObjectMethod(env, thrown, describe));
-    } else if ((*env)->IsInstanceOf(env, result, error)) {
-        jmethodID message = (*env)->GetMethodID(env, error, "getMessage", "()Ljava/lang/String;");
-        returned = failed(env, state, (*env)->CallObjectMethod(env, result, message));
+        returned = failed(env, state, (*env)->CallObjectMethod(env, thrown, java_method(OBJECT_TO_STRING)));
+    } else if ((*env)->IsInstanceOf(env, result, java_class(STORAGE_ERROR))) {
+        returned = failed(env, state, (*env)->CallObjectMethod(env, result, java_method(STORAGE_ERROR_GET_MESSAGE)));
     } else {
         lua_pushboolean(state, 1);
     }
@@ -87,9 +79,8 @@ static int written(JNIEnv *env, lua_State *state, jobject result) {
 
 static int transaction(lua_State *state) {
     JNIEnv *env = begin_call(state);
-    jobject block = new_object(env, "bench/lua/LuaBlock", "(J)V", (jlong)(intptr_t)state);
-    return written(env, state, call_port(env, state, "transaction",
-                                         "(Lkotlin/jvm/functions/Function0;)Lbench/core/StorageResult;", block));
+    jobject block = construct(env, NEW_LUA_BLOCK, (jlong)(intptr_t)state);
+    return written(env, state, call_port(env, state, PORT_TRANSACTION, block));
 }
 
 /* Lua raises with longjmp, which must not cross the port's JVM frames below this one: hence the lua_pcall. */
@@ -99,12 +90,9 @@ JNIEXPORT jobject JNICALL Java_bench_lua_LuaBlock_run(JNIEnv *env, jobject block
     lua_pushvalue(state, 1);
     /* The block returns true, or nil and a message; the message is on top too when it raises one. */
     if (lua_pcall(state, 0, 2, 0) != LUA_OK || !lua_toboolean(state, -2)) {
-        return new_object(env, "bench/core/StorageError", "(Ljava/lang/String;)V", text_element(env, state, -1));
+        return construct(env, NEW_STORAGE_ERROR, text_element(env, state, -1));
     }
-    jclass unit = (*env)->FindClass(env, "kotlin/Unit");
-    jfieldID instance = (*env)->GetStaticFieldID(env, unit, "INSTANCE", "Lkotlin/Unit;");
-    return new_object(env, "bench/core/Stored", "(Ljava/lang/Object;)V",
-                      (*env)->GetStaticObjectField(env, unit, instance));
+    return construct(env, NEW_STORED, static_value(env, UNIT_INSTANCE));
 }
 
 static jlong integer_at(lua_State *state, int table, const char *field) {
@@ -117,59 +105,49 @@ static jobject row(JNIEnv *env, lua_State *state, int item) {
     (*env)->EnsureLocalCapacity(env, 64);
     lua_getfield(state, item, "tags");
     jobject tags = list(env, state, text_element);
-    return new_object(env, "bench/core/ProductDetail",
-                      "(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DDDJ"
-                      "Ljava/lang/String;Ljava/util/List;)V",
-                      integer_at(state, item, "id"), text_field(env, state, item, "title"),
-                      text_field(env, state, item, "description"), text_field(env, state, item, "category"),
-                      text_field(env, state, item, "brand"), number_field(state, item, "price"),
-                      number_field(state, item, "discount_percentage"), number_field(state, item, "rating"),
-                      integer_at(state, item, "stock"), text_field(env, state, item, "thumbnail"), tags);
+    return construct(env, NEW_CORE_DETAIL, integer_at(state, item, "id"), text_field(env, state, item, "title"),
+                     text_field(env, state, item, "description"), text_field(env, state, item, "category"),
+                     text_field(env, state, item, "brand"), number_field(state, item, "price"),
+                     number_field(state, item, "discount_percentage"), number_field(state, item, "rating"),
+                     integer_at(state, item, "stock"), text_field(env, state, item, "thumbnail"), tags);
 }
 
 static int upsert(lua_State *state) {
     JNIEnv *env = begin_call(state);
     jlong generation = lua_tointeger(state, 2);
     lua_pushvalue(state, 1);
-    return written(env, state, call_port(env, state, "upsert", "(Ljava/util/List;J)Lbench/core/StorageResult;",
-                                         list(env, state, row), generation));
+    return written(env, state, call_port(env, state, PORT_UPSERT, list(env, state, row), generation));
 }
 
 static int upsert_one(lua_State *state) {
     JNIEnv *env = begin_call(state);
     jlong generation = lua_tointeger(state, 2);
-    return written(env, state, call_port(env, state, "upsertOne",
-                                         "(Lbench/core/ProductDetail;J)Lbench/core/StorageResult;",
-                                         row(env, state, 1), generation));
+    return written(env, state, call_port(env, state, PORT_UPSERT_ONE, row(env, state, 1), generation));
 }
 
 static int mark_missing_deleted(lua_State *state) {
     JNIEnv *env = begin_call(state);
-    return written(env, state, call_port(env, state, "markMissingDeleted", "(J)Lbench/core/StorageResult;",
-                                         (jlong)lua_tointeger(state, 1)));
+    return written(env, state, call_port(env, state, PORT_MARK_MISSING_DELETED, (jlong)lua_tointeger(state, 1)));
 }
 
 /* Ends a call that reads, leaving what `push` makes of the stored value to Lua, or nil and a message. The result is NULL
    when the port threw. */
 static int answered(JNIEnv *env, lua_State *state, jobject result, void (*push)(JNIEnv *, lua_State *, jobject)) {
-    if (result == NULL || (*env)->IsInstanceOf(env, result, (*env)->FindClass(env, "bench/core/StorageError"))) {
+    if (result == NULL || (*env)->IsInstanceOf(env, result, java_class(STORAGE_ERROR))) {
         return written(env, state, result);
     }
-    jmethodID value = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, result), "getValue", "()Ljava/lang/Object;");
-    push(env, state, (*env)->CallObjectMethod(env, result, value));
+    push(env, state, (*env)->CallObjectMethod(env, result, java_method(STORED_GET_VALUE)));
     (*env)->PopLocalFrame(env, NULL);
     return 1;
 }
 
 /* Pushes the array of what `push` makes of each element. Each turn frees its JNI local references. */
 static void push_list(JNIEnv *env, lua_State *state, jobject list, void (*push)(JNIEnv *, lua_State *, jobject)) {
-    jclass class = (*env)->FindClass(env, "java/util/List");
-    jmethodID get = (*env)->GetMethodID(env, class, "get", "(I)Ljava/lang/Object;");
-    jint size = (*env)->CallIntMethod(env, list, (*env)->GetMethodID(env, class, "size", "()I"));
+    jint size = (*env)->CallIntMethod(env, list, java_method(LIST_SIZE));
     lua_createtable(state, size, 0);
     for (jint i = 0; i < size; i++) {
         (*env)->PushLocalFrame(env, 64);
-        push(env, state, (*env)->CallObjectMethod(env, list, get, i));
+        push(env, state, (*env)->CallObjectMethod(env, list, java_method(LIST_GET), i));
         lua_rawseti(state, -2, i + 1);
         (*env)->PopLocalFrame(env, NULL);
     }
@@ -177,23 +155,19 @@ static void push_list(JNIEnv *env, lua_State *state, jobject list, void (*push)(
 
 /* Each sets a field of the table on top of the stack to what the Kotlin object's `getter` returns. */
 
-static jmethodID getter_of(JNIEnv *env, jobject object, const char *getter, const char *signature) {
-    return (*env)->GetMethodID(env, (*env)->GetObjectClass(env, object), getter, signature);
-}
-
-static void set_integer(JNIEnv *env, lua_State *state, const char *field, jobject object, const char *getter) {
-    lua_pushinteger(state, (*env)->CallLongMethod(env, object, getter_of(env, object, getter, "()J")));
+static void set_integer(JNIEnv *env, lua_State *state, const char *field, jobject object, enum JavaMethod getter) {
+    lua_pushinteger(state, (*env)->CallLongMethod(env, object, java_method(getter)));
     lua_setfield(state, -2, field);
 }
 
-static void set_number(JNIEnv *env, lua_State *state, const char *field, jobject object, const char *getter) {
-    lua_pushnumber(state, (*env)->CallDoubleMethod(env, object, getter_of(env, object, getter, "()D")));
+static void set_number(JNIEnv *env, lua_State *state, const char *field, jobject object, enum JavaMethod getter) {
+    lua_pushnumber(state, (*env)->CallDoubleMethod(env, object, java_method(getter)));
     lua_setfield(state, -2, field);
 }
 
 /* A null text leaves the field out, as nil does in Lua. */
-static void set_text(JNIEnv *env, lua_State *state, const char *field, jobject object, const char *getter) {
-    jobject text = (*env)->CallObjectMethod(env, object, getter_of(env, object, getter, "()Ljava/lang/String;"));
+static void set_text(JNIEnv *env, lua_State *state, const char *field, jobject object, enum JavaMethod getter) {
+    jobject text = (*env)->CallObjectMethod(env, object, java_method(getter));
     if (text != NULL) {
         push_text(env, state, text);
         lua_setfield(state, -2, field);
@@ -202,12 +176,12 @@ static void set_text(JNIEnv *env, lua_State *state, const char *field, jobject o
 
 static void push_summary(JNIEnv *env, lua_State *state, jobject summary) {
     lua_createtable(state, 0, 6);
-    set_integer(env, state, "id", summary, "getId");
-    set_text(env, state, "title", summary, "getTitle");
-    set_number(env, state, "price", summary, "getPrice");
-    set_number(env, state, "discounted_price", summary, "getDiscountedPrice");
-    set_number(env, state, "rating", summary, "getRating");
-    set_text(env, state, "thumbnail", summary, "getThumbnail");
+    set_integer(env, state, "id", summary, CORE_SUMMARY_GET_ID);
+    set_text(env, state, "title", summary, CORE_SUMMARY_GET_TITLE);
+    set_number(env, state, "price", summary, CORE_SUMMARY_GET_PRICE);
+    set_number(env, state, "discounted_price", summary, CORE_SUMMARY_GET_DISCOUNTED_PRICE);
+    set_number(env, state, "rating", summary, CORE_SUMMARY_GET_RATING);
+    set_text(env, state, "thumbnail", summary, CORE_SUMMARY_GET_THUMBNAIL);
 }
 
 static void push_summaries(JNIEnv *env, lua_State *state, jobject summaries) {
@@ -222,20 +196,18 @@ static void push_detail(JNIEnv *env, lua_State *state, jobject detail) {
         return;
     }
     lua_createtable(state, 0, 14);
-    set_integer(env, state, "id", detail, "getId");
-    set_text(env, state, "title", detail, "getTitle");
-    set_text(env, state, "description", detail, "getDescription");
-    set_text(env, state, "category", detail, "getCategory");
-    set_text(env, state, "brand", detail, "getBrand");
-    set_number(env, state, "price", detail, "getPrice");
-    set_number(env, state, "discount_percentage", detail, "getDiscountPercentage");
-    set_number(env, state, "discounted_price", detail, "getDiscountedPrice");
-    set_number(env, state, "rating", detail, "getRating");
-    set_integer(env, state, "stock", detail, "getStock");
-    set_text(env, state, "thumbnail", detail, "getThumbnail");
-    push_list(env, state,
-              (*env)->CallObjectMethod(env, detail, getter_of(env, detail, "getTags", "()Ljava/util/List;")),
-              push_text);
+    set_integer(env, state, "id", detail, CORE_DETAIL_GET_ID);
+    set_text(env, state, "title", detail, CORE_DETAIL_GET_TITLE);
+    set_text(env, state, "description", detail, CORE_DETAIL_GET_DESCRIPTION);
+    set_text(env, state, "category", detail, CORE_DETAIL_GET_CATEGORY);
+    set_text(env, state, "brand", detail, CORE_DETAIL_GET_BRAND);
+    set_number(env, state, "price", detail, CORE_DETAIL_GET_PRICE);
+    set_number(env, state, "discount_percentage", detail, CORE_DETAIL_GET_DISCOUNT_PERCENTAGE);
+    set_number(env, state, "discounted_price", detail, CORE_DETAIL_GET_DISCOUNTED_PRICE);
+    set_number(env, state, "rating", detail, CORE_DETAIL_GET_RATING);
+    set_integer(env, state, "stock", detail, CORE_DETAIL_GET_STOCK);
+    set_text(env, state, "thumbnail", detail, CORE_DETAIL_GET_THUMBNAIL);
+    push_list(env, state, (*env)->CallObjectMethod(env, detail, java_method(CORE_DETAIL_GET_TAGS)), push_text);
     lua_setfield(state, -2, "tags");
 }
 
@@ -245,8 +217,8 @@ static void push_names(JNIEnv *env, lua_State *state, jobject names) {
 
 static void push_stats(JNIEnv *env, lua_State *state, jobject stats) {
     lua_createtable(state, 0, 2);
-    set_integer(env, state, "product_count", stats, "getProductCount");
-    set_integer(env, state, "deleted_count", stats, "getDeletedCount");
+    set_integer(env, state, "product_count", stats, CORE_STATS_GET_PRODUCT_COUNT);
+    set_integer(env, state, "deleted_count", stats, CORE_STATS_GET_DELETED_COUNT);
 }
 
 /* The boxed price bound of the filters at stack index 1, or NULL when they have none. */
@@ -254,21 +226,21 @@ static jobject price_bound(JNIEnv *env, lua_State *state, const char *field) {
     if (lua_getfield(state, 1, field) == LUA_TNIL) {
         return NULL;
     }
-    return new_object(env, "java/lang/Double", "(D)V", lua_tonumber(state, -1));
+    return construct(env, NEW_DOUBLE, lua_tonumber(state, -1));
 }
 
 static jobject sort_of(JNIEnv *env, lua_State *state) {
     static const char *const NAMES[] = {"id", "price-asc", "price-desc", "rating-desc", NULL};
-    static const char *const CONSTANTS[] = {"Id", "PriceAsc", "PriceDesc", "RatingDesc"};
+    static const enum JavaField CONSTANTS[] = {SORT_ID, SORT_PRICE_ASC, SORT_PRICE_DESC, SORT_RATING_DESC};
     lua_getfield(state, 1, "sort");
-    return static_field(env, state, "bench/core/Sort", CONSTANTS[luaL_checkoption(state, -1, NULL, NAMES)]);
+    return static_value(env, CONSTANTS[luaL_checkoption(state, -1, NULL, NAMES)]);
 }
 
 static int query(lua_State *state) {
     JNIEnv *env = begin_call(state);
     jobject cursor = NULL;
     if (!lua_isnil(state, 2)) {
-        cursor = new_object(env, "java/lang/Long", "(J)V", (jlong)lua_tointeger(state, 2));
+        cursor = construct(env, NEW_LONG, (jlong)lua_tointeger(state, 2));
     }
     jint size = (jint)lua_tointeger(state, 3);
     /* The port's text is never null: an empty one keeps every product. */
@@ -276,31 +248,25 @@ static int query(lua_State *state) {
     if (text == NULL) {
         text = (*env)->NewStringUTF(env, "");
     }
-    jobject filters = new_object(
-        env, "bench/core/Query",
-        "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Double;Ljava/lang/Double;Lbench/core/Sort;)V", text,
-        text_field(env, state, 1, "category"), price_bound(env, state, "min_price"),
-        price_bound(env, state, "max_price"), sort_of(env, state));
-    return answered(env, state,
-                    call_port(env, state, "query",
-                              "(Lbench/core/Query;Ljava/lang/Long;I)Lbench/core/StorageResult;", filters, cursor, size),
-                    push_summaries);
+    jobject filters = construct(env, NEW_QUERY, text, text_field(env, state, 1, "category"),
+                                price_bound(env, state, "min_price"), price_bound(env, state, "max_price"),
+                                sort_of(env, state));
+    return answered(env, state, call_port(env, state, PORT_QUERY, filters, cursor, size), push_summaries);
 }
 
 static int get(lua_State *state) {
     JNIEnv *env = begin_call(state);
-    return answered(env, state, call_port(env, state, "get", "(J)Lbench/core/StorageResult;",
-                                          (jlong)lua_tointeger(state, 1)), push_detail);
+    return answered(env, state, call_port(env, state, PORT_GET, (jlong)lua_tointeger(state, 1)), push_detail);
 }
 
 static int categories(lua_State *state) {
     JNIEnv *env = begin_call(state);
-    return answered(env, state, call_port(env, state, "categories", "()Lbench/core/StorageResult;"), push_names);
+    return answered(env, state, call_port(env, state, PORT_CATEGORIES), push_names);
 }
 
 static int stats(lua_State *state) {
     JNIEnv *env = begin_call(state);
-    return answered(env, state, call_port(env, state, "stats", "()Lbench/core/StorageResult;"), push_stats);
+    return answered(env, state, call_port(env, state, PORT_STATS), push_stats);
 }
 
 static void push_port(JNIEnv *env, lua_State *state, jobject port) {
@@ -325,7 +291,7 @@ JNIEXPORT jlong JNICALL Java_bench_lua_LuaBridge_openOnPort(JNIEnv *env, jobject
     lua_State *state = scb_open(directory);
     (*env)->ReleaseStringUTFChars(env, core_dir, directory);
     if (state == NULL) {
-        (*env)->ThrowNew(env, (*env)->FindClass(env, "java/lang/IllegalStateException"), scb_last_error());
+        (*env)->ThrowNew(env, java_class(ILLEGAL_STATE), scb_last_error());
         return 0;
     }
     luaL_loadstring(state, PORT_OPENER);
