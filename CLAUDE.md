@@ -106,7 +106,9 @@ Two loops, as in *Growing Object-Oriented Software, Guided by Tests*:
   the PATH entry the loop adds, so on `command not found`, run it by that path rather than searching.
 - An issue's Android emulator: `simpool acquire --android --create scb-<issue#>`, with no `--from`.
   It makes a fresh Pixel 9 emulator on the newest system image the first time and leases the same one
-  after that. Run `make android-ready ANDROID_SERIAL=<serial>` before using it. Release it when
+  after that. Run `make android-ready ANDROID_SERIAL=<serial>` before using it. Exit 76 means it
+  was still booting at simpool's limit: it stays leased and its serial is still printed, so run
+  `make android-ready` on that serial rather than acquire again. Release it when
   you finish. Never boot or `--boot` another issue's emulator: the loop deletes each one once its
   issue closes.
 - Release a device by naming it: `simpool release $SIM_UDID` or `simpool release $ANDROID_SERIAL`.

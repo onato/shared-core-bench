@@ -274,7 +274,8 @@ shared-core-bench/
   SPEC.md
   CLAUDE.md            # TDD rules, coverage gates, project commands
   ISSUES.md            # delivery milestones, PR gates, workflow
-  Makefile             # test, lint, coverage, bench, bench-report
+  Makefile             # test, lint, coverage
+  bench.mk             # bench, bench-static, bench-report; the Makefile includes it
   scripts/             # coverage-gate, bench-collect, report builder
   contract/            # the API above, contract cases with expected outputs
   core-kmp/            # Kotlin Multiplatform library; its own Gradle build with its own wrapper
@@ -310,7 +311,7 @@ make bench                                         # everything
 make bench PLATFORM=android CORE=rust STORAGE=chatty
 make bench SUITE=boundary                          # just the FFI micro-benchmarks
 make bench-report                                  # HTML report from saved results
-make bench-static                                  # measures that need no device: lines of glue
+make bench-static                                  # measures that need no device: glue, library size
 make bench-build                                   # clean and incremental build time per core
 ```
 
@@ -330,6 +331,10 @@ make bench-build                                   # clean and incremental build
   platform, core, measure and part. Its lines of glue come from the files the script lists by part (adapter,
   storage port, core side, workloads, build), so the numbers can be rerun. iOS has no build rows: its
   frameworks are built by recipes in the `Makefile` and `project.yml`, which it doesn't measure.
+  It first builds the Android Release APK, then measures each core's native library in it per ABI, stripped
+  with the NDK's `llvm-strip` since the APK packages them unstripped: `libshared_core.so` and JNA's
+  `libjnidispatch.so` for Rust, `libshared_core_lua.so` for Lua. JNA ships ABIs the cores don't build for, and
+  `libsqliteJni.so`, the app's own SQLite, is no core's.
 - `make bench-build` runs `scripts/build_times.py`, which writes `build_times.csv` beside them: each core's
   library for the app built clean (its own output deleted, downloaded dependencies kept) and incremental (one
   source file changed, then restored), the median of three runs each. It runs on the benchmarks' quiet host.

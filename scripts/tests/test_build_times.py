@@ -38,7 +38,7 @@ def test_a_clean_build_is_timed_after_its_output_is_deleted_and_the_median_of_th
         output.mkdir(parents=True, exist_ok=True)
         return 0
 
-    median = clean_build(tmp_path, KOTLIN, build, fake_clock(0, 5, 10, 12, 20, 29))
+    median = clean_build(tmp_path, KOTLIN, build, fake_clock(0, 2, 10, 19, 20, 25))
 
     assert seen == [(["gradlew", "assemble"], False)] * 3
     assert median == 5
@@ -56,7 +56,7 @@ def test_an_incremental_build_is_timed_after_its_source_changes_then_rebuilt_fro
         seen.append(source.read_text())
         return 0
 
-    median = incremental_build(tmp_path, KOTLIN, build, fake_clock(0, 4, 10, 17, 20, 21))
+    median = incremental_build(tmp_path, KOTLIN, build, fake_clock(0, 1, 10, 14, 20, 27))
 
     assert seen == [
         "class Product\n\nprivate const val MARK = 1\n",

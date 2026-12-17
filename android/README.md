@@ -93,6 +93,9 @@ Issues point here for what a device run needs; they don't carry their own copy.
   (`adb -s <serial> shell getprop sys.boot_completed` prints `1`, then wait a minute) and the
   build has finished. Over 8, stop with NEEDS_HUMAN rather than retry. Record the load averages (`sysctl -n vm.loadavg`) with the results in the PR. Per the
   ruling on #327, the bench matrix runs once, after every OS × core build.
+- **One rerun is allowed when a benchmark fails because `IsolationActivity` didn't launch within
+  45 s.** Name the failed attempt in the PR. A second such failure stops the session with
+  NEEDS_HUMAN.
 - **Smoke runs of a benchmark take no load-average check.** They show that its rows appear, not how
   fast the core is. Record the load average in the PR with the rows, and call the run a smoke run.
   Timings from it never go into a verdict.

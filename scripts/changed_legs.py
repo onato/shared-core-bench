@@ -12,7 +12,7 @@ from typing import TextIO
 # android/lua builds core-lua's C bridge.
 # ios links core-lua's static libraries and copies its sources into the SharedCoreLua framework.
 # ci-ios skips its build unless this prints ios, so a change to that job reaches ios too.
-EVERY_BUILD = ("contract/", "Makefile", "gates.mk")
+EVERY_BUILD = ("contract/", "Makefile", "gates.mk", "bench.mk")
 KMP_BUILD = ("core-kmp/", *EVERY_BUILD)
 REACHED_BY = {
     "kmp": KMP_BUILD,
