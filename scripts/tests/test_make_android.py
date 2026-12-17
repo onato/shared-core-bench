@@ -59,7 +59,7 @@ def test_an_earlier_runs_report_does_not_count_for_a_run_that_wrote_none(tmp_pat
 
 def device_run_without_a_report(tmp_path, reports):
     adb = tmp_path / "adb"
-    adb.write_text("#!/bin/sh\necho Pixel\n")
+    adb.write_text('#!/bin/sh\ncase "$*" in *hide_error_dialogs) echo 1 ;; *) echo Pixel ;; esac\n')
     adb.chmod(0o755)
 
     return subprocess.run(
