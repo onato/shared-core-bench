@@ -129,9 +129,18 @@ def build_times(root: Path, builds: list[Build], run: Runner, clock: Clock) -> l
 def main(argv: list[str], run: Runner, clock: Clock) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--git-sha", required=True, help="the commit that was built")
+    parser.add_argument("--host-model", required=True, help="the machine that ran the builds")
+    parser.add_argument("--os-version", required=True, help="the OS it ran")
     parser.add_argument("--out", type=Path, required=True, help="the folder the CSV goes in")
     args = parser.parse_args(argv)
-    rows = [row | {"git_sha": args.git_sha} for row in build_times(Path.cwd(), BUILDS, run, clock)]
+    # Every build is the release one; KMP's Android library has a single variant.
+    run_on = {
+        "host_model": args.host_model,
+        "os_version": args.os_version,
+        "build_config": "release",
+        "git_sha": args.git_sha,
+    }
+    rows = [row | run_on for row in build_times(Path.cwd(), BUILDS, run, clock)]
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / "build_times.csv").open("w", newline="") as out:
         writer = csv.DictWriter(out, fieldnames=list(rows[0]))

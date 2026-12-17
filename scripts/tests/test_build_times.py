@@ -88,8 +88,7 @@ def test_make_bench_build_writes_every_cores_clean_and_incremental_times_into_th
         ["make", "--no-print-directory", "-n", "bench-build", f"BENCH_RESULTS={results}"],
         cwd=ROOT, capture_output=True, text=True, check=True,
     ).stdout  # fmt: skip
-    [command] = recipe.splitlines()
-    script, *arguments = shlex.split(command.removeprefix("uv run python "))
+    script, *arguments = shlex.split(recipe.replace("\\\n", "").removeprefix("uv run python "))
     assert script == "scripts/build_times.py"
     for build in build_times.BUILDS:
         (tmp_path / build.source).parent.mkdir(parents=True, exist_ok=True)
@@ -107,6 +106,11 @@ def test_make_bench_build_writes_every_cores_clean_and_incremental_times_into_th
     ]
     assert all(r["note"] for r in rows if r["core"] == "lua")
     assert {r["git_sha"] for r in rows} == {git_head()}
+    passed = dict(zip(arguments[::2], arguments[1::2], strict=True))
+    assert {(r["host_model"], r["os_version"], r["build_config"]) for r in rows} == {
+        (passed["--host-model"], passed["--os-version"], "release")
+    }
+    assert passed["--host-model"] and passed["--os-version"]
 
 
 def git_head():

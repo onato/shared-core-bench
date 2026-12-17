@@ -421,8 +421,12 @@ endif
 bench-static: ## Write the measures that need no device, lines of glue per core and platform, to a CSV
 	uv run python scripts/static_measures.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS)
 
+BUILD_HOST_MODEL = $(if $(IS_MACOS),$(shell sysctl -n hw.model),$(shell uname -m))
+BUILD_HOST_OS = $(if $(IS_MACOS),macOS $(shell sw_vers -productVersion),$(shell uname -sr))
+
 bench-build: ## Time each core's clean and incremental build per platform, median of three, into a CSV
-	uv run python scripts/build_times.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS)
+	uv run python scripts/build_times.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) \
+		--host-model "$(BUILD_HOST_MODEL)" --os-version "$(BUILD_HOST_OS)"
 
 bench-report: ## Not implemented yet
 	@echo "$@: not implemented" >&2; exit 1
