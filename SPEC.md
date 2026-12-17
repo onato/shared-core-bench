@@ -327,7 +327,8 @@ make bench-static                                  # measures that need no devic
   baseline for the delegated-storage rows.
 - `make bench-static` runs `scripts/static_measures.py`, which writes `static.csv` beside them, one row per
   platform, core, measure and part. Its lines of glue come from the files the script lists by part (adapter,
-  storage port, core side, workloads, build), whole files only, so the numbers can be rerun.
+  storage port, core side, workloads, build), so the numbers can be rerun. iOS has no build rows: its
+  frameworks are built by recipes in the `Makefile` and `project.yml`, which it doesn't measure.
 
 ## Testing
 

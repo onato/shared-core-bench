@@ -37,6 +37,22 @@ def test_a_listed_file_that_doesnt_exist_fails_and_is_named(tmp_path):
         glue_lines(tmp_path, listing)
 
 
+def test_a_listed_file_with_an_end_marker_counts_only_the_lines_before_it(tmp_path):
+    (tmp_path / "adapter.kt").write_text("class A\n\nfun a() = 1\nclass Shared(\n)\n")
+    listing = [Glue("android", "kmp", "adapter", "adapter.kt", until="class Shared(")]
+
+    assert [row["value"] for row in glue_lines(tmp_path, listing)] == [3]
+
+
+def test_an_end_marker_the_file_doesnt_hold_fails_and_is_named(tmp_path):
+    (tmp_path / "adapter.kt").write_text("class A\n")
+    listing = [Glue("android", "kmp", "adapter", "adapter.kt", until="class Shared(")]
+
+    missing = "^static_measures: adapter.kt has no line `class Shared\\(`$"
+    with pytest.raises(SystemExit, match=missing):
+        glue_lines(tmp_path, listing)
+
+
 def test_make_bench_static_writes_every_cores_glue_parts_into_the_results_csv(
     tmp_path, monkeypatch
 ):

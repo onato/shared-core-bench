@@ -12,6 +12,7 @@ class Glue(NamedTuple):
     core: str
     part: str
     path: str
+    until: str | None = None
 
 
 IOS_CORE = "ios/SharedCoreBench/Core"
@@ -21,9 +22,9 @@ ANDROID_LUA = "android/lua/src/main/kotlin/bench/lua"
 ANDROID_RUST = "android/rust/src/main/kotlin/bench/rust"
 LUA_BRIDGE = "core-lua/bridge"
 
-# The files behind the glue tables in docs/checkpoints/M6.md (iOS) and M7.md (Android), whole files
-# only. Android's KmpSharedCore.kt also holds AndroidCores, which opens whichever core is chosen,
-# and iOS builds its frameworks in Makefile and project.yml recipes; neither is split out here.
+# The files behind the glue tables in docs/checkpoints/M6.md (iOS) and M7.md (Android). `until`
+# stops a file's count at that line: AndroidCores opens whichever core is chosen, so it is no
+# core's glue. iOS builds its frameworks in Makefile and project.yml recipes: no build rows.
 GLUE = [
     Glue("ios", "kmp", "adapter", f"{IOS_CORE}/KmpSharedCore.swift"),
     Glue("ios", "kmp", "workloads", f"{IOS_CORE}/KmpBoundaryWorkload.swift"),
@@ -41,7 +42,9 @@ GLUE = [
     Glue("ios", "lua", "core side", "ios/SharedCoreLua/LuaCore.swift"),
     Glue("ios", "lua", "workloads", f"{IOS_CORE}/LuaBoundaryWorkload.swift"),
     Glue("ios", "lua", "workloads", f"{IOS_CORE}/LuaDecodeWorkload.swift"),
-    Glue("android", "kmp", "adapter", f"{ANDROID_CORE}/KmpSharedCore.kt"),
+    Glue(
+        "android", "kmp", "adapter", f"{ANDROID_CORE}/KmpSharedCore.kt", until="class AndroidCores("
+    ),
     Glue("android", "kmp", "workloads", f"{ANDROID_BENCH}/KmpBoundaryWorkload.kt"),
     Glue("android", "rust", "adapter", f"{ANDROID_CORE}/RustSharedCore.kt"),
     Glue("android", "rust", "storage port", f"{ANDROID_RUST}/RustStoragePort.kt"),
@@ -76,8 +79,12 @@ def glue_lines(root: Path, listing: list[Glue]) -> list[dict]:
         file = root / glue.path
         if not file.exists():
             raise SystemExit(f"static_measures: {glue.path} is listed but doesn't exist")
-        lines = len(file.read_text().splitlines())
-        totals[key] = totals.get(key, 0) + lines
+        lines = file.read_text().splitlines()
+        if glue.until:
+            if glue.until not in lines:
+                raise SystemExit(f"static_measures: {glue.path} has no line `{glue.until}`")
+            lines = lines[: lines.index(glue.until)]
+        totals[key] = totals.get(key, 0) + len(lines)
     return [
         {"platform": platform, "core": core, "measure": "glue_lines", "part": part, "value": value}
         for (platform, core, part), value in totals.items()
