@@ -1,5 +1,5 @@
 .PHONY: help bootstrap test lint coverage test-core test-scripts lint-scripts coverage-scripts \
-	check-changed test-kmp lint-kmp coverage-kmp test-rust lint-rust coverage-rust lua-rocks test-lua test-lua-bridge lint-lua coverage-lua coverage-lua-bridge ios-framework rust-xcframework lua-xcframework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device lint-android coverage-android fmt bench bench-report sim-udid
+	check-changed test-kmp lint-kmp coverage-kmp test-rust lint-rust coverage-rust lua-rocks test-lua test-lua-bridge lint-lua coverage-lua coverage-lua-bridge ios-framework rust-xcframework lua-xcframework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device android-ready lint-android coverage-android fmt bench bench-report sim-udid
 
 # uv would warn about, then ignore, a VIRTUAL_ENV inherited from another checkout's shell.
 unexport VIRTUAL_ENV
@@ -185,6 +185,10 @@ test-android-device: ## Instrumented UI tests in fixture mode on ANDROID_SERIAL,
 	ANDROID_SERIAL=$(ANDROID_SERIAL) $(ANDROID_GRADLE) :uitest:connectedDebugAndroidTest \
 		$(if $(CORE),-Pandroid.testInstrumentationRunnerArguments.core=$(CORE))
 	@grep -rqs '<testcase' $(UITEST_REPORTS) || { echo "test-android-device: no test ran on $(ANDROID_SERIAL)" >&2; exit 1; }
+
+android-ready: ## Wait for ANDROID_SERIAL's boot and storage, hide error dialogs on an emulator, then check it
+	@test -n "$(ANDROID_SERIAL)" || { echo "android-ready: set ANDROID_SERIAL to a simpool lease" >&2; exit 1; }
+	$(DEVICE_CHECK) --prepare
 
 ios-framework: ## Build core-kmp's SharedCore.xcframework (CONFIG=Debug|Release, default Debug)
 	$(GRADLE) assembleSharedCore$(or $(CONFIG),Debug)XCFramework

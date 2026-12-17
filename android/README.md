@@ -136,9 +136,12 @@ every Robolectric test while UiAutomator can't find it. The app has no action ba
     with no test run (#769, #773). The listing has failed about 30 s after boot and worked a few
     minutes later, so wait first, then `adb -s <serial> reboot`.
   - "Isn't responding" dialogs covering the app, so UiAutomator reports `no product rendered within
-    30000 ms` (#774). On an `emulator-` serial the check fails unless `hide_error_dialogs` is `1`;
-    run `adb -s <serial> shell settings put global hide_error_dialogs 1`, then reboot. The check
-    only reads the setting, and a physical device skips it.
+    30000 ms` (#774). On an `emulator-` serial the check fails unless `hide_error_dialogs` is `1`.
+    The check only reads the setting, and a physical device skips it.
+- **Run `make android-ready ANDROID_SERIAL=<serial>` right after `simpool acquire`.** It waits up
+  to 10 minutes for the boot and the storage (a `--create` lease can come back before either),
+  then on an emulator puts `hide_error_dialogs`, reboots once, puts it again if the reboot lost it,
+  and runs the check. Doing this by hand cost #808, #810 and #812 25–40 minutes each.
 - **`scripts/device_check.py` takes `--serial <serial>`**, not a positional serial. A wrong call
   prints a usage error, and a Gradle run chained after it with `;` starts without the check (#530).
 
