@@ -421,5 +421,7 @@ endif
 bench-static: ## Write the measures that need no device, lines of glue per core and platform, to a CSV
 	uv run python scripts/static_measures.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS)
 
-bench-report: ## Not implemented yet
-	@echo "$@: not implemented" >&2; exit 1
+RESULTS := report/recorded
+REPORT := report/report.html
+bench-report: ## Build REPORT, one HTML file, from the results.csv files under RESULTS (default report/recorded)
+	uv run python scripts/bench_report.py --out $(REPORT) $(RESULTS)

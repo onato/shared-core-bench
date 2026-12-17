@@ -22,3 +22,4 @@ ios/*.xcodeproj/
 ios/SharedCoreRust/
 core-lua/lua_modules/
 luacov.*.out
+report/report.html
