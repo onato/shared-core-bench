@@ -1,3 +1,4 @@
+import csv
 import json
 
 import bench_collect
@@ -140,14 +141,16 @@ def test_main_saves_the_rows_it_finds_under_the_output_directory_and_prints_them
         "a1",
     ]
 
-    status = bench_collect.main([*labels, "--out", str(out), str(tmp_path / "connected")])
+    status = bench_collect.main(
+        [*labels, "--out", str(out), str(tmp_path / "connected")], host_load=0.5
+    )
 
     saved = json.loads((out / "results.json").read_text())
     assert (status, [row["workload"] for row in saved]) == (0, ["ingest1000Products"])
-    assert (
-        capsys.readouterr().out.splitlines()[-1]
-        == "| ingest1000Products | android | embedded | 0.00 |"
-    )
+    assert capsys.readouterr().out.splitlines()[-2:] == [
+        "| ingest1000Products | android | embedded | 0.00 |",
+        "unsteady: ingest1000Products android kmp embedded, p95 1.67 times its median",
+    ]
 
 
 def test_main_on_an_android_output_with_no_reports_fails_naming_core_storage_and_directory(
@@ -158,7 +161,7 @@ def test_main_on_an_android_output_with_no_reports_fails_naming_core_storage_and
     out = tmp_path / "results" / "20261211T0100"
     labels = ["--core", "rust", "--storage", "chatty", "--build-type", "release", "--git-sha", "a1"]
 
-    status = bench_collect.main([*labels, "--out", str(out), str(output)])
+    status = bench_collect.main([*labels, "--out", str(out), str(output)], host_load=0.5)
 
     assert (status, capsys.readouterr().err) == (
         1,
@@ -201,13 +204,15 @@ def test_main_adds_a_variants_rows_to_the_results_already_saved_and_prints_them_
     labels = ["--core", "kmp", "--build-type", "release", "--git-sha", "a1", "--out", str(out)]
 
     for storage in ("embedded", "chatty"):
-        bench_collect.main([*labels, "--storage", storage, str(output)])
+        bench_collect.main([*labels, "--storage", storage, str(output)], host_load=0.5)
 
     saved = json.loads((out / "results.json").read_text())
     assert [row["storage"] for row in saved] == ["embedded", "chatty"]
-    assert capsys.readouterr().out.splitlines()[-2:] == [
+    assert capsys.readouterr().out.splitlines()[-4:] == [
         "| ingest1000Products | android | chatty | 0.00 | +0.00 ms (+0%) |",
         "| ingest1000Products | android | embedded | 0.00 |  |",
+        "unsteady: ingest1000Products android kmp embedded, p95 1.67 times its median",
+        "unsteady: ingest1000Products android kmp chatty, p95 1.67 times its median",
     ]
 
 
@@ -252,16 +257,20 @@ def test_main_on_ios_saves_the_rows_of_every_bench_tests_line_in_the_log_and_pri
         "a1",
     ]
 
-    status = bench_collect.main([*labels, "--platform", "ios", "--out", str(out), str(log)])
+    status = bench_collect.main(
+        [*labels, "--platform", "ios", "--out", str(out), str(log)], host_load=0.5
+    )
 
     saved = json.loads((out / "results.json").read_text())
     assert (status, [row["workload"] for row in saved]) == (
         0,
         ["ingest1000Products", "bytesIn1024Bytes"],
     )
-    assert capsys.readouterr().out.splitlines()[-2:] == [
+    assert capsys.readouterr().out.splitlines()[-4:] == [
         "| bytesIn1024Bytes | ios | embedded | 0.00 |",
         "| ingest1000Products | ios | embedded | 0.00 |",
+        "unsteady: ingest1000Products ios kmp embedded, p95 1.67 times its median",
+        "unsteady: bytesIn1024Bytes ios kmp embedded, p95 1.67 times its median",
     ]
 
 
@@ -273,7 +282,9 @@ def test_main_on_an_ios_log_with_no_measurement_lines_fails_naming_core_storage_
     out = tmp_path / "results" / "20261211T0100"
     labels = ["--core", "kmp", "--storage", "batched", "--build-type", "release", "--git-sha", "a1"]
 
-    status = bench_collect.main([*labels, "--platform", "ios", "--out", str(out), str(log)])
+    status = bench_collect.main(
+        [*labels, "--platform", "ios", "--out", str(out), str(log)], host_load=0.5
+    )
 
     assert (status, capsys.readouterr().err) == (
         1,
@@ -321,3 +332,60 @@ def test_measured_lines_keep_times_in_ms_and_leave_out_rates_such_as_hitch_time_
     assert [(row["workload"], row["median_ns"]) for row in rows] == [
         ("scroll1000Products Hitches Total Duration (Scroll)", 1_080_441)
     ]
+
+
+def collect_main(tmp_path, *storages, host_load=0.5):
+    output = tmp_path / "connected"
+    output.mkdir(exist_ok=True)
+    (output / "bench.benchmark.test-benchmarkData.json").write_text(json.dumps(androidx_report()))
+    out = tmp_path / "results" / "20261217T0100"
+    labels = ["--core", "kmp", "--build-type", "release", "--git-sha", "a1", "--out", str(out)]
+    for storage in storages:
+        bench_collect.main([*labels, "--storage", storage, str(output)], host_load=host_load)
+    return out
+
+
+def test_a_collected_run_writes_results_csv_one_line_per_row_with_a_header(tmp_path):
+    out = collect_main(tmp_path, "embedded")
+
+    assert (out / "results.csv").read_text().splitlines() == [
+        "platform,device,os,emulator,core,storage,build_type,git_sha,suite,workload,n,"
+        "median_ns,p95_ns,runs,host_load",
+        "android,google Pixel 8 Pro,Android API 36,False,kmp,embedded,release,a1,core,"
+        "ingest1000Products,1000,300,500,5,0.5",
+    ]
+
+
+def test_each_row_carries_the_host_load_it_was_collected_under(tmp_path):
+    collect_main(tmp_path, "embedded", host_load=1.5)
+    out = collect_main(tmp_path, "chatty", host_load=3.25)
+
+    with (out / "results.csv").open() as export:
+        rows = list(csv.DictReader(export))
+    assert [(row["storage"], row["host_load"]) for row in rows] == [
+        ("embedded", "1.5"),
+        ("chatty", "3.25"),
+    ]
+
+
+def test_a_row_whose_p95_is_over_1_5_times_its_median_is_named_with_its_ratio():
+    where = {"platform": "android", "core": "rust", "storage": "chatty", "median_ns": 2_000_000}
+    rows = [
+        where | {"workload": "ingest1000Products", "p95_ns": 3_600_000},
+        where | {"workload": "search10000Rows", "p95_ns": 2_900_000},
+    ]
+
+    assert bench_collect.unsteady(rows) == (
+        "unsteady: ingest1000Products android rust chatty, p95 1.80 times its median\n"
+    )
+
+
+def test_a_row_whose_median_is_not_above_zero_such_as_a_frame_overrun_is_not_judged():
+    overrun = {"workload": "scroll1000Products frameOverrunMs", "platform": "android"}
+    rows = [
+        overrun
+        | {"core": "kmp", "storage": "embedded", "median_ns": -6_000_000, "p95_ns": 2_500_000},
+        overrun | {"core": "lua", "storage": "embedded", "median_ns": 0, "p95_ns": 1_000_000},
+    ]
+
+    assert bench_collect.unsteady(rows) == ""

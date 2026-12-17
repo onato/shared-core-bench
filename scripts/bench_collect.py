@@ -1,8 +1,10 @@
 """Turn androidx.benchmark JSON, or BenchTests output on iOS, into result rows and print a table."""
 
 import argparse
+import csv
 import json
 import math
+import os
 import re
 import statistics
 import sys
@@ -22,6 +24,8 @@ XCTEST_MEASURED = re.compile(
 )
 # Only times become rows; rates such as `ms per s` (hitch time ratio) or `fps` are not times.
 NS_PER_UNIT = {"s": 1_000_000_000, "ms": NS_PER_MS}
+# #327 counts a run as steady only when every row's p95 is within this of its median.
+UNSTEADY_RATIO = 1.5
 
 
 def collect(report: dict, *, core: str, storage: str, build_type: str, git_sha: str) -> list[dict]:
@@ -169,7 +173,20 @@ def _overhead(storage: str, median_ms: float | None, embedded_ms: float | None) 
     return f"{added:+.2f} ms ({added / embedded_ms:+.0%})"
 
 
-def main(argv: list[str]) -> int:
+def unsteady(rows: list[dict]) -> str:
+    """One line per row whose p95 is over `UNSTEADY_RATIO` times its median.
+
+    A median at or below zero, as a frame overrun's can be, has no ratio to judge.
+    """
+    return "".join(
+        f"unsteady: {row['workload']} {row['platform']} {row['core']} {row['storage']},"
+        f" p95 {row['p95_ns'] / row['median_ns']:.2f} times its median\n"
+        for row in rows
+        if 0 < UNSTEADY_RATIO * row["median_ns"] < row["p95_ns"]
+    )
+
+
+def main(argv: list[str], *, host_load: float) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("--core", "--storage", "--build-type", "--git-sha"):
         parser.add_argument(option, required=True)
@@ -196,6 +213,7 @@ def main(argv: list[str]) -> int:
             for source in sorted(args.output.rglob("*benchmarkData.json"))
             for row in collect(json.loads(source.read_text()), **labels)
         ]
+    rows = [row | {"host_load": host_load} for row in rows]
     if not rows:
         print(
             f"bench_collect: no measurements for core {args.core}, storage {args.storage}"
@@ -209,9 +227,13 @@ def main(argv: list[str]) -> int:
         rows = json.loads(results.read_text()) + rows
     args.out.mkdir(parents=True, exist_ok=True)
     results.write_text(json.dumps(rows, indent=2) + "\n")
-    print(table(rows), end="")
+    with (args.out / "results.csv").open("w", newline="") as export:
+        writer = csv.DictWriter(export, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    print(table(rows) + unsteady(rows), end="")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], host_load=os.getloadavg()[0]))
