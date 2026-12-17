@@ -113,6 +113,10 @@ bench-static: ## Write the measures that need no device, lines of glue and Andro
 	$(ANDROID_GRADLE) :app:assembleRelease
 	uv run python scripts/static_measures.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) --apk $(RELEASE_APK) --strip $(LLVM_STRIP) --host-model "$(HOST_MODEL)" --host-os "$(HOST_OS)"
 
+bench-build: ## Time each core's clean and incremental build per platform, median of three, into a CSV
+	uv run python scripts/build_times.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) \
+		--host-model "$(HOST_MODEL)" --os-version "$(HOST_OS)"
+
 RESULTS := report/recorded
 REPORT := report/report.html
 bench-report: ## Build REPORT, one HTML file, from the results.csv files under RESULTS (default report/recorded)
