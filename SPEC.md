@@ -310,7 +310,7 @@ make bench                                         # everything
 make bench PLATFORM=android CORE=rust STORAGE=chatty
 make bench SUITE=boundary                          # just the FFI micro-benchmarks
 make bench-report                                  # HTML report from saved results
-make bench-static                                  # measures that need no device: lines of glue
+make bench-static                                  # measures that need no device: glue, library size
 ```
 
 - **iOS**: a `BenchTests` XCTest target run with `xcodebuild test` in the Release configuration on
@@ -329,6 +329,10 @@ make bench-static                                  # measures that need no devic
   platform, core, measure and part. Its lines of glue come from the files the script lists by part (adapter,
   storage port, core side, workloads, build), so the numbers can be rerun. iOS has no build rows: its
   frameworks are built by recipes in the `Makefile` and `project.yml`, which it doesn't measure.
+  It first builds the Android Release APK, then measures each core's native library in it per ABI, stripped
+  with the NDK's `llvm-strip` since the APK packages them unstripped: `libshared_core.so` and JNA's
+  `libjnidispatch.so` for Rust, `libshared_core_lua.so` for Lua. JNA ships ABIs the cores don't build for, and
+  `libsqliteJni.so`, the app's own SQLite, is no core's.
 
 ## Testing
 
