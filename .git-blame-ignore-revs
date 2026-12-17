@@ -64,3 +64,5 @@ e44753dbfaa1f6f37f91481471125f0d0a381caa
 4aa42fa0a37ce97c24ef3be2829e43b7344d1787
 # Structural: iOS boundary and decode workloads behind protocols (#577)
 333f47473af7ad9ca42705a122b0fae0d513cb97
+# Structural: keep one copy of each helper in the Lua core's JNI C (#807)
+e40fdbde4e2f94b147f22dea6c676d0941ddc5e7
