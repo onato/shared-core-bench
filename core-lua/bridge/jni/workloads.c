@@ -35,8 +35,7 @@ static jobject decode_with(JNIEnv *env, jlong address, const char *decoder, jbyt
     lua_call(state, 1, 1);
     jobject decoded = NULL;
     if (lua_getfield(state, 2, "error") == LUA_TNIL) {
-        decoded = new_object(env, "bench/core/IngestResult$Decoded", "(II)V", count_field(state, "accepted"),
-                             count_field(state, "rejected"));
+        decoded = construct(env, NEW_DECODED, count_field(state, "accepted"), count_field(state, "rejected"));
     }
     lua_settop(state, 1);
     return decoded;

@@ -76,8 +76,7 @@ static int call_back(lua_State *state) {
 JNIEXPORT void JNICALL Java_bench_lua_LuaBoundary_callback(JNIEnv *env, jobject probes, jlong address, jint times,
                                                            jobject callback) {
     (void)probes;
-    Callback kotlin = {env, callback,
-                       (*env)->GetMethodID(env, (*env)->GetObjectClass(env, callback), "onCall", "(I)V")};
+    Callback kotlin = {env, callback, java_method(BOUNDARY_CALLBACK_ON_CALL)};
     lua_State *state = push_probe(address, "callback");
     lua_pushinteger(state, times);
     lua_pushlightuserdata(state, &kotlin);
