@@ -34,6 +34,10 @@ green.
 - **Tautological**: the expected value is computed the way the code computes it, so the test
   passes by construction. Expected values come from an independent source: a literal, a worked
   example, the spec, a contract case.
+- **Can't tell apart**: the fixture gives the same answer for the code and for a likely wrong
+  version of it, so the test passes either way: a median of three that is also the first run, or an
+  option list read only to its first match. Arrange the inputs so the plausible mistakes (first,
+  last, the first match, the sum) give a different answer.
 - **Horizontal slicing**: all the tests first, then all the code. One test → one implementation →
   repeat. An issue's contract cases are the exception: they are the outer loop, written together
   before any code (`CLAUDE.md` → TDD), while its tests to write first still go one at a time.
