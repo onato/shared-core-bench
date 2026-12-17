@@ -389,3 +389,84 @@ def test_a_row_whose_median_is_not_above_zero_such_as_a_frame_overrun_is_not_jud
     ]
 
     assert bench_collect.unsteady(rows) == ""
+
+
+def test_a_peak_memory_measurement_becomes_a_core_row_in_bytes():
+    peak = {"name": "ingest10000Products", "peakBytes": 187_695_104}
+    [row] = collect(androidx_report(benchmark=peak))
+
+    assert {k: row[k] for k in ("suite", "workload", "n", "peak_bytes", "runs")} == {
+        "suite": "core", "workload": "ingest10000Products", "n": 10000,
+        "peak_bytes": 187_695_104, "runs": 1,
+    }  # fmt: skip
+
+
+def test_table_prints_peak_memory_in_mb_in_its_own_table_after_the_timings():
+    where = {"workload": "ingest10000Products", "platform": "android"}
+    rows = [
+        where | {"core": "kmp", "storage": "embedded", "median_ns": 90_000_000},
+        where | {"core": "kmp", "storage": "embedded", "peak_bytes": 187_695_104},
+        where | {"core": "rust", "storage": "batched", "peak_bytes": 52_500_000},
+    ]
+
+    assert bench_collect.table(rows) == (
+        "| workload | platform | storage | kmp (median ms) |\n"
+        "| --- | --- | --- | --- |\n"
+        "| ingest10000Products | android | embedded | 90.00 |\n"
+        "\n"
+        "| workload | platform | storage | kmp (peak MB) | rust (peak MB) |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| ingest10000Products | android | batched | - | 52.50 |\n"
+        "| ingest10000Products | android | embedded | 187.70 | - |\n"
+    )
+
+
+def test_a_peak_memory_row_has_no_spread_to_judge():
+    peak = {"workload": "ingest10000Products", "platform": "android", "core": "lua"}
+
+    assert bench_collect.unsteady([peak | {"storage": "chatty", "peak_bytes": 52_500_000}]) == ""
+
+
+def test_main_collects_the_peak_memory_report_beside_the_benchmark_reports(tmp_path, capsys):
+    output = tmp_path / "connected"
+    output.mkdir()
+    peak = {"name": "ingest10000Products", "peakBytes": 187_695_104}
+    report = output / "bench.benchmark.PeakMemoryBenchmark-memoryData.json"
+    report.write_text(json.dumps(androidx_report(benchmark=peak)))
+    labels = ["--core", "kmp", "--storage", "embedded", "--build-type", "release", "--git-sha", "a"]
+
+    status = bench_collect.main([*labels, "--out", str(tmp_path / "out"), str(output)], host_load=0)
+
+    assert (status, capsys.readouterr().out.splitlines()[-1]) == (
+        0,
+        "| ingest10000Products | android | embedded | 187.70 |",
+    )
+
+
+def test_table_of_peak_memory_alone_has_no_timings_table():
+    peak = {"workload": "ingest10000Products", "platform": "android", "storage": "embedded"}
+
+    assert bench_collect.table([peak | {"core": "rust", "peak_bytes": 52_500_000}]) == (
+        "| workload | platform | storage | rust (peak MB) |\n"
+        "| --- | --- | --- | --- |\n"
+        "| ingest10000Products | android | embedded | 52.50 |\n"
+    )
+
+
+def test_a_peak_memory_run_after_a_timing_run_adds_its_column_to_results_csv(tmp_path):
+    out = collect_main(tmp_path, "embedded")
+    memory = tmp_path / "memory"
+    memory.mkdir()
+    peak = {"name": "ingest10000Products", "peakBytes": 187_695_104}
+    report = memory / "bench.benchmark.PeakMemoryBenchmark-memoryData.json"
+    report.write_text(json.dumps(androidx_report(benchmark=peak)))
+    labels = ["--core", "kmp", "--storage", "embedded", "--build-type", "release", "--git-sha", "a"]
+
+    status = bench_collect.main([*labels, "--out", str(out), str(memory)], host_load=0.5)
+
+    with (out / "results.csv").open() as export:
+        rows = list(csv.DictReader(export))
+    assert (status, [(row["median_ns"], row["peak_bytes"]) for row in rows]) == (
+        0,
+        [("300", ""), ("", "187695104")],
+    )

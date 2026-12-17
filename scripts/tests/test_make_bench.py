@@ -27,7 +27,31 @@ def test_every_storage_runs_the_benchmarks_on_that_variant_and_labels_its_rows_w
 
     runs = re.findall(r"connectedReleaseAndroidTest .*?storage=(\w+)", commands)
     labels = re.findall(r"bench_collect\.py .*?--storage (\w+)", commands)
-    assert (runs, labels) == (["embedded", "batched", "chatty"], ["embedded", "batched", "chatty"])
+    each_twice = ["embedded", "embedded", "batched", "batched", "chatty", "chatty"]
+    assert (runs, labels) == (each_twice, each_twice)
+
+
+PEAK_MEMORY = "bench.benchmark.PeakMemoryBenchmark"
+
+
+def test_peak_memory_runs_alone_in_its_own_process_after_each_storage_variants_benchmarks():
+    commands = bench_commands("PLATFORM=android", "CORE=kmp", "STORAGE=all")
+
+    runs = re.findall(r"connectedReleaseAndroidTest .*?storage=(\w+) (\S+)", commands)
+    alone = f"-Pandroid.testInstrumentationRunnerArguments.class={PEAK_MEMORY}"
+    assert [(storage, classes == alone) for storage, classes in runs] == [
+        ("embedded", False), ("embedded", True), ("batched", False), ("batched", True),
+        ("chatty", False), ("chatty", True),
+    ]  # fmt: skip
+    assert f"notClass={PEAK_MEMORY}" in runs[0][1]
+
+
+def test_the_run_before_peak_memory_writes_the_page_it_ingests_and_leaves_it_installed():
+    commands = bench_commands("PLATFORM=android", "CORE=kmp", "STORAGE=batched")
+
+    [timings, _] = re.findall(r"connectedReleaseAndroidTest (.*)", commands)
+    assert "bench.benchmark.IngestPageFile" in timings
+    assert "-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true" in timings
 
 
 @pytest.mark.parametrize("target", ["bench", "test-android-device"])
@@ -163,8 +187,8 @@ def test_android_on_every_core_runs_kmp_rust_then_lua_into_one_results_directory
 
     runs = re.findall(r"connectedReleaseAndroidTest .*?core=(\w+)", commands)
     collected = re.findall(r"bench_collect\.py --core (\w+) .*?--out (\S+)", commands)
-    assert runs == ["kmp", "rust", "lua"]
-    assert [core for core, _ in collected] == ["kmp", "rust", "lua"]
+    assert runs == ["kmp", "kmp", "rust", "rust", "lua", "lua"]
+    assert [core for core, _ in collected] == ["kmp", "kmp", "rust", "rust", "lua", "lua"]
     assert len({out for _, out in collected}) == 1
 
 
@@ -199,7 +223,7 @@ def bench_with_fake_tools(tmp_path, *variables):
 
 @pytest.mark.parametrize(
     ("suite", "runs"),
-    [("SUITE=all", 3), ("SUITE=core", 3), ("SUITE=boundary", 1), ("SUITE=app", 1)],
+    [("SUITE=all", 6), ("SUITE=core", 6), ("SUITE=boundary", 1), ("SUITE=app", 1)],
 )
 def test_android_on_the_lua_core_runs_and_labels_every_run_with_it(suite, runs, tmp_path):
     commands = bench_with_fake_tools(tmp_path, "PLATFORM=android", "CORE=lua", suite, "STORAGE=all")
@@ -214,7 +238,7 @@ def test_both_platforms_run_on_the_lua_core(tmp_path):
 
     android = re.findall(r"gradle .*?AndroidTest .*?\.core=(\w+)", commands)
     ios = re.findall(r"xcodebuild core=(\w*) test ", commands)
-    assert (android, ios) == (["lua"], ["lua"])
+    assert (android, ios) == (["lua", "lua"], ["lua"])
 
 
 @pytest.mark.parametrize("suite", ["SUITE=all", "SUITE=app"])
