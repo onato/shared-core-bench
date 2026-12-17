@@ -187,10 +187,12 @@ def test_the_command_line_prints_the_model_and_exits_zero(tmp_path, capsys):
 
 
 FAKE_DEVICE = """
-import json, sys
+import json, sys, time
 path, rest = sys.argv[1], sys.argv[4:]
 command = rest[1:] if rest[0] == "shell" else []
 state = json.load(open(path))
+if " ".join(rest) == state["hangs_on"]:
+    time.sleep(2)
 state["log"].append(" ".join(sys.argv[2:]))
 settled = state["polls"] >= state["settles_after"]
 if command == ["getprop", "sys.boot_completed"]:
@@ -211,10 +213,12 @@ json.dump(state, open(path, "w"))
 """
 
 
-def fake_device(tmp_path, settles_after=0, dialogs="1", after_reboot="1", settles_after_reboot=0):
+def fake_device(
+    tmp_path, settles_after=0, dialogs="1", after_reboot="1", settles_after_reboot=0, hangs_on=""
+):
     """An adb whose device settles after `settles_after` boot polls and keeps its state in a file;
     a reboot sets the dialogs setting to `after_reboot`, and the polls to settle again to
-    `settles_after_reboot`."""
+    `settles_after_reboot`. A command matching `hangs_on` sleeps 2 s first."""
     state = tmp_path / "device.json"
     state.write_text(
         json.dumps(
@@ -225,6 +229,7 @@ def fake_device(tmp_path, settles_after=0, dialogs="1", after_reboot="1", settle
                 "dialogs": dialogs,
                 "after_reboot": after_reboot,
                 "settles_after_reboot": settles_after_reboot,
+                "hangs_on": hangs_on,
             }
         )
     )
@@ -304,10 +309,8 @@ def test_prepare_puts_the_setting_again_without_a_second_reboot_when_the_reboot_
 
 
 def test_the_command_line_prepares_the_device_with_prepare(tmp_path, capsys):
-    adb = adb_script(
-        tmp_path,
-        'case "$*" in *sys.boot_completed|*hide_error_dialogs) echo 1 ;; *) echo Pixel 9 ;; esac',
-    )
+    fake, state = fake_device(tmp_path, dialogs="null")
+    adb = adb_script(tmp_path, f'exec "{fake[0]}" -c \'{fake[2]}\' "{state}" "$@"')
 
     code = main(["--serial", SERIAL, "--adb", str(adb), "--prepare", "--wait", "30"])
 
@@ -328,7 +331,7 @@ def test_prepare_polls_again_when_adb_hangs_during_the_boot(tmp_path):
         SERIAL, adb=hangs_once, clock=lambda: 0.0, sleep=lambda _: None, wait=600.0, limit=0.5
     )
 
-    assert result.passed
+    assert result == Result(passed=True, message="emulator-5554 answered in 0.0 s: Pixel 9")
 
 
 def test_prepare_fails_naming_the_wait_when_the_emulator_does_not_settle_after_the_reboot(
@@ -339,7 +342,7 @@ def test_prepare_fails_naming_the_wait_when_the_emulator_does_not_settle_after_t
     result = prepare(
         SERIAL,
         adb=adb,
-        clock=clock_reading(0.0, 601.0),
+        clock=clock_reading(0.0, 0.0, 601.0),
         sleep=lambda _: None,
         wait=600.0,
         limit=5.0,
@@ -349,4 +352,40 @@ def test_prepare_fails_naming_the_wait_when_the_emulator_does_not_settle_after_t
         passed=False,
         message="emulator-5554 didn't finish booting with its shared storage listed within "
         "600 s. Lease another emulator: android/README.md → Running the benchmarks.",
+    )
+
+
+def test_prepare_goes_on_when_the_emulator_stays_connected_through_the_reboot(tmp_path):
+    adb, _ = fake_device(tmp_path, dialogs="null", hangs_on="wait-for-disconnect")
+
+    result = prepare(SERIAL, adb=adb, clock=lambda: 0.0, sleep=lambda _: None, wait=1.0, limit=5.0)
+
+    assert result == Result(passed=True, message="emulator-5554 answered in 0.0 s: Pixel 9")
+
+
+def test_prepare_fails_naming_the_wait_when_the_dialogs_setting_does_not_answer(tmp_path):
+    adb, _ = fake_device(tmp_path, hangs_on="shell settings get global hide_error_dialogs")
+
+    result = prepare(
+        SERIAL, adb=adb, clock=lambda: 0.0, sleep=lambda _: None, wait=600.0, limit=0.5
+    )
+
+    assert result == Result(
+        passed=False,
+        message="emulator-5554 didn't finish booting with its shared storage listed within "
+        "600 s. Lease another emulator: android/README.md → Running the benchmarks.",
+    )
+
+
+def test_prepare_leaves_a_physical_devices_dialogs_setting_alone(tmp_path):
+    adb, state = fake_device(tmp_path, dialogs="null")
+
+    result = prepare(
+        "4A111FDAP000", adb=adb, clock=lambda: 0.0, sleep=lambda _: None, wait=600.0, limit=5.0
+    )
+
+    commands = [line.split(" ", 2)[2] for line in json.loads(state.read_text())["log"]]
+    assert (result, [c for c in commands if "hide_error_dialogs" in c or c == "reboot"]) == (
+        Result(passed=True, message="4A111FDAP000 answered in 0.0 s: Pixel 9"),
+        [],
     )

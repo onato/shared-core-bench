@@ -6,6 +6,7 @@ puts the setting once storage is up (one put before that didn't survive a reboot
 the system reads it at boot, and puts it again if the reboot lost it (#810, #812)."""
 
 import argparse
+import contextlib
 import subprocess
 import sys
 import time
@@ -13,6 +14,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 POLL = 5.0
+# How long a reboot gets to drop the old boot, which still answers sys.boot_completed with 1.
+REBOOT_GRACE = 30.0
 ADVICE = "Lease another emulator: android/README.md → Running the benchmarks."
 
 
@@ -80,17 +83,27 @@ def prepare(
     )
     if not settle(serial, adb, clock, sleep, deadline, limit):
         return unsettled
-    if serial.startswith("emulator-") and not hides_dialogs(serial, adb, limit):
-        hide_dialogs(serial, adb, limit)
-        subprocess.run([*adb, "-s", serial, "reboot"], capture_output=True, timeout=limit)
-        subprocess.run(
-            [*adb, "-s", serial, "wait-for-disconnect"], capture_output=True, timeout=wait
-        )
-        if not settle(serial, adb, clock, sleep, deadline, limit):
+    if serial.startswith("emulator-"):
+        try:
+            if not hides_dialogs(serial, adb, limit):
+                hide_dialogs(serial, adb, limit)
+                reboot(serial, adb, limit, grace=min(REBOOT_GRACE, max(deadline - clock(), 0)))
+                if not settle(serial, adb, clock, sleep, deadline, limit):
+                    return unsettled
+                if not hides_dialogs(serial, adb, limit):
+                    hide_dialogs(serial, adb, limit)
+        except subprocess.TimeoutExpired:
             return unsettled
-        if not hides_dialogs(serial, adb, limit):
-            hide_dialogs(serial, adb, limit)
     return check(serial, adb, clock, limit)
+
+
+def reboot(serial: str, adb: list[str], limit: float, grace: float) -> None:
+    subprocess.run([*adb, "-s", serial, "reboot"], capture_output=True, timeout=limit)
+    # An emulator's transport may only go offline, never away; settle's polls wait that out.
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        subprocess.run(
+            [*adb, "-s", serial, "wait-for-disconnect"], capture_output=True, timeout=grace
+        )
 
 
 def settle(
