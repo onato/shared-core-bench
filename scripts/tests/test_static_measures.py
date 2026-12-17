@@ -52,6 +52,14 @@ def test_the_doc_comment_right_above_an_end_marker_is_not_counted(tmp_path):
     assert [row["value"] for row in glue_lines(tmp_path, listing)] == [2]
 
 
+def test_only_the_comment_right_above_an_end_marker_is_dropped(tmp_path):
+    above = "/**\n * A.\n */\nclass A\n/* plain */\n"
+    (tmp_path / "adapter.kt").write_text(f"{above}class Shared(\n)\n")
+    listing = [Glue("android", "kmp", "adapter", "adapter.kt", until="class Shared(")]
+
+    assert [row["value"] for row in glue_lines(tmp_path, listing)] == [4]
+
+
 def test_an_end_marker_the_file_doesnt_hold_fails_and_is_named(tmp_path):
     (tmp_path / "adapter.kt").write_text("class A\n")
     listing = [Glue("android", "kmp", "adapter", "adapter.kt", until="class Shared(")]

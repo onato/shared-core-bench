@@ -74,9 +74,11 @@ GLUE = [
 
 
 def _before_doc_comment(lines: list[str]) -> list[str]:
-    """Drops the doc comment that ends the lines, which belongs to the code after them."""
-    if lines and lines[-1].strip() == "*/":
-        return lines[: max(i for i, line in enumerate(lines) if line.startswith("/**"))]
+    """Drops the comment that ends the lines, which belongs to the code after them."""
+    if lines and lines[-1].strip().endswith("*/"):
+        return lines[
+            : next(i for i in reversed(range(len(lines))) if lines[i].lstrip().startswith("/*"))
+        ]
     return lines
 
 
