@@ -76,3 +76,21 @@ def device_run_without_a_report(tmp_path, reports):
         capture_output=True,
         text=True,
     )
+
+
+def test_android_ready_prepares_the_leased_device():
+    assert commands("android-ready", "ANDROID_SERIAL=emulator-5554").splitlines()[-1] == (
+        "uv run python scripts/device_check.py --serial emulator-5554 --adb adb --prepare"
+    )
+
+
+def test_android_ready_refuses_without_a_serial():
+    run = subprocess.run(
+        ["make", "--no-print-directory", "android-ready", "ANDROID_SERIAL="],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+
+    assert run.returncode == 2
+    assert "android-ready: set ANDROID_SERIAL to a simpool lease" in run.stderr
