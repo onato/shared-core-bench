@@ -44,6 +44,14 @@ def test_a_listed_file_with_an_end_marker_counts_only_the_lines_before_it(tmp_pa
     assert [row["value"] for row in glue_lines(tmp_path, listing)] == [3]
 
 
+def test_the_doc_comment_right_above_an_end_marker_is_not_counted(tmp_path):
+    kdoc = "/**\n * Opens the chosen core.\n */\n"
+    (tmp_path / "adapter.kt").write_text(f"class A\n\n{kdoc}class Shared(\n)\n")
+    listing = [Glue("android", "kmp", "adapter", "adapter.kt", until="class Shared(")]
+
+    assert [row["value"] for row in glue_lines(tmp_path, listing)] == [2]
+
+
 def test_an_end_marker_the_file_doesnt_hold_fails_and_is_named(tmp_path):
     (tmp_path / "adapter.kt").write_text("class A\n")
     listing = [Glue("android", "kmp", "adapter", "adapter.kt", until="class Shared(")]

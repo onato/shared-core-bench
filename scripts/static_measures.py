@@ -23,8 +23,9 @@ ANDROID_RUST = "android/rust/src/main/kotlin/bench/rust"
 LUA_BRIDGE = "core-lua/bridge"
 
 # The files behind the glue tables in docs/checkpoints/M6.md (iOS) and M7.md (Android). `until`
-# stops a file's count at that line: AndroidCores opens whichever core is chosen, so it is no
-# core's glue. iOS builds its frameworks in Makefile and project.yml recipes: no build rows.
+# stops a file's count at that line and its doc comment: AndroidCores opens whichever core is
+# chosen, so it is no core's glue. iOS builds its frameworks in Makefile and project.yml recipes,
+# so it has no build rows.
 GLUE = [
     Glue("ios", "kmp", "adapter", f"{IOS_CORE}/KmpSharedCore.swift"),
     Glue("ios", "kmp", "workloads", f"{IOS_CORE}/KmpBoundaryWorkload.swift"),
@@ -72,6 +73,13 @@ GLUE = [
 ]
 
 
+def _before_doc_comment(lines: list[str]) -> list[str]:
+    """Drops the doc comment that ends the lines, which belongs to the code after them."""
+    if lines and lines[-1].strip() == "*/":
+        return lines[: max(i for i, line in enumerate(lines) if line.startswith("/**"))]
+    return lines
+
+
 def glue_lines(root: Path, listing: list[Glue]) -> list[dict]:
     totals: dict[tuple[str, str, str], int] = {}
     for glue in listing:
@@ -83,7 +91,7 @@ def glue_lines(root: Path, listing: list[Glue]) -> list[dict]:
         if glue.until:
             if glue.until not in lines:
                 raise SystemExit(f"static_measures: {glue.path} has no line `{glue.until}`")
-            lines = lines[: lines.index(glue.until)]
+            lines = _before_doc_comment(lines[: lines.index(glue.until)])
         totals[key] = totals.get(key, 0) + len(lines)
     return [
         {"platform": platform, "core": core, "measure": "glue_lines", "part": part, "value": value}
