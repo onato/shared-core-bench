@@ -149,7 +149,8 @@ def main(argv: list[str], run: Runner, clock: Clock) -> None:
 
 
 if __name__ == "__main__":
-    # cargo's cache is target/, which a clean build deletes; RUSTC_WRAPPER is dropped so no
-    # sccache can serve the compiled crates instead.
-    env = {name: value for name, value in os.environ.items() if name != "RUSTC_WRAPPER"}
+    # cargo's cache is target/, which a clean build deletes. An empty RUSTC_WRAPPER overrides a
+    # wrapper set in any cargo config, so no sccache can serve the compiled crates instead.
+    env = {name: value for name, value in os.environ.items() if name != "CARGO_BUILD_RUSTC_WRAPPER"}
+    env["RUSTC_WRAPPER"] = ""
     main(sys.argv[1:], lambda command: subprocess.run(command, env=env).returncode, time.monotonic)
