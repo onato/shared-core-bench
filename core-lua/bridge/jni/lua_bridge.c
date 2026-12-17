@@ -75,23 +75,22 @@ jobject new_object(JNIEnv *env, const char *type, const char *constructor, ...) 
     return object;
 }
 
-/* Decoded by Java: NewStringUTF takes modified UTF-8, which has no 4-byte form for an emoji. */
 jstring text_field(JNIEnv *env, lua_State *state, int table, const char *field) {
     if (lua_getfield(state, table, field) == LUA_TNIL) {
         return NULL;
     }
-    size_t length;
-    const char *utf8 = lua_tolstring(state, -1, &length);
-    jbyteArray bytes = (*env)->NewByteArray(env, (jsize)length);
-    (*env)->SetByteArrayRegion(env, bytes, 0, (jsize)length, (const jbyte *)utf8);
-    return new_object(env, "java/lang/String", "([BLjava/lang/String;)V", bytes, (*env)->NewStringUTF(env, "UTF-8"));
+    return text_element(env, state, -1);
+}
+
+jobject static_field(JNIEnv *env, lua_State *state, const char *type, const char *name) {
+    jclass class = (*env)->FindClass(env, type);
+    const char *signature = lua_pushfstring(state, "L%s;", type);
+    return (*env)->GetStaticObjectField(env, class, (*env)->GetStaticFieldID(env, class, name, signature));
 }
 
 /* The one instance of a Kotlin `data object`. */
 static jobject data_object(JNIEnv *env, lua_State *state, const char *type) {
-    jclass class = (*env)->FindClass(env, type);
-    const char *signature = lua_pushfstring(state, "L%s;", type);
-    return (*env)->GetStaticObjectField(env, class, (*env)->GetStaticFieldID(env, class, "INSTANCE", signature));
+    return static_field(env, state, type, "INSTANCE");
 }
 
 static jobject ingest_result(JNIEnv *env, lua_State *state) {
@@ -151,7 +150,7 @@ static jobject page_result(JNIEnv *env, lua_State *state) {
                       list(env, state, summary), next_cursor);
 }
 
-/* `text_field` for an element of an array, at `index`, as `list` reads it. */
+/* The text at `index`, decoded by Java: NewStringUTF takes modified UTF-8, which has no 4-byte form for an emoji. */
 jobject text_element(JNIEnv *env, lua_State *state, int index) {
     size_t length;
     const char *utf8 = lua_tolstring(state, index, &length);
@@ -164,10 +163,7 @@ jobject text_element(JNIEnv *env, lua_State *state, int index) {
 static jobject enum_field(JNIEnv *env, lua_State *state, const char *field, const char *type,
                           const char *const names[], const char *const constants[]) {
     lua_getfield(state, 2, field);
-    const char *constant = constants[luaL_checkoption(state, -1, NULL, names)];
-    jclass class = (*env)->FindClass(env, type);
-    const char *signature = lua_pushfstring(state, "L%s;", type);
-    return (*env)->GetStaticObjectField(env, class, (*env)->GetStaticFieldID(env, class, constant, signature));
+    return static_field(env, state, type, constants[luaL_checkoption(state, -1, NULL, names)]);
 }
 
 static jobject rating_bucket(JNIEnv *env, lua_State *state) {
@@ -243,9 +239,7 @@ JNIEXPORT jobject JNICALL Java_bench_lua_LuaBridge_ingest(JNIEnv *env, jobject b
     lua_State *state = push_method(address, "ingest");
     lua_pushinteger(state, request_id);
     lua_pushinteger(state, status);
-    jbyte *bytes = (*env)->GetByteArrayElements(env, body, NULL);
-    lua_pushlstring(state, (const char *)bytes, (size_t)(*env)->GetArrayLength(env, body));
-    (*env)->ReleaseByteArrayElements(env, body, bytes, JNI_ABORT);
+    push_bytes(env, state, body);
     lua_call(state, 4, 1);
     jobject result = ingest_result(env, state);
     lua_settop(state, 1);
