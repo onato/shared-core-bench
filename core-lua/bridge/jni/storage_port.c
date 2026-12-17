@@ -50,13 +50,17 @@ static jobject call_port(JNIEnv *env, lua_State *state, const char *method, cons
     return result;
 }
 
-/* Leaves nil and `message`, encoded by Java: GetStringUTFChars gives modified UTF-8, where an emoji is two
-   surrogates of 3 bytes each. */
-static int failed(JNIEnv *env, lua_State *state, jstring message) {
-    jmethodID encode = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, message), "getBytes",
+/* Encoded by Java: GetStringUTFChars gives modified UTF-8, where an emoji is two surrogates of 3 bytes each. */
+static void push_text(JNIEnv *env, lua_State *state, jobject text) {
+    jmethodID encode = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, text), "getBytes",
                                            "(Ljava/lang/String;)[B");
+    push_bytes(env, state, (*env)->CallObjectMethod(env, text, encode, (*env)->NewStringUTF(env, "UTF-8")));
+}
+
+/* Leaves nil and `message`. */
+static int failed(JNIEnv *env, lua_State *state, jstring message) {
     lua_pushnil(state);
-    push_bytes(env, state, (*env)->CallObjectMethod(env, message, encode, (*env)->NewStringUTF(env, "UTF-8")));
+    push_text(env, state, message);
     return 2;
 }
 
@@ -155,12 +159,6 @@ static int answered(JNIEnv *env, lua_State *state, jobject result, void (*push)(
     push(env, state, (*env)->CallObjectMethod(env, result, value));
     (*env)->PopLocalFrame(env, NULL);
     return 1;
-}
-
-static void push_text(JNIEnv *env, lua_State *state, jobject text) {
-    jmethodID encode = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, text), "getBytes",
-                                           "(Ljava/lang/String;)[B");
-    push_bytes(env, state, (*env)->CallObjectMethod(env, text, encode, (*env)->NewStringUTF(env, "UTF-8")));
 }
 
 /* Pushes the array of what `push` makes of each element. Each turn frees its JNI local references. */
@@ -263,10 +261,7 @@ static jobject sort_of(JNIEnv *env, lua_State *state) {
     static const char *const NAMES[] = {"id", "price-asc", "price-desc", "rating-desc", NULL};
     static const char *const CONSTANTS[] = {"Id", "PriceAsc", "PriceDesc", "RatingDesc"};
     lua_getfield(state, 1, "sort");
-    const char *constant = CONSTANTS[luaL_checkoption(state, -1, NULL, NAMES)];
-    jclass class = (*env)->FindClass(env, "bench/core/Sort");
-    return (*env)->GetStaticObjectField(env, class,
-                                        (*env)->GetStaticFieldID(env, class, constant, "Lbench/core/Sort;"));
+    return static_field(env, state, "bench/core/Sort", CONSTANTS[luaL_checkoption(state, -1, NULL, NAMES)]);
 }
 
 static int query(lua_State *state) {
