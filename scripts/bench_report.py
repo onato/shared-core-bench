@@ -75,9 +75,10 @@ def _delegated_key(row: dict) -> tuple[str, ...]:
 
 
 def _port_lines(ports: list[dict]) -> str:
+    latest = {(row["platform"], row["core"]): row["value"] for row in ports}
     by_platform = {}
-    for row in sorted(ports, key=lambda row: (row["platform"], row["core"])):
-        by_platform.setdefault(row["platform"], []).append(f"{row['core']} {row['value']} lines")
+    for (platform, core), value in sorted(latest.items()):
+        by_platform.setdefault(platform, []).append(f"{core} {value} lines")
     return "".join(
         f'<p class="port">Port code on {escape(platform)}: {escape(", ".join(counts))}</p>'
         for platform, counts in by_platform.items()

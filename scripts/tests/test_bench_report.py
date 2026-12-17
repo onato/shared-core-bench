@@ -347,3 +347,15 @@ def test_each_delegated_row_names_its_device_and_is_set_against_that_devices_emb
         ("Google Pixel 9, Android API 36, release", "+2.00 ms (+20%)"),
         ("Google sdk_gphone64_arm64, Android API 36, release, emulator", "+10.00 ms (+50%)"),
     ]
+
+
+def test_the_port_line_gives_each_core_once_taking_the_last_count_read():
+    rows = [
+        timing("kmp", 1, 1),
+        glue("android", "rust", "storage port", "130"),
+        glue("android", "rust", "storage port", "132"),
+    ]
+
+    section = ET.fromstring(report(rows)).find(".//section[@class='delegated']")
+
+    assert section.findtext("p[@class='port']") == "Port code on android: rust 132 lines"
