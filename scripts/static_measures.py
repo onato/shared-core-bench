@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -140,6 +141,39 @@ def library_sizes(apk: Path, strip: Path, host: Host) -> list[dict]:
     return rows
 
 
+# The frameworks each core adds to the iOS app. Rust's and Lua's static libraries are linked into
+# frameworks of their own, so each one's size is what that core adds, SQLite included; KMP's links
+# against the OS's SQLite.
+IOS_FRAMEWORKS = {"SharedCore": "kmp", "SharedCoreRust": "rust", "SharedCoreLua": "lua"}
+
+
+def framework_sizes(app: Path, lipo: Path, strip: Path, host: Host) -> list[dict]:
+    """Each core's framework in the Release app, per architecture, measured once stripped."""
+    built = {"host_model": host.model, "host_os": host.os, "build_config": "release"}
+    rows = []
+    with tempfile.TemporaryDirectory() as scratch:
+        for name, core in IOS_FRAMEWORKS.items():
+            binary = app / "Frameworks" / f"{name}.framework" / name
+            archs = subprocess.run(
+                [lipo, "-archs", binary], check=True, capture_output=True, text=True
+            ).stdout.split()
+            for arch in archs:
+                thin = Path(scratch, f"{name}-{arch}")
+                if len(archs) == 1:
+                    shutil.copyfile(binary, thin)
+                else:
+                    subprocess.run([lipo, binary, "-thin", arch, "-output", thin], check=True)
+                subprocess.run([strip, "-x", thin], check=True)
+                measured = {"part": f"{name}.framework", "abi": arch}
+                rows.append(
+                    {"platform": "ios", "core": core, "measure": "stripped_bytes"}
+                    | measured
+                    | {"value": thin.stat().st_size}
+                    | built
+                )
+    return rows
+
+
 def bytecode_size(aar: Path, d8: Path, min_api: int, host: Host) -> list[dict]:
     """core-kmp's own Android classes, dexed as a Release build would.
 
@@ -170,10 +204,15 @@ def main(argv: list[str]) -> None:
     parser.add_argument("--min-api", type=int, required=True, help="the app's minSdk")
     parser.add_argument("--host-model", required=True, help="the machine that built the APK")
     parser.add_argument("--host-os", required=True, help="its OS and version")
+    parser.add_argument("--ios-app", type=Path, help="the Release iOS app to size, on macOS")
+    parser.add_argument("--lipo", type=Path, help="Xcode's lipo")
+    parser.add_argument("--ios-strip", type=Path, help="Xcode's strip")
     args = parser.parse_args(argv)
     host = Host(args.host_model, args.host_os)
     measured = glue_lines(Path.cwd(), GLUE) + library_sizes(args.apk, args.strip, host)
     measured += bytecode_size(args.aar, args.d8, args.min_api, host)
+    if args.ios_app:
+        measured += framework_sizes(args.ios_app, args.lipo, args.ios_strip, host)
     rows = [row | {"git_sha": args.git_sha} for row in measured]
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / "static.csv").open("w", newline="") as out:

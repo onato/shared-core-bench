@@ -339,6 +339,10 @@ make bench-build                                   # clean and incremental build
   dexed with the build tools' `d8 --release` at the app's minSdk. They can't be read out of the APK, which
   isn't minified, and every core ships them, since `:rust` and `:lua` use core-kmp for the shared types. Its
   dependencies (kotlinx-serialization, SQLDelight's driver) aren't counted.
+  On macOS it also builds the Release iOS frameworks and the Release app for devices, unsigned, and measures
+  each core's framework in it per architecture, thinned with `lipo` and stripped with `strip -x`:
+  `SharedCore.framework` for KMP, `SharedCoreRust.framework` and `SharedCoreLua.framework` for Rust and Lua,
+  whose static libraries are linked into them. Rust's and Lua's carry their own SQLite; KMP's uses the OS's.
 - `make bench-build` runs `scripts/build_times.py`, which writes `build_times.csv` beside them: each core's
   library for the app built clean (its own output deleted, downloaded dependencies kept) and incremental (one
   source file changed, then restored), the median of three runs each. It runs on the benchmarks' quiet host.
