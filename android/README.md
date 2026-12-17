@@ -219,6 +219,10 @@ folder on `adb install -r` too, so a reinstalled build runs its own Lua files (#
 on Robolectric with `LuaBridge` left out of its sandbox: the JVM loads the library for one class loader only, and
 `LuaCoreTest` loads it in the same JVM.
 
+`JNI_OnLoad` in `bridge/jni/lua_bridge.c` looks up every class, method and static field in `lua_bridge.h`'s tables
+once. Its `FindClass` uses the loader of `LuaBridge`, which calls `loadLibrary`, so the `bench.lua` and `bench.core`
+types resolve there, and a misspelt name fails every test that loads the library.
+
 `LuaCore.openOnPort` runs the core on a Kotlin `bench.core.StoragePort`, through `bridge/jni/storage_port.c`. That
 file finds `LuaBlock`, `StoragePort`, `Stored`, `StorageError` and the `bench.core` types a port takes and returns
 (`ProductDetail`, `ProductSummary`, `CoreStats`, `Query`, `Sort`) by name and signature, so a change to one of them
