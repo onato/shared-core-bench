@@ -35,8 +35,9 @@ What to do:
    A change to a path `.github/CODEOWNERS` lists (the checks, what they read, `.claude/`, these
    instructions and the loop's config) also needs approval: keep it in a PR of its own and say in
    the body why it is needed.
-5. First run `git fetch origin && git diff HEAD...origin/main -- CODING_STANDARDS.md REVIEW.md`:
-   the review reads them as they are on `main`, so apply any rule that landed since step 1.
+5. First run `git fetch origin` and
+   `git diff HEAD...origin/main -- CLAUDE.md CODING_STANDARDS.md REVIEW.md SPEC.md`: the review
+   reads them as they are on `main`, so apply any rule that landed since step 1.
    Then push, and open the PR with the `pr` skill (body says `Closes #{issue}`). The loop arranges its
    merge: don't merge it yourself, and never push to `main`. When the PR touches an owned path or
    is over the size limit, request the review and post the `## Needs your approval` comment
