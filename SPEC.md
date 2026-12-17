@@ -311,7 +311,7 @@ make bench                                         # everything
 make bench PLATFORM=android CORE=rust STORAGE=chatty
 make bench SUITE=boundary                          # just the FFI micro-benchmarks
 make bench-report                                  # HTML report from saved results
-make bench-static                                  # measures that need no device: glue, library size
+make bench-static                                  # measures that need no device: glue, library and bytecode size
 make bench-build                                   # clean and incremental build time per core
 ```
 
@@ -334,7 +334,11 @@ make bench-build                                   # clean and incremental build
   It first builds the Android Release APK, then measures each core's native library in it per ABI, stripped
   with the NDK's `llvm-strip` since the APK packages them unstripped: `libshared_core.so` and JNA's
   `libjnidispatch.so` for Rust, `libshared_core_lua.so` for Lua. JNA ships ABIs the cores don't build for, and
-  `libsqliteJni.so`, the app's own SQLite, is no core's.
+  `libsqliteJni.so`, the app's own SQLite, is no core's. KMP adds bytecode rather than a library, so its one
+  row has part `bytecode`, measure `dex_bytes` and no ABI: core-kmp's own classes, out of its Android AAR,
+  dexed with the build tools' `d8 --release` at the app's minSdk. They can't be read out of the APK, which
+  isn't minified, and every core ships them, since `:rust` and `:lua` use core-kmp for the shared types. Its
+  dependencies (kotlinx-serialization, SQLDelight's driver) aren't counted.
 - `make bench-build` runs `scripts/build_times.py`, which writes `build_times.csv` beside them: each core's
   library for the app built clean (its own output deleted, downloaded dependencies kept) and incremental (one
   source file changed, then restored), the median of three runs each. It runs on the benchmarks' quiet host.
