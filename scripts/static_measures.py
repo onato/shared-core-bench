@@ -104,6 +104,11 @@ def glue_lines(root: Path, listing: list[Glue]) -> list[dict]:
     ]
 
 
+class Host(NamedTuple):
+    model: str
+    os: str
+
+
 # The native libraries each core adds to the Android app. Rust's bindings call it through JNA, which
 # brings its own library; libsqliteJni.so is the app's SQLite, which every core shares.
 ANDROID_LIBRARIES = {
@@ -113,8 +118,9 @@ ANDROID_LIBRARIES = {
 }
 
 
-def library_sizes(apk: Path, strip: Path) -> list[dict]:
+def library_sizes(apk: Path, strip: Path, host: Host) -> list[dict]:
     """Each core's native libraries in the APK, per ABI, measured once stripped."""
+    built = {"host_model": host.model, "host_os": host.os, "build_config": "release"}
     rows = []
     with zipfile.ZipFile(apk) as archive, tempfile.TemporaryDirectory() as scratch:
         for entry in archive.namelist():
@@ -124,13 +130,12 @@ def library_sizes(apk: Path, strip: Path) -> list[dict]:
             library = Path(archive.extract(entry, scratch))
             subprocess.run([strip, library], check=True)
             core = ANDROID_LIBRARIES[packaged.name]
+            measured = {"part": packaged.name, "abi": packaged.parent.name}
             rows.append(
                 {"platform": "android", "core": core, "measure": "stripped_bytes"}
-                | {
-                    "part": packaged.name,
-                    "abi": packaged.parent.name,
-                    "value": library.stat().st_size,
-                }
+                | measured
+                | {"value": library.stat().st_size}
+                | built
             )
     return rows
 
@@ -141,13 +146,17 @@ def main(argv: list[str]) -> None:
     parser.add_argument("--out", type=Path, required=True, help="the folder static.csv goes in")
     parser.add_argument("--apk", type=Path, required=True, help="the Release APK to size")
     parser.add_argument("--strip", type=Path, required=True, help="the NDK's llvm-strip")
+    parser.add_argument("--host-model", required=True, help="the machine that built the APK")
+    parser.add_argument("--host-os", required=True, help="its OS and version")
     args = parser.parse_args(argv)
-    measured = glue_lines(Path.cwd(), GLUE) + library_sizes(args.apk, args.strip)
+    host = Host(args.host_model, args.host_os)
+    measured = glue_lines(Path.cwd(), GLUE) + library_sizes(args.apk, args.strip, host)
     rows = [row | {"git_sha": args.git_sha} for row in measured]
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / "static.csv").open("w", newline="") as out:
-        # Glue rows have no ABI.
+        # Glue rows have no ABI and don't depend on the host.
         fields = ["platform", "core", "measure", "part", "abi", "value", "git_sha"]
+        fields += ["host_model", "host_os", "build_config"]
         writer = csv.DictWriter(out, fieldnames=fields, restval="")
         writer.writeheader()
         writer.writerows(rows)

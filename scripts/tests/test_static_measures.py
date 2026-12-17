@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 import static_measures
-from static_measures import Glue, glue_lines, library_sizes
+from static_measures import Glue, Host, glue_lines, library_sizes
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -97,9 +97,12 @@ def test_a_librarys_stripped_size_is_reported_per_abi(tmp_path):
         ("lua", "libshared_core_lua.so", "arm64-v8a", 9),
         ("rust", "libshared_core.so", "x86_64", 18),
     ]
-    assert library_sizes(apk, fake_strip(tmp_path)) == [
+    host = Host(model="Mac16,8", os="macOS 26.1")
+    built_on = {"host_model": "Mac16,8", "host_os": "macOS 26.1", "build_config": "release"}
+    assert library_sizes(apk, fake_strip(tmp_path), host) == [
         {"platform": "android", "core": core, "measure": "stripped_bytes", "part": part}
         | {"abi": abi, "value": value}
+        | built_on
         for core, part, abi, value in sized
     ]
 
@@ -145,8 +148,14 @@ def test_make_bench_static_writes_glue_and_library_sizes_into_the_results_csv(
     assert [(r["core"], r["part"], r["abi"], r["value"]) for r in sizes] == [
         ("lua", "libshared_core_lua.so", "x86_64", "3")
     ]
+    [size] = sizes
+    assert size["build_config"] == "release"
+    assert size["host_model"] != ""
+    assert size["host_os"] != ""
     glue = [r for r in rows if r["measure"] == "glue_lines"]
-    assert {r["abi"] for r in glue} == {""}
+    assert {(r["abi"], r["host_model"], r["host_os"], r["build_config"]) for r in glue} == {
+        ("", "", "", "")
+    }
     assert [(r["platform"], r["core"], r["measure"], r["part"]) for r in glue] == [
         ("ios", "kmp", "glue_lines", "adapter"),
         ("ios", "kmp", "glue_lines", "workloads"),
