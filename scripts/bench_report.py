@@ -25,6 +25,7 @@ DELEGATED_COLUMNS = (
     "median ms",
     "embedded ms",
     "overhead",
+    "device",
     "SQLite",
 )
 PORT = "storage port"
@@ -55,13 +56,9 @@ def report(rows: list[dict]) -> str:
 
 
 def _delegated(rows: list[dict], ports: list[dict]) -> str:
-    medians = {
-        (row["platform"], row["workload"], row["core"], row["storage"]): float(row["median_ns"])
-        / NS_PER_MS
-        for row in rows
-    }
+    medians = {_delegated_key(row): float(row["median_ns"]) / NS_PER_MS for row in rows}
     lines = "".join(
-        _delegated_line(key, median, medians.get((*key[:3], EMBEDDED)))
+        _delegated_line(key, median, medians.get((*key[:3], EMBEDDED, key[4])))
         for key, median in sorted(medians.items())
         if key[3] != EMBEDDED
     )
@@ -71,6 +68,10 @@ def _delegated(rows: list[dict], ports: list[dict]) -> str:
         f'<p class="expected">{EXPECTED}</p>{_port_lines(ports)}'
         f"<table><tr>{header}</tr>{lines}</table></section>"
     )
+
+
+def _delegated_key(row: dict) -> tuple[str, ...]:
+    return (row["platform"], row["workload"], row["core"], row["storage"], _where(row))
 
 
 def _port_lines(ports: list[dict]) -> str:
@@ -84,15 +85,16 @@ def _port_lines(ports: list[dict]) -> str:
 
 
 def _delegated_line(key: tuple[str, ...], median: float, embedded: float | None) -> str:
-    platform, _, core, storage = key
+    *labels, where = key
+    platform, _, core, storage = labels
     if embedded is None:
-        cells = [*key, f"{median:.2f}", "-", "no embedded row"]
+        cells = [*labels, f"{median:.2f}", "-", "no embedded row"]
     else:
-        cells = [*key, f"{median:.2f}", f"{embedded:.2f}", _overhead(storage, median, embedded)]
+        cells = [*labels, f"{median:.2f}", f"{embedded:.2f}", _overhead(storage, median, embedded)]
     note = SQLITE_DIFFERS if (platform, core) == ("android", "kmp") else ""
     return (
         f"<tr>{''.join(f'<td>{escape(cell)}</td>' for cell in cells)}"
-        f'<td class="sqlite">{note}</td></tr>'
+        f'<td class="where">{escape(where)}</td><td class="sqlite">{note}</td></tr>'
     )
 
 

@@ -281,6 +281,7 @@ def test_the_delegated_table_names_its_columns():
         "median ms",
         "embedded ms",
         "overhead",
+        "device",
         "SQLite",
     ]
 
@@ -326,3 +327,23 @@ def test_make_bench_report_reads_the_port_lines_from_bench_statics_csv(tmp_path)
 
     section = ET.fromstring(out.read_text()).find(".//section[@class='delegated']")
     assert section.findtext("p[@class='port']") == "Port code on android: rust 132 lines"
+
+
+def test_each_delegated_row_names_its_device_and_is_set_against_that_devices_embedded_row():
+    emulator = PIXEL | {"device": "Google sdk_gphone64_arm64", "emulator": "True"}
+    ingest = "ingest100Products"
+    rows = [
+        timing("rust", 10, 10, workload=ingest),
+        timing("rust", 12, 12, workload=ingest, where=PIXEL | {"storage": "batched"}),
+        timing("rust", 20, 20, workload=ingest, where=emulator),
+        timing("rust", 30, 30, workload=ingest, where=emulator | {"storage": "batched"}),
+    ]
+
+    assert sorted(
+        (tr.findtext("td[@class='where']"), tr.findall("td")[6].text)
+        for tr in delegated_rows(report(rows))
+        if tr.find("td") is not None
+    ) == [
+        ("Google Pixel 9, Android API 36, release", "+2.00 ms (+20%)"),
+        ("Google sdk_gphone64_arm64, Android API 36, release, emulator", "+10.00 ms (+50%)"),
+    ]
