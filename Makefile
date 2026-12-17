@@ -418,8 +418,15 @@ ifneq ($(BENCH_ON_IOS),)
 	$(foreach core,$(BENCH_IOS_CORES),$(if $(filter app,$(SUITE)),$(call BENCH_IOS,embedded,BenchUITests,$(core)),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_IOS,$(storage),BenchTests,$(core),$(IOS_BENCH_ONLY_$(storage)))$(if $(filter boundary,$(SUITE)),,$(call BENCH_IOS,$(storage),BenchTests,$(core),-only-testing:$(IOS_PEAK_MEMORY))))))
 endif
 
-bench-static: ## Write the measures that need no device, lines of glue per core and platform, to a CSV
-	uv run python scripts/static_measures.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS)
+RELEASE_APK := android/app/build/outputs/apk/release/app-release-unsigned.apk
+# The Release APK packages its native libraries unstripped. The NDK's macOS folder is named darwin-x86_64
+# though its tools are universal binaries.
+ANDROID_NDK ?= $(or $(ANDROID_NDK_HOME),$(lastword $(sort $(wildcard $(ANDROID_HOME)/ndk/*))))
+LLVM_STRIP = $(ANDROID_NDK)/toolchains/llvm/prebuilt/$(if $(IS_MACOS),darwin,linux)-x86_64/bin/llvm-strip
+
+bench-static: ## Write the measures that need no device, lines of glue and Android's stripped libraries, to a CSV
+	$(ANDROID_GRADLE) :app:assembleRelease
+	uv run python scripts/static_measures.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) --apk $(RELEASE_APK) --strip $(LLVM_STRIP)
 
 RESULTS := report/recorded
 REPORT := report/report.html

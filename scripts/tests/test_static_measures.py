@@ -3,11 +3,12 @@
 import csv
 import shlex
 import subprocess
+import zipfile
 from pathlib import Path
 
 import pytest
 import static_measures
-from static_measures import Glue, glue_lines
+from static_measures import Glue, glue_lines, library_sizes
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -69,23 +70,84 @@ def test_an_end_marker_the_file_doesnt_hold_fails_and_is_named(tmp_path):
         glue_lines(tmp_path, listing)
 
 
-def test_make_bench_static_writes_every_cores_glue_parts_into_the_results_csv(
+def fake_strip(folder: Path) -> Path:
+    """Strips like llvm-strip in place, dropping everything from the first `#` on."""
+    strip = folder / "strip"
+    strip.write_text(
+        "#!/usr/bin/env python3\nimport sys\nfrom pathlib import Path\n"
+        "library = Path(sys.argv[1])\nlibrary.write_bytes(library.read_bytes().split(b'#')[0])\n"
+    )
+    strip.chmod(0o755)
+    return strip
+
+
+def test_a_librarys_stripped_size_is_reported_per_abi(tmp_path):
+    apk = tmp_path / "app-release-unsigned.apk"
+    with zipfile.ZipFile(apk, "w") as archive:
+        archive.writestr("classes.dex", "dex")
+        archive.writestr("lib/arm64-v8a/libshared_core.so", "rust-arm64#symbols")
+        archive.writestr("lib/arm64-v8a/libjnidispatch.so", "jna#symbols")
+        archive.writestr("lib/arm64-v8a/libsqliteJni.so", "the app's own SQLite")
+        archive.writestr("lib/arm64-v8a/libshared_core_lua.so", "lua-arm64#symbols")
+        archive.writestr("lib/x86_64/libshared_core.so", "rust-x86_64-longer#symbols")
+
+    sized = [
+        ("rust", "libshared_core.so", "arm64-v8a", 10),
+        ("rust", "libjnidispatch.so", "arm64-v8a", 3),
+        ("lua", "libshared_core_lua.so", "arm64-v8a", 9),
+        ("rust", "libshared_core.so", "x86_64", 18),
+    ]
+    assert library_sizes(apk, fake_strip(tmp_path)) == [
+        {"platform": "android", "core": core, "measure": "stripped_bytes", "part": part}
+        | {"abi": abi, "value": value}
+        for core, part, abi, value in sized
+    ]
+
+
+def bench_static_recipe(results: Path) -> list[str]:
+    return subprocess.run(
+        ["make", "--no-print-directory", "-n", "bench-static", f"BENCH_RESULTS={results}"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout.splitlines()  # fmt: skip
+
+
+def test_make_bench_static_builds_the_release_apk_then_sizes_its_libraries(tmp_path):
+    build, command = bench_static_recipe(tmp_path)
+
+    assert build == "android/gradlew --project-dir android --console=plain :app:assembleRelease"
+    arguments = shlex.split(command)
+    apk = arguments[arguments.index("--apk") + 1]
+    assert apk == "android/app/build/outputs/apk/release/app-release-unsigned.apk"
+    assert arguments[arguments.index("--strip") + 1].endswith("/bin/llvm-strip")
+
+
+def test_make_bench_static_writes_glue_and_library_sizes_into_the_results_csv(
     tmp_path, monkeypatch
 ):
-    """Read with `make -n`, then run in this process so coverage sees the script."""
-    recipe = subprocess.run(
-        ["make", "--no-print-directory", "-n", "bench-static", f"BENCH_RESULTS={tmp_path}"],
-        cwd=ROOT, capture_output=True, text=True, check=True,
-    ).stdout  # fmt: skip
-    [command] = recipe.splitlines()
+    """Read with `make -n`, then run in this process so coverage sees the script.
+
+    The APK and llvm-strip are stand-ins: building the Release APK takes the NDK and minutes.
+    """
+    _, command = bench_static_recipe(tmp_path)
     script, *arguments = shlex.split(command.removeprefix("uv run python "))
     assert script == "scripts/static_measures.py"
+    apk = tmp_path / "app-release-unsigned.apk"
+    with zipfile.ZipFile(apk, "w") as archive:
+        archive.writestr("lib/x86_64/libshared_core_lua.so", "lua#symbols")
+    arguments[arguments.index("--apk") + 1] = str(apk)
+    arguments[arguments.index("--strip") + 1] = str(fake_strip(tmp_path))
     monkeypatch.chdir(ROOT)
     static_measures.main(arguments)
 
     with (tmp_path / "static.csv").open() as results:
         rows = list(csv.DictReader(results))
-    assert [(r["platform"], r["core"], r["measure"], r["part"]) for r in rows] == [
+    sizes = [r for r in rows if r["measure"] == "stripped_bytes"]
+    assert [(r["core"], r["part"], r["abi"], r["value"]) for r in sizes] == [
+        ("lua", "libshared_core_lua.so", "x86_64", "3")
+    ]
+    glue = [r for r in rows if r["measure"] == "glue_lines"]
+    assert {r["abi"] for r in glue} == {""}
+    assert [(r["platform"], r["core"], r["measure"], r["part"]) for r in glue] == [
         ("ios", "kmp", "glue_lines", "adapter"),
         ("ios", "kmp", "glue_lines", "workloads"),
         ("ios", "rust", "glue_lines", "adapter"),
@@ -109,7 +171,7 @@ def test_make_bench_static_writes_every_cores_glue_parts_into_the_results_csv(
         ("android", "lua", "glue_lines", "workloads"),
         ("android", "lua", "glue_lines", "build"),
     ]
-    assert all(int(r["value"]) > 0 for r in rows)
+    assert all(int(r["value"]) > 0 for r in glue)
     head = subprocess.run(
         ["git", "rev-parse", "--short", "HEAD"],
         cwd=ROOT,

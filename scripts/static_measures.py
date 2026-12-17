@@ -1,9 +1,12 @@
-"""Write the measures that need no device into one CSV: lines of glue, per core and platform."""
+"""Write the measures that need no device into one CSV: glue lines and binary size, per core."""
 
 import argparse
 import csv
+import subprocess
 import sys
-from pathlib import Path
+import tempfile
+import zipfile
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 
@@ -101,15 +104,51 @@ def glue_lines(root: Path, listing: list[Glue]) -> list[dict]:
     ]
 
 
+# The native libraries each core adds to the Android app. Rust's bindings call it through JNA, which
+# brings its own library; libsqliteJni.so is the app's SQLite, which every core shares.
+ANDROID_LIBRARIES = {
+    "libshared_core.so": "rust",
+    "libjnidispatch.so": "rust",
+    "libshared_core_lua.so": "lua",
+}
+
+
+def library_sizes(apk: Path, strip: Path) -> list[dict]:
+    """Each core's native libraries in the APK, per ABI, measured once stripped."""
+    rows = []
+    with zipfile.ZipFile(apk) as archive, tempfile.TemporaryDirectory() as scratch:
+        for entry in archive.namelist():
+            packaged = PurePosixPath(entry)
+            if packaged.parts[0] != "lib" or packaged.name not in ANDROID_LIBRARIES:
+                continue
+            library = Path(archive.extract(entry, scratch))
+            subprocess.run([strip, library], check=True)
+            core = ANDROID_LIBRARIES[packaged.name]
+            rows.append(
+                {"platform": "android", "core": core, "measure": "stripped_bytes"}
+                | {
+                    "part": packaged.name,
+                    "abi": packaged.parent.name,
+                    "value": library.stat().st_size,
+                }
+            )
+    return rows
+
+
 def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--git-sha", required=True, help="the commit the files were counted at")
     parser.add_argument("--out", type=Path, required=True, help="the folder static.csv goes in")
+    parser.add_argument("--apk", type=Path, required=True, help="the Release APK to size")
+    parser.add_argument("--strip", type=Path, required=True, help="the NDK's llvm-strip")
     args = parser.parse_args(argv)
-    rows = [row | {"git_sha": args.git_sha} for row in glue_lines(Path.cwd(), GLUE)]
+    measured = glue_lines(Path.cwd(), GLUE) + library_sizes(args.apk, args.strip)
+    rows = [row | {"git_sha": args.git_sha} for row in measured]
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / "static.csv").open("w", newline="") as out:
-        writer = csv.DictWriter(out, fieldnames=list(rows[0]))
+        # Glue rows have no ABI.
+        fields = ["platform", "core", "measure", "part", "abi", "value", "git_sha"]
+        writer = csv.DictWriter(out, fieldnames=fields, restval="")
         writer.writeheader()
         writer.writerows(rows)
 
