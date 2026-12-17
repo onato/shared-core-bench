@@ -148,6 +148,23 @@ def test_fails_naming_the_serial_when_the_dialogs_setting_outlasts_the_limit():
     )
 
 
+def test_fails_naming_the_serial_and_adbs_message_when_the_dialogs_setting_cannot_be_read():
+    adb = adb_that_runs(
+        "import sys\n"
+        "if sys.argv[-1] == 'hide_error_dialogs':\n"
+        '    sys.exit("cmd: Can\'t find service: settings")\n'
+        "print('Pixel 7')"
+    )
+
+    result = check(SERIAL, adb=adb, clock=clock_reading(0.0, 0.1, 0.2, 0.3), limit=5.0)
+
+    assert result == Result(
+        passed=False,
+        message="adb could not reach emulator-5554 (exit 1: cmd: Can't find service: settings). "
+        "Lease another emulator: android/README.md → Running the benchmarks.",
+    )
+
+
 def test_the_command_line_prints_the_failure_and_exits_non_zero(tmp_path, capsys):
     adb = adb_script(tmp_path, "echo 'error: no devices' >&2; exit 1")
 

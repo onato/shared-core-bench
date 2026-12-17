@@ -51,6 +51,8 @@ def check(serial: str, adb: list[str], clock: Callable[[], float], limit: float)
             setting = shell(serial, adb, left, "settings", "get", "global", "hide_error_dialogs")
         except subprocess.TimeoutExpired:
             return unreachable(serial, f"no hide_error_dialogs within {limit:g} s")
+        if setting.returncode != 0:
+            return unreachable(serial, f"exit {setting.returncode}: {setting.stderr.strip()}")
         if setting.stdout.strip() != "1":
             return shows_dialogs(serial)
     seconds = clock() - started
