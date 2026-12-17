@@ -310,6 +310,7 @@ make bench                                         # everything
 make bench PLATFORM=android CORE=rust STORAGE=chatty
 make bench SUITE=boundary                          # just the FFI micro-benchmarks
 make bench-report                                  # HTML report from saved results
+make bench-static                                  # measures that need no device: lines of glue
 ```
 
 - **iOS**: a `BenchTests` XCTest target run with `xcodebuild test` in the Release configuration on
@@ -324,6 +325,10 @@ make bench-report                                  # HTML report from saved resu
   schema (platform, device, OS, core, storage, suite, workload, N, median, p95, runs, git SHA), and
   prints a table grouped by workload with each core side by side, plus overhead over the embedded
   baseline for the delegated-storage rows.
+- `make bench-static` runs `scripts/static_measures.py`, which writes `static.csv` beside them, one row per
+  platform, core, measure and part. Its lines of glue come from the files the script lists by part (adapter,
+  storage port, core side, workloads, build), so the numbers can be rerun. iOS has no build rows: its
+  frameworks are built by recipes in the `Makefile` and `project.yml`, which it doesn't measure.
 
 ## Testing
 

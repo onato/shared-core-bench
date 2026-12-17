@@ -1,0 +1,118 @@
+"""Write the measures that need no device into one CSV: lines of glue, per core and platform."""
+
+import argparse
+import csv
+import sys
+from pathlib import Path
+from typing import NamedTuple
+
+
+class Glue(NamedTuple):
+    platform: str
+    core: str
+    part: str
+    path: str
+    until: str | None = None
+
+
+IOS_CORE = "ios/SharedCoreBench/Core"
+ANDROID_CORE = "android/app/src/main/kotlin/bench/android/core"
+ANDROID_BENCH = "android/benchmark/src/main/kotlin/bench/benchmark"
+ANDROID_LUA = "android/lua/src/main/kotlin/bench/lua"
+ANDROID_RUST = "android/rust/src/main/kotlin/bench/rust"
+LUA_BRIDGE = "core-lua/bridge"
+
+# The files behind the glue tables in docs/checkpoints/M6.md (iOS) and M7.md (Android). `until`
+# stops a file's count at that line and its doc comment: AndroidCores opens whichever core is
+# chosen, so it is no core's glue. iOS builds its frameworks in Makefile and project.yml recipes,
+# so it has no build rows.
+GLUE = [
+    Glue("ios", "kmp", "adapter", f"{IOS_CORE}/KmpSharedCore.swift"),
+    Glue("ios", "kmp", "workloads", f"{IOS_CORE}/KmpBoundaryWorkload.swift"),
+    Glue("ios", "kmp", "workloads", f"{IOS_CORE}/KmpDecodeWorkload.swift"),
+    Glue("ios", "rust", "adapter", f"{IOS_CORE}/RustSharedCore.swift"),
+    Glue("ios", "rust", "storage port", f"{IOS_CORE}/RustStoragePort.swift"),
+    Glue("ios", "rust", "core side", "core-rust/src/ffi.rs"),
+    Glue("ios", "rust", "workloads", f"{IOS_CORE}/RustBoundaryWorkload.swift"),
+    Glue("ios", "rust", "workloads", f"{IOS_CORE}/RustDecodeWorkload.swift"),
+    Glue("ios", "lua", "adapter", f"{IOS_CORE}/LuaSharedCore.swift"),
+    Glue("ios", "lua", "storage port", f"{IOS_CORE}/LuaStoragePort.swift"),
+    Glue("ios", "lua", "core side", f"{LUA_BRIDGE}/scb.c"),
+    Glue("ios", "lua", "core side", f"{LUA_BRIDGE}/scb.h"),
+    Glue("ios", "lua", "core side", f"{LUA_BRIDGE}/module.modulemap"),
+    Glue("ios", "lua", "core side", "ios/SharedCoreLua/LuaCore.swift"),
+    Glue("ios", "lua", "workloads", f"{IOS_CORE}/LuaBoundaryWorkload.swift"),
+    Glue("ios", "lua", "workloads", f"{IOS_CORE}/LuaDecodeWorkload.swift"),
+    Glue(
+        "android", "kmp", "adapter", f"{ANDROID_CORE}/KmpSharedCore.kt", until="class AndroidCores("
+    ),
+    Glue("android", "kmp", "workloads", f"{ANDROID_BENCH}/KmpBoundaryWorkload.kt"),
+    Glue("android", "rust", "adapter", f"{ANDROID_CORE}/RustSharedCore.kt"),
+    Glue("android", "rust", "storage port", f"{ANDROID_RUST}/RustStoragePort.kt"),
+    Glue("android", "rust", "core side", "core-rust/src/ffi.rs"),
+    Glue("android", "rust", "workloads", f"{ANDROID_BENCH}/RustBoundaryWorkload.kt"),
+    Glue("android", "rust", "build", "android/rust/build.gradle.kts"),
+    Glue("android", "lua", "adapter", f"{ANDROID_CORE}/LuaSharedCore.kt"),
+    Glue("android", "lua", "storage port", f"{LUA_BRIDGE}/jni/storage_port.c"),
+    Glue("android", "lua", "storage port", f"{ANDROID_LUA}/LuaBlock.kt"),
+    Glue("android", "lua", "core side", f"{LUA_BRIDGE}/jni/lua_bridge.c"),
+    Glue("android", "lua", "core side", f"{LUA_BRIDGE}/jni/lua_bridge.h"),
+    Glue("android", "lua", "core side", f"{LUA_BRIDGE}/scb.c"),
+    Glue("android", "lua", "core side", f"{LUA_BRIDGE}/scb.h"),
+    Glue("android", "lua", "core side", f"{ANDROID_LUA}/LuaBridge.kt"),
+    Glue("android", "lua", "core side", f"{ANDROID_LUA}/LuaCore.kt"),
+    Glue("android", "lua", "core side", f"{ANDROID_LUA}/LuaSources.kt"),
+    Glue("android", "lua", "core side", f"{ANDROID_LUA}/Query.kt"),
+    Glue("android", "lua", "core side", f"{ANDROID_LUA}/Results.kt"),
+    Glue("android", "lua", "workloads", f"{LUA_BRIDGE}/jni/boundary.c"),
+    Glue("android", "lua", "workloads", f"{LUA_BRIDGE}/jni/workloads.c"),
+    Glue("android", "lua", "workloads", f"{ANDROID_LUA}/LuaBoundary.kt"),
+    Glue("android", "lua", "workloads", f"{ANDROID_LUA}/LuaWorkloads.kt"),
+    Glue("android", "lua", "workloads", f"{ANDROID_BENCH}/LuaBoundaryWorkload.kt"),
+    Glue("android", "lua", "build", "android/lua/build.gradle.kts"),
+]
+
+
+def _before_doc_comment(lines: list[str]) -> list[str]:
+    """Drops the comment that ends the lines, which belongs to the code after them."""
+    if lines and lines[-1].strip().endswith("*/"):
+        return lines[
+            : next(i for i in reversed(range(len(lines))) if lines[i].lstrip().startswith("/*"))
+        ]
+    return lines
+
+
+def glue_lines(root: Path, listing: list[Glue]) -> list[dict]:
+    totals: dict[tuple[str, str, str], int] = {}
+    for glue in listing:
+        key = (glue.platform, glue.core, glue.part)
+        file = root / glue.path
+        if not file.exists():
+            raise SystemExit(f"static_measures: {glue.path} is listed but doesn't exist")
+        lines = file.read_text().splitlines()
+        if glue.until:
+            if glue.until not in lines:
+                raise SystemExit(f"static_measures: {glue.path} has no line `{glue.until}`")
+            lines = _before_doc_comment(lines[: lines.index(glue.until)])
+        totals[key] = totals.get(key, 0) + len(lines)
+    return [
+        {"platform": platform, "core": core, "measure": "glue_lines", "part": part, "value": value}
+        for (platform, core, part), value in totals.items()
+    ]
+
+
+def main(argv: list[str]) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--git-sha", required=True, help="the commit the files were counted at")
+    parser.add_argument("--out", type=Path, required=True, help="the folder static.csv goes in")
+    args = parser.parse_args(argv)
+    rows = [row | {"git_sha": args.git_sha} for row in glue_lines(Path.cwd(), GLUE)]
+    args.out.mkdir(parents=True, exist_ok=True)
+    with (args.out / "static.csv").open("w", newline="") as out:
+        writer = csv.DictWriter(out, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
