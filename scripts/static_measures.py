@@ -140,17 +140,40 @@ def library_sizes(apk: Path, strip: Path, host: Host) -> list[dict]:
     return rows
 
 
+def bytecode_size(aar: Path, d8: Path, min_api: int, host: Host) -> list[dict]:
+    """core-kmp's own Android classes, dexed as a Release build would.
+
+    The Release APK isn't minified and every core depends on core-kmp for the shared types, so its
+    classes can't be told apart inside the APK's dex files: they are dexed on their own instead.
+    """
+    with zipfile.ZipFile(aar) as archive, tempfile.TemporaryDirectory() as scratch:
+        classes = archive.extract("classes.jar", scratch)
+        dexed = Path(scratch, "dex")
+        dexed.mkdir()
+        release = ["--release", "--min-api", str(min_api)]
+        subprocess.run([d8, *release, "--output", dexed, classes], check=True)
+        value = sum(dex.stat().st_size for dex in dexed.glob("*.dex"))
+    return [
+        {"platform": "android", "core": "kmp", "measure": "dex_bytes", "part": "bytecode"}
+        | {"value": value, "host_model": host.model, "host_os": host.os, "build_config": "release"}
+    ]
+
+
 def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--git-sha", required=True, help="the commit the files were counted at")
     parser.add_argument("--out", type=Path, required=True, help="the folder static.csv goes in")
     parser.add_argument("--apk", type=Path, required=True, help="the Release APK to size")
     parser.add_argument("--strip", type=Path, required=True, help="the NDK's llvm-strip")
+    parser.add_argument("--aar", type=Path, required=True, help="core-kmp's Android library")
+    parser.add_argument("--d8", type=Path, required=True, help="the build tools' d8")
+    parser.add_argument("--min-api", type=int, required=True, help="the app's minSdk")
     parser.add_argument("--host-model", required=True, help="the machine that built the APK")
     parser.add_argument("--host-os", required=True, help="its OS and version")
     args = parser.parse_args(argv)
     host = Host(args.host_model, args.host_os)
     measured = glue_lines(Path.cwd(), GLUE) + library_sizes(args.apk, args.strip, host)
+    measured += bytecode_size(args.aar, args.d8, args.min_api, host)
     rows = [row | {"git_sha": args.git_sha} for row in measured]
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / "static.csv").open("w", newline="") as out:

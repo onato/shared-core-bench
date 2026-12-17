@@ -106,12 +106,17 @@ RELEASE_APK := android/app/build/outputs/apk/release/app-release-unsigned.apk
 ANDROID_NDK ?= $(or $(ANDROID_NDK_HOME),$(lastword $(sort $(wildcard $(ANDROID_HOME)/ndk/*))))
 LLVM_STRIP = $(ANDROID_NDK)/toolchains/llvm/prebuilt/$(if $(IS_MACOS),darwin,linux)-x86_64/bin/llvm-strip
 
+KMP_AAR := core-kmp/build/outputs/aar/core-kmp.aar
+D8 ?= $(or $(lastword $(sort $(wildcard $(ANDROID_HOME)/build-tools/*/d8))),d8)
+ANDROID_MIN_SDK := $(shell sed -n 's/^android-minSdk = "\(.*\)"/\1/p' android/gradle/libs.versions.toml)
+
 HOST_MODEL = $(shell $(if $(IS_MACOS),sysctl -n hw.model,cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null || uname -m))
 HOST_OS = $(if $(IS_MACOS),macOS $(shell sw_vers -productVersion),$(shell uname -sr))
 
-bench-static: ## Write the measures that need no device, lines of glue and Android's stripped libraries, to a CSV
+bench-static: ## Write the measures that need no device, lines of glue and Android's library and bytecode sizes, to a CSV
 	$(ANDROID_GRADLE) :app:assembleRelease
-	uv run python scripts/static_measures.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) --apk $(RELEASE_APK) --strip $(LLVM_STRIP) --host-model "$(HOST_MODEL)" --host-os "$(HOST_OS)"
+	$(GRADLE) bundleAndroidMainAar
+	uv run python scripts/static_measures.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) --apk $(RELEASE_APK) --strip $(LLVM_STRIP) --aar $(KMP_AAR) --d8 $(D8) --min-api $(ANDROID_MIN_SDK) --host-model "$(HOST_MODEL)" --host-os "$(HOST_OS)"
 
 bench-build: ## Time each core's clean and incremental build per platform, median of three, into a CSV
 	uv run python scripts/build_times.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) \

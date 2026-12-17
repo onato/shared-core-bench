@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 import static_measures
-from static_measures import Glue, Host, glue_lines, library_sizes
+from static_measures import Glue, Host, bytecode_size, glue_lines, library_sizes
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -107,6 +107,35 @@ def test_a_librarys_stripped_size_is_reported_per_abi(tmp_path):
     ]
 
 
+def fake_d8(folder: Path) -> Path:
+    """Dexes like d8, writing each `|`-separated piece of the jar to its own classesN.dex."""
+    d8 = folder / "d8"
+    d8.write_text(
+        "#!/usr/bin/env python3\nimport sys\nfrom pathlib import Path\n"
+        "out = Path(sys.argv[sys.argv.index('--output') + 1])\n"
+        "pieces = Path(sys.argv[-1]).read_bytes().split(b'|')\n"
+        "for n, piece in enumerate(pieces, 1):\n"
+        "    (out / f\"classes{n if n > 1 else ''}.dex\").write_bytes(piece)\n"
+    )
+    d8.chmod(0o755)
+    return d8
+
+
+def test_kmps_android_bytecode_is_reported_as_one_row_named_with_no_abi(tmp_path):
+    aar = tmp_path / "core-kmp.aar"
+    with zipfile.ZipFile(aar, "w") as archive:
+        archive.writestr("AndroidManifest.xml", "manifest")
+        archive.writestr("classes.jar", "first-dex|second")
+        archive.writestr("R.txt", "resources")
+
+    host = Host(model="Mac16,8", os="macOS 26.1")
+    assert bytecode_size(aar, fake_d8(tmp_path), min_api=26, host=host) == [
+        {"platform": "android", "core": "kmp", "measure": "dex_bytes", "part": "bytecode"}
+        | {"value": 15, "host_model": "Mac16,8", "host_os": "macOS 26.1"}
+        | {"build_config": "release"}
+    ]
+
+
 def bench_static_recipe(results: Path) -> list[str]:
     return subprocess.run(
         ["make", "--no-print-directory", "-n", "bench-static", f"BENCH_RESULTS={results}"],
@@ -114,14 +143,20 @@ def bench_static_recipe(results: Path) -> list[str]:
     ).stdout.splitlines()  # fmt: skip
 
 
-def test_make_bench_static_builds_the_release_apk_then_sizes_its_libraries(tmp_path):
-    build, command = bench_static_recipe(tmp_path)
+def test_make_bench_static_builds_the_release_apk_and_kmps_aar_then_sizes_them(tmp_path):
+    build, aar_build, command = bench_static_recipe(tmp_path)
 
     assert build == "android/gradlew --project-dir android --console=plain :app:assembleRelease"
+    assert (
+        aar_build == "core-kmp/gradlew --project-dir core-kmp --console=plain bundleAndroidMainAar"
+    )
     arguments = shlex.split(command)
     apk = arguments[arguments.index("--apk") + 1]
     assert apk == "android/app/build/outputs/apk/release/app-release-unsigned.apk"
     assert arguments[arguments.index("--strip") + 1].endswith("/bin/llvm-strip")
+    assert arguments[arguments.index("--aar") + 1] == "core-kmp/build/outputs/aar/core-kmp.aar"
+    assert arguments[arguments.index("--d8") + 1].endswith("d8")
+    assert arguments[arguments.index("--min-api") + 1] == "26"
 
 
 def test_make_bench_static_writes_glue_and_library_sizes_into_the_results_csv(
@@ -131,7 +166,7 @@ def test_make_bench_static_writes_glue_and_library_sizes_into_the_results_csv(
 
     The APK and llvm-strip are stand-ins: building the Release APK takes the NDK and minutes.
     """
-    _, command = bench_static_recipe(tmp_path)
+    *_, command = bench_static_recipe(tmp_path)
     script, *arguments = shlex.split(command.removeprefix("uv run python "))
     assert script == "scripts/static_measures.py"
     apk = tmp_path / "app-release-unsigned.apk"
@@ -139,19 +174,23 @@ def test_make_bench_static_writes_glue_and_library_sizes_into_the_results_csv(
         archive.writestr("lib/x86_64/libshared_core_lua.so", "lua#symbols")
     arguments[arguments.index("--apk") + 1] = str(apk)
     arguments[arguments.index("--strip") + 1] = str(fake_strip(tmp_path))
+    aar = tmp_path / "core-kmp.aar"
+    with zipfile.ZipFile(aar, "w") as archive:
+        archive.writestr("classes.jar", "kmp")
+    arguments[arguments.index("--aar") + 1] = str(aar)
+    arguments[arguments.index("--d8") + 1] = str(fake_d8(tmp_path))
     monkeypatch.chdir(ROOT)
     static_measures.main(arguments)
 
     with (tmp_path / "static.csv").open() as results:
         rows = list(csv.DictReader(results))
-    sizes = [r for r in rows if r["measure"] == "stripped_bytes"]
-    assert [(r["core"], r["part"], r["abi"], r["value"]) for r in sizes] == [
-        ("lua", "libshared_core_lua.so", "x86_64", "3")
+    sizes = [r for r in rows if r["measure"] in ("stripped_bytes", "dex_bytes")]
+    assert [(r["core"], r["measure"], r["part"], r["abi"], r["value"]) for r in sizes] == [
+        ("lua", "stripped_bytes", "libshared_core_lua.so", "x86_64", "3"),
+        ("kmp", "dex_bytes", "bytecode", "", "3"),
     ]
-    [size] = sizes
-    assert size["build_config"] == "release"
-    assert size["host_model"] != ""
-    assert size["host_os"] != ""
+    assert {r["build_config"] for r in sizes} == {"release"}
+    assert all(r["host_model"] != "" and r["host_os"] != "" for r in sizes)
     glue = [r for r in rows if r["measure"] == "glue_lines"]
     assert {(r["abi"], r["host_model"], r["host_os"], r["build_config"]) for r in glue} == {
         ("", "", "", "")
