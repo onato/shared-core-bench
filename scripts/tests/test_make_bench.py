@@ -32,6 +32,7 @@ def test_every_storage_runs_the_benchmarks_on_that_variant_and_labels_its_rows_w
 
 
 PEAK_MEMORY = "bench.benchmark.PeakMemoryBenchmark"
+IOS_PEAK_MEMORY = "BenchTests/PeakMemoryBenchmark"
 
 
 def test_peak_memory_runs_alone_in_its_own_process_after_each_storage_variants_benchmarks():
@@ -93,6 +94,9 @@ def test_ios_builds_the_release_framework_then_runs_bench_tests_on_the_simulator
         "xcodebuild test -project ios/SharedCoreBench.xcodeproj"
         " -scheme BenchTests -destination id=SIM-1234",
         "bench_collect.py --platform ios",
+        "xcodebuild test -project ios/SharedCoreBench.xcodeproj"
+        " -scheme BenchTests -destination id=SIM-1234",
+        "bench_collect.py --platform ios",
     ]
 
 
@@ -111,12 +115,30 @@ def test_every_ios_storage_runs_its_benchmarks_on_that_variant_and_labels_its_ro
         "-destination id=SIM-1234"
         " -only-testing:BenchTests/IngestBenchmark -only-testing:BenchTests/CatalogueBenchmark"
     )
+    peak_memory = f"-destination id=SIM-1234 -only-testing:{IOS_PEAK_MEMORY}"
     assert runs == [
-        ("embedded", "-destination id=SIM-1234"),
+        ("embedded", f"-destination id=SIM-1234 -skip-testing:{IOS_PEAK_MEMORY}"),
+        ("embedded", peak_memory),
         ("batched", delegated),
+        ("batched", peak_memory),
         ("chatty", delegated),
+        ("chatty", peak_memory),
     ]
-    assert labels == ["embedded", "batched", "chatty"]
+    assert labels == ["embedded", "embedded", "batched", "batched", "chatty", "chatty"]
+
+
+def test_ios_peak_memory_runs_alone_in_its_own_process_after_each_storage_variants_benchmarks():
+    commands = bench_commands("PLATFORM=ios", "CORE=kmp", "STORAGE=all", "SIM_UDID=SIM-1234")
+
+    runs = re.findall(r"TEST_RUNNER_BENCH_STORAGE=(\w+) xcodebuild test (.*?)-result", commands)
+    alone = f"-only-testing:{IOS_PEAK_MEMORY} "
+    assert [(storage, options.endswith(alone)) for storage, options in runs] == [
+        ("embedded", False), ("embedded", True), ("batched", False), ("batched", True),
+        ("chatty", False), ("chatty", True),
+    ]  # fmt: skip
+    assert f"-skip-testing:{IOS_PEAK_MEMORY}" in runs[0][1]
+    labels = re.findall(r"bench_collect\.py --platform ios .*?--storage (\w+)", commands)
+    assert labels == ["embedded", "embedded", "batched", "batched", "chatty", "chatty"]
 
 
 def test_ios_without_a_simulator_or_device_stops_before_building():
@@ -168,7 +190,8 @@ def test_ios_core_suite_skips_the_boundary_benchmark():
     )
 
     assert re.findall(r"xcodebuild test .*?(-(?:only|skip)-testing:\S+)", commands) == [
-        "-skip-testing:BenchTests/BoundaryBenchmark"
+        "-skip-testing:BenchTests/BoundaryBenchmark",
+        f"-only-testing:{IOS_PEAK_MEMORY}",
     ]
 
 
@@ -238,7 +261,7 @@ def test_both_platforms_run_on_the_lua_core(tmp_path):
 
     android = re.findall(r"gradle .*?AndroidTest .*?\.core=(\w+)", commands)
     ios = re.findall(r"xcodebuild core=(\w*) test ", commands)
-    assert (android, ios) == (["lua", "lua"], ["lua"])
+    assert (android, ios) == (["lua", "lua"], ["lua", "lua"])
 
 
 @pytest.mark.parametrize("suite", ["SUITE=all", "SUITE=app"])
@@ -252,7 +275,7 @@ def test_ios_on_the_rust_core_runs_and_labels_every_run_with_it(suite):
 
 
 # Run for real, since `make -n` only prints the check that refuses a core.
-@pytest.mark.parametrize(("suite", "runs"), [("SUITE=all", 3), ("SUITE=app", 1)])
+@pytest.mark.parametrize(("suite", "runs"), [("SUITE=all", 6), ("SUITE=app", 1)])
 def test_ios_on_the_lua_core_runs_and_labels_every_run_with_it(suite, runs, tmp_path):
     calls = tmp_path / "calls"
     for tool in ("xcodegen", "xcodebuild", "uv"):
@@ -293,6 +316,7 @@ def test_ios_on_every_core_runs_kmp_rust_then_lua_into_one_results_directory():
     collected = re.findall(
         r"bench_collect\.py --platform ios --core (\w+) .*?--out (\S+)", commands
     )
-    assert runs == ["kmp", "rust", "lua"]
-    assert [core for core, _ in collected] == ["kmp", "rust", "lua"]
+    each_twice = ["kmp", "kmp", "rust", "rust", "lua", "lua"]
+    assert runs == each_twice
+    assert [core for core, _ in collected] == each_twice
     assert len({out for _, out in collected}) == 1

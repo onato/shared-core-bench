@@ -367,10 +367,12 @@ endef
 
 IOS_BENCH := ios/build/bench
 IOS_DESTINATION = $(or $(IOS_DEVICE),$(SIM_UDID))
-IOS_BENCH_SUITE_core = -skip-testing:BenchTests/BoundaryBenchmark
+# Peak memory runs in a process of its own, as on Android: task_info's peak footprint spans the process's life.
+IOS_PEAK_MEMORY = BenchTests/PeakMemoryBenchmark
+IOS_BENCH_SUITE_core = -skip-testing:BenchTests/BoundaryBenchmark -skip-testing:$(IOS_PEAK_MEMORY)
 IOS_BENCH_SUITE_boundary = -only-testing:BenchTests/BoundaryBenchmark
 
-IOS_BENCH_ONLY_embedded = $(IOS_BENCH_SUITE_$(SUITE))
+IOS_BENCH_ONLY_embedded = $(or $(IOS_BENCH_SUITE_$(SUITE)),-skip-testing:$(IOS_PEAK_MEMORY))
 IOS_BENCH_ONLY_batched = -only-testing:BenchTests/IngestBenchmark -only-testing:BenchTests/CatalogueBenchmark
 IOS_BENCH_ONLY_chatty = $(IOS_BENCH_ONLY_batched)
 
@@ -384,11 +386,11 @@ define BENCH_IOS_BUILD
 
 endef
 
-# $(2) is the scheme, $(3) the core. xcodebuild hands the test process each TEST_RUNNER_ variable without its prefix.
+# $(2) is the scheme, $(3) the core, $(4) the tests to run or skip. xcodebuild hands the test process each TEST_RUNNER_ variable without its prefix.
 define BENCH_IOS
 	rm -rf $(IOS_BENCH).xcresult
 	TEST_RUNNER_BENCH_CORE=$(3) TEST_RUNNER_BENCH_STORAGE=$(1) xcodebuild test -project ios/SharedCoreBench.xcodeproj -scheme $(2) \
-		-destination id=$(IOS_DESTINATION) $(IOS_BENCH_ONLY_$(1)) \
+		-destination id=$(IOS_DESTINATION) $(4) \
 		-resultBundlePath $(IOS_BENCH).xcresult > $(IOS_BENCH).log \
 		|| { $(call ios_failures,$(IOS_BENCH).xcresult); exit 1; }
 	uv run python scripts/bench_collect.py --platform ios --core $(3) --storage $(1) --build-type release \
@@ -413,7 +415,7 @@ ifneq ($(BENCH_ON_ANDROID),)
 endif
 ifneq ($(BENCH_ON_IOS),)
 	$(BENCH_IOS_BUILD)
-	$(foreach core,$(BENCH_IOS_CORES),$(if $(filter app,$(SUITE)),$(call BENCH_IOS,embedded,BenchUITests,$(core)),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_IOS,$(storage),BenchTests,$(core)))))
+	$(foreach core,$(BENCH_IOS_CORES),$(if $(filter app,$(SUITE)),$(call BENCH_IOS,embedded,BenchUITests,$(core)),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_IOS,$(storage),BenchTests,$(core),$(IOS_BENCH_ONLY_$(storage)))$(if $(filter boundary,$(SUITE)),,$(call BENCH_IOS,$(storage),BenchTests,$(core),-only-testing:$(IOS_PEAK_MEMORY))))))
 endif
 
 bench-report: ## Not implemented yet

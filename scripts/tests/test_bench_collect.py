@@ -470,3 +470,34 @@ def test_a_peak_memory_run_after_a_timing_run_adds_its_column_to_results_csv(tmp
         0,
         [("300", ""), ("", "187695104")],
     )
+
+
+def test_an_ios_peak_memory_line_becomes_a_row_shaped_like_androids():
+    line = (
+        'BENCH {"suite": "core", "workload": "ingest10000Products", "device": "iPhone17,1", '
+        '"os": "iOS 26.5", "simulator": true, "peak_bytes": 113297664}'
+    )
+    labels = {"core": "kmp", "storage": "embedded", "build_type": "release", "git_sha": "abc1234"}
+
+    [row] = bench_collect.collect_ios(line, **labels)
+
+    assert row == {
+        "platform": "ios", "device": "iPhone17,1", "os": "iOS 26.5", "emulator": True,
+        "core": "kmp", "storage": "embedded", "build_type": "release", "git_sha": "abc1234",
+        "suite": "core", "workload": "ingest10000Products", "n": 10000,
+        "peak_bytes": 113_297_664, "runs": 1,
+    }  # fmt: skip
+
+
+def test_a_peak_table_of_both_platforms_says_their_measures_differ():
+    where = {"workload": "ingest10000Products", "storage": "embedded", "core": "kmp"}
+    rows = [
+        where | {"platform": "android", "peak_bytes": 187_695_104},
+        where | {"platform": "ios", "peak_bytes": 113_297_664},
+    ]
+
+    assert bench_collect.table(rows).splitlines()[-2:] == [
+        "| ingest10000Products | ios | embedded | 113.30 |",
+        "Peak memory is resident (VmHWM) on Android and physical footprint on iOS: compare cores"
+        " on one platform, never one platform with the other.",
+    ]

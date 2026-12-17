@@ -25,6 +25,10 @@ XCTEST_MEASURED = re.compile(
 )
 # Only times become rows; rates such as `ms per s` (hitch time ratio) or `fps` are not times.
 NS_PER_UNIT = {"s": 1_000_000_000, "ms": NS_PER_MS}
+PEAK_MEASURES_DIFFER = (
+    "Peak memory is resident (VmHWM) on Android and physical footprint on iOS: compare cores"
+    " on one platform, never one platform with the other.\n"
+)
 # #327 counts a run as steady only when every row's p95 is within this of its median.
 UNSTEADY_RATIO = 1.5
 
@@ -139,8 +143,7 @@ def _app_measurement(measured: re.Match, context: dict) -> dict:
 
 
 def _ios_row(measurement: dict, labels: dict) -> dict:
-    runs = sorted(measurement["runs_ns"])
-    return {
+    row = {
         "platform": "ios",
         "device": measurement["device"],
         "os": measurement["os"],
@@ -149,6 +152,11 @@ def _ios_row(measurement: dict, labels: dict) -> dict:
         "suite": measurement["suite"],
         "workload": measurement["workload"],
         "n": int(re.search(r"\d+", measurement["workload"]).group()),
+    }
+    if "peak_bytes" in measurement:
+        return row | {"peak_bytes": measurement["peak_bytes"], "runs": 1}
+    runs = sorted(measurement["runs_ns"])
+    return row | {
         "median_ns": statistics.median(runs),
         "p95_ns": runs[math.ceil(0.95 * len(runs)) - 1],
         "runs": len(runs),
@@ -196,7 +204,9 @@ def _peak_table(rows: list[dict]) -> str:
         [*key, *(f"{by_core[core]:.2f}" if core in by_core else "-" for core in cores)]
         for key, by_core in sorted(peaks.items())
     ]
-    return "".join(f"| {' | '.join(line)} |\n" for line in lines)
+    platforms = {row["platform"] for row in rows}
+    note = [PEAK_MEASURES_DIFFER] if len(platforms) > 1 else []
+    return "".join([f"| {' | '.join(line)} |\n" for line in lines] + note)
 
 
 def _overhead(storage: str, median_ms: float | None, embedded_ms: float | None) -> str:

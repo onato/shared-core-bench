@@ -40,24 +40,46 @@ enum BenchRun {
         return DispatchTime.now().uptimeNanoseconds - start
     }
 
+    /// The process's peak physical footprint since it started; nothing public resets it.
+    static func peakFootprintBytes() -> UInt64 {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        _ = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return UInt64(info.ledger_phys_footprint_peak)
+    }
+
     static func report(suite: String, workload: String, runsNs: [UInt64]) throws {
         let measurement = BenchMeasurement(
             suite: suite, workload: workload, device: BenchDevice.device, osVersion: BenchDevice.osVersion,
-            simulator: BenchDevice.isSimulator, runsNs: runsNs)
+            simulator: BenchDevice.isSimulator, runsNs: runsNs, peakBytes: nil)
+        let json = try JSONEncoder().encode(measurement)
+        print("BENCH " + (String(bytes: json, encoding: .utf8) ?? ""))
+    }
+
+    static func report(workload: String, peakBytes: UInt64) throws {
+        let measurement = BenchMeasurement(
+            suite: "core", workload: workload, device: BenchDevice.device, osVersion: BenchDevice.osVersion,
+            simulator: BenchDevice.isSimulator, runsNs: nil, peakBytes: peakBytes)
         let json = try JSONEncoder().encode(measurement)
         print("BENCH " + (String(bytes: json, encoding: .utf8) ?? ""))
     }
 }
 
-/// One `BENCH` line, in the keys `bench_collect.py` reads.
+/// One `BENCH` line, in the keys `bench_collect.py` reads: a timing's runs or a peak, whichever is set.
 private struct BenchMeasurement: Encodable {
     let suite, workload, device, osVersion: String
     let simulator: Bool
-    let runsNs: [UInt64]
+    let runsNs: [UInt64]?
+    let peakBytes: UInt64?
 
     enum CodingKeys: String, CodingKey {
         case suite, workload, device, simulator
         case osVersion = "os"
         case runsNs = "runs_ns"
+        case peakBytes = "peak_bytes"
     }
 }
