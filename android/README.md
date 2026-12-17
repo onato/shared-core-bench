@@ -164,6 +164,13 @@ it took about 13 minutes (#202), most of it in the two 10 000-row paging benchma
   own instrumentation run, passing `storage=<variant>` to the benchmarks; `batched` and `chatty`
   run only `IngestBenchmark` and `CatalogueBenchmark`, on the app's `SqliteStoragePort`. All runs
   land in one results file, and the table adds each delegated row's overhead over embedded.
+- **Peak memory gets a second instrumentation run per variant** (not with `SUITE=boundary`):
+  `PeakMemoryBenchmark` alone, so no other benchmark's heap counts in its process's `VmHWM`. An app
+  can't reset its own peak (`/proc/self/clear_refs` is `EACCES` on API 36, #780), so the page it
+  ingests is never generated in that process. Instead `IngestPageFile` writes it in the run before,
+  which passes `leaveApksInstalledAfterRun` so the file survives the reinstall. A memory run
+  failing with `FileNotFoundException` on `ingest10000Products.json` means that run didn't write
+  the page. Its rows carry `peak_bytes`, not `median_ns`, and print as a second table in MB.
 - Results land in `report/results/<timestamp>/results.json`, which is gitignored; paste the
   printed table into the PR.
 
