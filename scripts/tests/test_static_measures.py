@@ -70,11 +70,12 @@ def test_an_end_marker_the_file_doesnt_hold_fails_and_is_named(tmp_path):
         glue_lines(tmp_path, listing)
 
 
-def fake_strip(folder: Path) -> Path:
-    """Strips like llvm-strip in place, dropping everything from the first `#` on."""
-    strip = folder / "strip"
+def fake_strip(folder: Path, *flags: str) -> Path:
+    """Strips in place, dropping everything from the first `#` on; refuses flags but `flags`."""
+    strip = folder / "-".join(["strip", *flags])
     strip.write_text(
         "#!/usr/bin/env python3\nimport sys\nfrom pathlib import Path\n"
+        f"if sys.argv[1:-1] != {list(flags)!r}:\n    sys.exit(f'strip: unexpected {{sys.argv}}')\n"
         "library = Path(sys.argv[-1])\nlibrary.write_bytes(library.read_bytes().split(b'#')[0])\n"
     )
     strip.chmod(0o755)
@@ -148,7 +149,7 @@ def test_a_cores_stripped_size_in_the_release_ios_app_is_reported_per_architectu
     ]
     host = Host(model="Mac16,8", os="macOS 26.1")
     built_on = {"host_model": "Mac16,8", "host_os": "macOS 26.1", "build_config": "release"}
-    assert framework_sizes(app, fake_lipo(tmp_path), fake_strip(tmp_path), host) == [
+    assert framework_sizes(app, fake_lipo(tmp_path), fake_strip(tmp_path, "-x"), host) == [
         {"platform": "ios", "core": core, "measure": "stripped_bytes", "part": part}
         | {"abi": arch, "value": value}
         | built_on
@@ -310,7 +311,7 @@ def test_make_bench_static_builds_the_release_ios_frameworks_on_macos_then_runs_
         (app / "Frameworks" / f"{name}.framework" / name).write_text(f"arm64={name}#symbols\n")
     arguments[arguments.index("--ios-app") + 1] = str(app)
     arguments[arguments.index("--lipo") + 1] = str(fake_lipo(tmp_path))
-    arguments[arguments.index("--ios-strip") + 1] = str(fake_strip(tmp_path))
+    arguments[arguments.index("--ios-strip") + 1] = str(fake_strip(tmp_path, "-x"))
     with (
         zipfile.ZipFile(tmp_path / "apk", "w") as apk,
         zipfile.ZipFile(tmp_path / "aar", "w") as aar,

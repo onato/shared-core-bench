@@ -116,7 +116,10 @@ HOST_OS = $(if $(IS_MACOS),macOS $(shell sw_vers -productVersion),$(shell uname 
 # The Release app for devices, unsigned: only its frameworks are read.
 IOS_STATIC := build/ios-static
 IOS_RELEASE_APP := $(IOS_STATIC)/Build/Products/Release-iphoneos/SharedCoreBench.app
-IOS_SIZES = --ios-app $(IOS_RELEASE_APP) --lipo $(shell xcrun -f lipo) --ios-strip $(shell xcrun -f strip)
+# Each falls back to its bare name where there is no xcrun, so a dry run off macOS still names it.
+LIPO = $(or $(shell xcrun -f lipo 2>/dev/null),lipo)
+IOS_STRIP = $(or $(shell xcrun -f strip 2>/dev/null),strip)
+IOS_SIZES = --ios-app $(IOS_RELEASE_APP) --lipo $(LIPO) --ios-strip $(IOS_STRIP)
 
 bench-static: ## Write the measures that need no device, lines of glue and both apps' library and bytecode sizes (iOS on macOS), to a CSV
 	$(ANDROID_GRADLE) :app:assembleRelease
