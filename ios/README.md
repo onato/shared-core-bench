@@ -123,6 +123,15 @@ inside the tests; `kmp` when unset), and an unknown name fails the run. Ingest a
 `BENCH_STORAGE` variant through `BenchRun.open`, so Rust runs embedded or on `RustStoragePort`, and Lua embedded or on
 `LuaStoragePort`.
 
+Peak memory during the 10 000-product ingest is `PeakMemoryBenchmark`, which each variant runs a second time,
+alone (`-only-testing:BenchTests/PeakMemoryBenchmark`; not with `SUITE=boundary`). It reads `task_info`'s
+`ledger_phys_footprint_peak`, the physical footprint's peak over the process's life, since nothing public resets it.
+`XCTMemoryMetric` does reset it per `measure` iteration (#781), but `measure` runs a warm-up first, so the iteration
+it reports is the process's second ingest, with the first one's garbage still in the heap. A page made before the
+ingest peaks near 50 MB, so the test fails if the ingest doesn't raise the peak. Its `BENCH` line carries
+`peak_bytes`, which is the same row shape as Android's. A physical footprint isn't Android's resident `VmHWM`, so
+compare cores within one platform and never one platform against the other.
+
 The app-level benchmarks (10–11, `SUITE=app`) are XCUITests in the `BenchUITests` target and scheme, also Release:
 `StartupBenchmark` times cold starts with `XCTApplicationLaunchMetric` and the app's `firstPage` signpost interval
 (subsystem `bench.ios.SharedCoreBench`, category `launch`), which runs from app start until the list shows its first
