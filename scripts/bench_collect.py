@@ -41,15 +41,17 @@ def collect(report: dict, *, core: str, storage: str, build_type: str, git_sha: 
         "build_type": build_type,
         "git_sha": git_sha,
     }
-    return [where | row for benchmark in report["benchmarks"] for row in _rows(benchmark)]
-
-
-def _rows(benchmark: dict) -> list[dict]:
-    if "peakBytes" in benchmark:
-        return [_peak_memory(benchmark)]
-    if "timeNs" in benchmark["metrics"]:
-        return [_timings(benchmark)]
-    return _app_timings(benchmark)
+    return [
+        where | row
+        for benchmark in report["benchmarks"]
+        for row in (
+            [_peak_memory(benchmark)]
+            if "peakBytes" in benchmark
+            else [_timings(benchmark)]
+            if "timeNs" in benchmark["metrics"]
+            else _app_timings(benchmark)
+        )
+    ]
 
 
 def _peak_memory(benchmark: dict) -> dict:
@@ -263,7 +265,9 @@ def main(argv: list[str], *, host_load: float) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     results.write_text(json.dumps(rows, indent=2) + "\n")
     with (args.out / "results.csv").open("w", newline="") as export:
-        writer = csv.DictWriter(export, fieldnames=rows[0].keys())
+        writer = csv.DictWriter(
+            export, fieldnames=dict.fromkeys(key for row in rows for key in row)
+        )
         writer.writeheader()
         writer.writerows(rows)
     print(table(rows) + unsteady(rows), end="")

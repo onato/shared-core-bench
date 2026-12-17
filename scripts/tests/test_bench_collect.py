@@ -451,3 +451,22 @@ def test_table_of_peak_memory_alone_has_no_timings_table():
         "| --- | --- | --- | --- |\n"
         "| ingest10000Products | android | embedded | 52.50 |\n"
     )
+
+
+def test_a_peak_memory_run_after_a_timing_run_adds_its_column_to_results_csv(tmp_path):
+    out = collect_main(tmp_path, "embedded")
+    memory = tmp_path / "memory"
+    memory.mkdir()
+    peak = {"name": "ingest10000Products", "peakBytes": 187_695_104}
+    report = memory / "bench.benchmark.PeakMemoryBenchmark-memoryData.json"
+    report.write_text(json.dumps(androidx_report(benchmark=peak)))
+    labels = ["--core", "kmp", "--storage", "embedded", "--build-type", "release", "--git-sha", "a"]
+
+    status = bench_collect.main([*labels, "--out", str(out), str(memory)], host_load=0.5)
+
+    with (out / "results.csv").open() as export:
+        rows = list(csv.DictReader(export))
+    assert (status, [(row["median_ns"], row["peak_bytes"]) for row in rows]) == (
+        0,
+        [("300", ""), ("", "187695104")],
+    )
