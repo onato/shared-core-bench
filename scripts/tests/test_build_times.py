@@ -44,7 +44,7 @@ def test_a_clean_build_is_timed_after_its_output_is_deleted_and_the_median_of_th
     assert median == 5
 
 
-def test_an_incremental_build_is_timed_after_its_source_changes_and_the_file_is_restored(
+def test_an_incremental_build_is_timed_after_its_source_changes_then_rebuilt_from_the_restored_file(
     tmp_path,
 ):
     source = tmp_path / "core/src/Product.kt"
@@ -62,6 +62,7 @@ def test_an_incremental_build_is_timed_after_its_source_changes_and_the_file_is_
         "class Product\n\nprivate const val MARK = 1\n",
         "class Product\n\nprivate const val MARK = 2\n",
         "class Product\n\nprivate const val MARK = 3\n",
+        "class Product\n",
     ]
     assert source.read_text() == "class Product\n"
     assert median == 4

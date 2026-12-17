@@ -30,14 +30,18 @@ Runner = Callable[[list[str]], int]
 Clock = Callable[[], float]
 
 
-def _timed(build: Build, run: Runner, clock: Clock) -> float:
-    start = clock()
+def _built(build: Build, run: Runner) -> None:
     exit_code = run(build.command)
     if exit_code:
         raise SystemExit(
             f"build_times: {build.platform} {build.core}'s build failed with exit {exit_code}: "
             + " ".join(build.command)
         )
+
+
+def _timed(build: Build, run: Runner, clock: Clock) -> float:
+    start = clock()
+    _built(build, run)
     return clock() - start
 
 
@@ -60,6 +64,9 @@ def incremental_build(root: Path, build: Build, run: Runner, clock: Clock) -> fl
             times.append(_timed(build, run, clock))
         finally:
             source.write_text(original)
+    # Untimed: leaves the output matching the source, so the next row's clean build, which may
+    # depend on this core (android/rust and android/lua use core-kmp), times only its own work.
+    _built(build, run)
     return statistics.median(times)
 
 
