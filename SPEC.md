@@ -311,6 +311,7 @@ make bench PLATFORM=android CORE=rust STORAGE=chatty
 make bench SUITE=boundary                          # just the FFI micro-benchmarks
 make bench-report                                  # HTML report from saved results
 make bench-static                                  # measures that need no device: lines of glue
+make bench-build                                   # clean and incremental build time per core
 ```
 
 - **iOS**: a `BenchTests` XCTest target run with `xcodebuild test` in the Release configuration on
@@ -329,6 +330,9 @@ make bench-static                                  # measures that need no devic
   platform, core, measure and part. Its lines of glue come from the files the script lists by part (adapter,
   storage port, core side, workloads, build), so the numbers can be rerun. iOS has no build rows: its
   frameworks are built by recipes in the `Makefile` and `project.yml`, which it doesn't measure.
+- `make bench-build` runs `scripts/build_times.py`, which writes `build_times.csv` beside them: each core's
+  library for the app built clean (its own output deleted, downloaded dependencies kept) and incremental (one
+  source file changed, then restored), the median of three runs each. It runs on the benchmarks' quiet host.
 
 ## Testing
 

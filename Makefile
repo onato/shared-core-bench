@@ -1,5 +1,5 @@
 .PHONY: help bootstrap test lint coverage test-core test-scripts lint-scripts coverage-scripts \
-	check-changed test-kmp lint-kmp coverage-kmp test-rust lint-rust coverage-rust lua-rocks test-lua test-lua-bridge lint-lua coverage-lua coverage-lua-bridge ios-framework rust-xcframework lua-xcframework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device android-ready lint-android coverage-android fmt bench bench-static bench-report sim-udid
+	check-changed test-kmp lint-kmp coverage-kmp test-rust lint-rust coverage-rust lua-rocks test-lua test-lua-bridge lint-lua coverage-lua coverage-lua-bridge ios-framework rust-xcframework lua-xcframework test-ios test-ios-ui lint-ios coverage-ios test-android test-android-device android-ready lint-android coverage-android fmt bench bench-static bench-build bench-report sim-udid
 
 # uv would warn about, then ignore, a VIRTUAL_ENV inherited from another checkout's shell.
 unexport VIRTUAL_ENV
@@ -420,6 +420,9 @@ endif
 
 bench-static: ## Write the measures that need no device, lines of glue per core and platform, to a CSV
 	uv run python scripts/static_measures.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS)
+
+bench-build: ## Time each core's clean and incremental build per platform, median of three, into a CSV
+	uv run python scripts/build_times.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS)
 
 bench-report: ## Not implemented yet
 	@echo "$@: not implemented" >&2; exit 1
