@@ -274,7 +274,8 @@ shared-core-bench/
   SPEC.md
   CLAUDE.md            # TDD rules, coverage gates, project commands
   ISSUES.md            # delivery milestones, PR gates, workflow
-  Makefile             # test, lint, coverage, bench, bench-report
+  Makefile             # test, lint, coverage
+  bench.mk             # bench, bench-static, bench-report; the Makefile includes it
   scripts/             # coverage-gate, bench-collect, report builder
   contract/            # the API above, contract cases with expected outputs
   core-kmp/            # Kotlin Multiplatform library; its own Gradle build with its own wrapper
