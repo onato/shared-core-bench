@@ -71,6 +71,10 @@ green.
 - Benchmarks never run in `make test`; only in release builds via `make bench`.
 - Every result records platform, device model, OS version, core, storage variant, build config and
   git SHA. Simulator and emulator results are labelled as such.
+- A measure that needs no device records its git SHA. One that depends on the host, such as build
+  time or library size, also records the host's model, OS version and build config.
+- Code that reads results expects several runs and devices under its input: it keys each row on the
+  device as well as platform, core, storage and workload, and names the device beside each number.
 
 ## Code smells
 
