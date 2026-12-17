@@ -317,12 +317,19 @@ BENCH_UNSUPPORTED = $(strip $(filter-out all android ios,$(PLATFORM)) $(filter-o
 	$(filter-out all embedded batched chatty,$(STORAGE)) $(filter-out all core boundary app,$(SUITE)))
 
 BOUNDARY_BENCHMARK = bench.benchmark.BoundaryBenchmark
-BENCH_SUITE_core = -Pandroid.testInstrumentationRunnerArguments.notClass=$(BOUNDARY_BENCHMARK)
+# Peak memory runs in a process of its own, so no earlier benchmark's heap counts in its peak. An app
+# can't reset its own peak (`/proc/self/clear_refs` is EACCES on API 36), so it reads the page
+# IngestPageFile wrote in the run before; that run leaves the APK, and with it the file, installed.
+PEAK_MEMORY_BENCHMARK = bench.benchmark.PeakMemoryBenchmark
+BENCH_PEAK_MEMORY = -Pandroid.testInstrumentationRunnerArguments.class=$(PEAK_MEMORY_BENCHMARK)
+BENCH_KEEP_PAGE = -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+BENCH_NOT_PEAK_MEMORY = -Pandroid.testInstrumentationRunnerArguments.notClass=$(PEAK_MEMORY_BENCHMARK)
+BENCH_SUITE_core = $(BENCH_NOT_PEAK_MEMORY),$(BOUNDARY_BENCHMARK)
 BENCH_SUITE_boundary = -Pandroid.testInstrumentationRunnerArguments.class=$(BOUNDARY_BENCHMARK)
 # The delegated variants run only benchmarks 7–9; the others never touch storage.
-BENCH_CLASSES_embedded = $(BENCH_SUITE_$(SUITE))
+BENCH_CLASSES_embedded = $(or $(BENCH_SUITE_$(SUITE)),$(BENCH_NOT_PEAK_MEMORY))
 BENCH_CLASSES_batched = \
-	-Pandroid.testInstrumentationRunnerArguments.class=bench.benchmark.IngestBenchmark,bench.benchmark.CatalogueBenchmark
+	-Pandroid.testInstrumentationRunnerArguments.class=bench.benchmark.IngestBenchmark,bench.benchmark.CatalogueBenchmark,bench.benchmark.IngestPageFile
 BENCH_CLASSES_chatty = $(BENCH_CLASSES_batched)
 BENCH_STORAGES = $(filter $(if $(filter-out all,$(STORAGE)),$(STORAGE),embedded batched chatty), \
 	embedded $(if $(filter boundary,$(SUITE)),,batched chatty))
@@ -330,13 +337,13 @@ BENCH_STORAGES = $(filter $(if $(filter-out all,$(STORAGE)),$(STORAGE),embedded 
 BENCH_OUTPUT = android/benchmark/build/outputs/connected_android_test_additional_output
 BENCH_RESULTS := report/results/$(shell date +%Y%m%dT%H%M%S)
 
-# One storage variant's run, collected into the shared results so the table compares them.
+# One storage variant's run of the classes $(3), collected into the shared results so the table compares them.
 define BENCH_RUN
 	rm -rf $(BENCH_OUTPUT)
 	ANDROID_SERIAL=$(ANDROID_SERIAL) $(ANDROID_GRADLE) :benchmark:connectedReleaseAndroidTest \
 		-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR \
 		-Pandroid.testInstrumentationRunnerArguments.core=$(2) \
-		-Pandroid.testInstrumentationRunnerArguments.storage=$(1) $(BENCH_CLASSES_$(1))
+		-Pandroid.testInstrumentationRunnerArguments.storage=$(1) $(3)
 	uv run python scripts/bench_collect.py --core $(2) --storage $(1) --build-type release \
 		--git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) $(BENCH_OUTPUT)
 
@@ -398,7 +405,7 @@ endif
 ifneq ($(BENCH_ON_ANDROID),)
 	@test -n "$(ANDROID_SERIAL)" || { echo "bench: set ANDROID_SERIAL to a simpool lease" >&2; exit 1; }
 	@$(DEVICE_CHECK)
-	$(foreach core,$(BENCH_ANDROID_CORES),$(if $(filter app,$(SUITE)),$(call BENCH_APP,$(core)),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_RUN,$(storage),$(core)))))
+	$(foreach core,$(BENCH_ANDROID_CORES),$(if $(filter app,$(SUITE)),$(call BENCH_APP,$(core)),$(foreach storage,$(BENCH_STORAGES),$(call BENCH_RUN,$(storage),$(core),$(BENCH_CLASSES_$(storage)) $(BENCH_KEEP_PAGE))$(if $(filter boundary,$(SUITE)),,$(call BENCH_RUN,$(storage),$(core),$(BENCH_PEAK_MEMORY))))))
 endif
 ifneq ($(BENCH_ON_IOS),)
 	$(BENCH_IOS_BUILD)

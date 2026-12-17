@@ -13,6 +13,7 @@ from pathlib import Path
 # Fingerprints of the SDK's emulator images; a physical device never carries these.
 EMULATOR_MARKERS = ("sdk_gphone", "generic", "emulator")
 NS_PER_MS = 1_000_000
+BYTES_PER_MB = 1_000_000
 EMBEDDED = "embedded"
 IOS_MARKER = "BENCH "
 IOS_CONTEXT_MARKER = "BENCH-CONTEXT "
@@ -40,13 +41,26 @@ def collect(report: dict, *, core: str, storage: str, build_type: str, git_sha: 
         "build_type": build_type,
         "git_sha": git_sha,
     }
-    return [
-        where | row
-        for benchmark in report["benchmarks"]
-        for row in (
-            [_timings(benchmark)] if "timeNs" in benchmark["metrics"] else _app_timings(benchmark)
-        )
-    ]
+    return [where | row for benchmark in report["benchmarks"] for row in _rows(benchmark)]
+
+
+def _rows(benchmark: dict) -> list[dict]:
+    if "peakBytes" in benchmark:
+        return [_peak_memory(benchmark)]
+    if "timeNs" in benchmark["metrics"]:
+        return [_timings(benchmark)]
+    return _app_timings(benchmark)
+
+
+def _peak_memory(benchmark: dict) -> dict:
+    """PeakMemoryBenchmark's one measurement: its unit is the column's suffix, as in `median_ns`."""
+    return {
+        "suite": "core",
+        "workload": benchmark["name"],
+        "n": int(re.search(r"\d+", benchmark["name"]).group()),
+        "peak_bytes": benchmark["peakBytes"],
+        "runs": 1,
+    }
 
 
 def _timings(benchmark: dict) -> dict:
@@ -145,9 +159,10 @@ def table(rows: list[dict]) -> str:
     When any row is a delegated storage variant, each core also gets an overhead column: the
     delegated median over the embedded median of the same workload and platform.
     """
-    cores = sorted({row["core"] for row in rows})
+    timed = [row for row in rows if "median_ns" in row]
+    cores = sorted({row["core"] for row in timed})
     medians = {}
-    for row in rows:
+    for row in timed:
         key = (row["workload"], row["platform"], row["storage"])
         medians.setdefault(key, {})[row["core"]] = row["median_ns"] / NS_PER_MS
     delegated = any(storage != EMBEDDED for _, _, storage in medians)
@@ -161,6 +176,24 @@ def table(rows: list[dict]) -> str:
             embedded = medians.get((*key[:2], EMBEDDED), {})
             line += [_overhead(key[2], by_core.get(core), embedded.get(core)) for core in cores]
         lines.append(line)
+    tables = ["".join(f"| {' | '.join(line)} |\n" for line in lines)] if timed else []
+    peaks = [row for row in rows if "peak_bytes" in row]
+    return "\n".join(tables + ([_peak_table(peaks)] if peaks else []))
+
+
+def _peak_table(rows: list[dict]) -> str:
+    """Peak memory, apart from the timings since its unit differs: one column per core, in MB."""
+    cores = sorted({row["core"] for row in rows})
+    peaks = {}
+    for row in rows:
+        key = (row["workload"], row["platform"], row["storage"])
+        peaks.setdefault(key, {})[row["core"]] = row["peak_bytes"] / BYTES_PER_MB
+    header = ["workload", "platform", "storage", *(f"{core} (peak MB)" for core in cores)]
+    lines = [header, ["---"] * len(header)]
+    lines += [
+        [*key, *(f"{by_core[core]:.2f}" if core in by_core else "-" for core in cores)]
+        for key, by_core in sorted(peaks.items())
+    ]
     return "".join(f"| {' | '.join(line)} |\n" for line in lines)
 
 
@@ -176,13 +209,14 @@ def _overhead(storage: str, median_ms: float | None, embedded_ms: float | None) 
 def unsteady(rows: list[dict]) -> str:
     """One line per row whose p95 is over `UNSTEADY_RATIO` times its median.
 
-    A median at or below zero, as a frame overrun's can be, has no ratio to judge.
+    A median at or below zero, as a frame overrun's can be, has no ratio to judge; nor has a peak
+    memory row, measured once.
     """
     return "".join(
         f"unsteady: {row['workload']} {row['platform']} {row['core']} {row['storage']},"
         f" p95 {row['p95_ns'] / row['median_ns']:.2f} times its median\n"
         for row in rows
-        if 0 < UNSTEADY_RATIO * row["median_ns"] < row["p95_ns"]
+        if "median_ns" in row and 0 < UNSTEADY_RATIO * row["median_ns"] < row["p95_ns"]
     )
 
 
@@ -195,7 +229,7 @@ def main(argv: list[str], *, host_load: float) -> int:
     parser.add_argument(
         "output",
         type=Path,
-        help="android: directory of androidx.benchmark JSON; ios: xcodebuild log",
+        help="android: directory of androidx.benchmark and peak memory JSON; ios: xcodebuild log",
     )
     args = parser.parse_args(argv)
 
@@ -210,7 +244,8 @@ def main(argv: list[str], *, host_load: float) -> int:
     else:
         rows = [
             row
-            for source in sorted(args.output.rglob("*benchmarkData.json"))
+            for pattern in ("*benchmarkData.json", "*memoryData.json")
+            for source in sorted(args.output.rglob(pattern))
             for row in collect(json.loads(source.read_text()), **labels)
         ]
     rows = [row | {"host_load": host_load} for row in rows]
