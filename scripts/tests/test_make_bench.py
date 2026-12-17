@@ -127,20 +127,6 @@ def test_every_ios_storage_runs_its_benchmarks_on_that_variant_and_labels_its_ro
     assert labels == ["embedded", "embedded", "batched", "batched", "chatty", "chatty"]
 
 
-def test_ios_peak_memory_runs_alone_in_its_own_process_after_each_storage_variants_benchmarks():
-    commands = bench_commands("PLATFORM=ios", "CORE=kmp", "STORAGE=all", "SIM_UDID=SIM-1234")
-
-    runs = re.findall(r"TEST_RUNNER_BENCH_STORAGE=(\w+) xcodebuild test (.*?)-result", commands)
-    alone = f"-only-testing:{IOS_PEAK_MEMORY} "
-    assert [(storage, options.endswith(alone)) for storage, options in runs] == [
-        ("embedded", False), ("embedded", True), ("batched", False), ("batched", True),
-        ("chatty", False), ("chatty", True),
-    ]  # fmt: skip
-    assert f"-skip-testing:{IOS_PEAK_MEMORY}" in runs[0][1]
-    labels = re.findall(r"bench_collect\.py --platform ios .*?--storage (\w+)", commands)
-    assert labels == ["embedded", "embedded", "batched", "batched", "chatty", "chatty"]
-
-
 def test_ios_without_a_simulator_or_device_stops_before_building():
     run = subprocess.run(
         [
@@ -189,9 +175,10 @@ def test_ios_core_suite_skips_the_boundary_benchmark():
         "PLATFORM=ios", "CORE=kmp", "SUITE=core", "STORAGE=embedded", "SIM_UDID=SIM-1234"
     )
 
-    assert re.findall(r"xcodebuild test .*?(-(?:only|skip)-testing:\S+)", commands) == [
-        "-skip-testing:BenchTests/BoundaryBenchmark",
-        f"-only-testing:{IOS_PEAK_MEMORY}",
+    runs = re.findall(r"xcodebuild test .*?-destination id=SIM-1234 (.*?)-result", commands)
+    assert [run.split() for run in runs] == [
+        ["-skip-testing:BenchTests/BoundaryBenchmark", f"-skip-testing:{IOS_PEAK_MEMORY}"],
+        [f"-only-testing:{IOS_PEAK_MEMORY}"],
     ]
 
 
