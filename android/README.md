@@ -127,6 +127,18 @@ every Robolectric test while UiAutomator can't find it. The app has no action ba
   ```
 
   It reads `Core: Rust (UniFFI)` with `--es core rust` and `Core: KMP` without it (#530).
+- **The device check refuses a device that can't finish the run**, within the same 5 s as adb's
+  answer (`scripts/device_check.py`). A new `simpool --create` emulator has come up two ways that
+  read as a core's failure:
+  - Shared storage not mounted (`ls /sdcard/Android` fails with `Transport endpoint is not
+    connected` or `Permission denied`). `androidx.benchmark` then fails with `Unable to select a
+    directory for writing files`, or the install fails and Gradle still ends `BUILD SUCCESSFUL`
+    with no test run (#769, #773). The listing has failed about 30 s after boot and worked a few
+    minutes later, so wait first, then `adb -s <serial> reboot`.
+  - "Isn't responding" dialogs covering the app, so UiAutomator reports `no product rendered within
+    30000 ms` (#774). On an `emulator-` serial the check fails unless `hide_error_dialogs` is `1`;
+    run `adb -s <serial> shell settings put global hide_error_dialogs 1`, then reboot. The check
+    only reads the setting, and a physical device skips it.
 - **`scripts/device_check.py` takes `--serial <serial>`**, not a positional serial. A wrong call
   prints a usage error, and a Gradle run chained after it with `;` starts without the check (#530).
 
