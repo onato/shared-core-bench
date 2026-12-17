@@ -419,7 +419,7 @@ ifneq ($(BENCH_ON_IOS),)
 endif
 
 bench-static: ## Write the measures that need no device, lines of glue per core and platform, to a CSV
-	uv run python scripts/static_measures.py --out $(BENCH_RESULTS)
+	uv run python scripts/static_measures.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS)
 
 bench-report: ## Not implemented yet
 	@echo "$@: not implemented" >&2; exit 1

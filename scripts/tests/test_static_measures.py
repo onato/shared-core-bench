@@ -94,3 +94,11 @@ def test_make_bench_static_writes_every_cores_glue_parts_into_the_results_csv(
         ("android", "lua", "glue_lines", "build"),
     ]
     assert all(int(r["value"]) > 0 for r in rows)
+    head = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    assert {r["git_sha"] for r in rows} == {head}

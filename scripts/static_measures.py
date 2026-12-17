@@ -93,9 +93,10 @@ def glue_lines(root: Path, listing: list[Glue]) -> list[dict]:
 
 def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--git-sha", required=True, help="the commit the files were counted at")
     parser.add_argument("--out", type=Path, required=True, help="the folder static.csv goes in")
     args = parser.parse_args(argv)
-    rows = glue_lines(Path.cwd(), GLUE)
+    rows = [row | {"git_sha": args.git_sha} for row in glue_lines(Path.cwd(), GLUE)]
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / "static.csv").open("w", newline="") as out:
         writer = csv.DictWriter(out, fieldnames=list(rows[0]))
