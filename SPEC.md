@@ -23,7 +23,8 @@ Questions to answer:
 | Lua is slowest | Interpreted; LuaJIT's JIT is unavailable on iOS (no executable memory), so it's plain interpreter. Pure-Lua JSON is slow. Every bridge is hand-written C/JNI. | If JSON and SQLite are done by C libraries (lua-cjson, lsqlite3) Lua only orchestrates; the hot loops are native. |
 | KMP is "free" | On Android it's plain JVM bytecode — no boundary at all. | On iOS, Kotlin/Native bridges through Objective-C: `String` and collections are converted/copied, `suspend`/`Flow` need wrappers (SKIE), and K/N's GC behaves differently from ARC. |
 
-The benchmark must be able to prove each of these wrong.
+The benchmark must be able to prove each of these wrong. The recorded run's verdict on each is in
+[`report/verdict.md`](report/verdict.md).
 
 ## Demo app
 
@@ -245,7 +246,10 @@ cursors); only SQL execution moves to the app. The native implementations use th
 SQL** as the embedded cores, on raw SQLite (the SQLite3 C API from Swift;
 `androidx.sqlite:sqlite-bundled` on Android, so the SQLite version is also the bundled one), so the difference measured is the boundary
 and not a different database layer. That doesn't hold for KMP on Android: its embedded baseline runs on the OS's SQLite
-through another driver (Deviation, above), so its overhead can't be put down to the boundary alone.
+through another driver (Deviation, above), so its overhead can't be put down to the boundary alone. Nor does it hold for
+the page query: the ports run `Product.sq`'s `pageAfter`, which sorts every row by a computed key, while Rust's and
+Lua's embedded storage orders by the column itself. Their delegated reads therefore measure that query, not the
+boundary, and so does KMP's embedded paging set against theirs.
 
 **Variants**, each run against all three cores on both platforms:
 

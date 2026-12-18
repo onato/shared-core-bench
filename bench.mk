@@ -136,5 +136,6 @@ bench-build: ## Time each core's clean and incremental build per platform, media
 
 RESULTS := report/recorded
 REPORT := report/report.html
-bench-report: ## Build REPORT, one HTML file, from the results.csv files under RESULTS (default report/recorded)
-	uv run python scripts/bench_report.py --out $(REPORT) $(RESULTS)
+VERDICT := report/verdict.md
+bench-report: ## Build REPORT, one HTML file, from VERDICT and the CSV files under RESULTS (default report/recorded)
+	uv run python scripts/bench_report.py --out $(REPORT) --verdict $(VERDICT) $(RESULTS)
