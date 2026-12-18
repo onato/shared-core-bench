@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import re
 import sys
 from collections.abc import Callable
 from html import escape
@@ -92,7 +93,7 @@ MEASURES = [
 ]  # fmt: skip
 
 
-def report(rows: list[dict]) -> str:
+def report(rows: list[dict], verdict: str = "") -> str:
     timed = [row for row in rows if row.get("median_ns")]
     embedded = [row for row in timed if row["storage"] == EMBEDDED]
     cores = sorted({row["core"] for row in embedded})
@@ -105,10 +106,32 @@ def report(rows: list[dict]) -> str:
         "<title>Shared Core Bench</title><style>"
         "rect.median{fill:#4a78b5}line.p95{stroke:#c0392b;stroke-width:2}text{font:12px sans-serif}"
         "</style></head><body>"
+        f"{_verdict(verdict)}"
         f"{''.join(_chart(key, charts[key], cores) for key in sorted(charts))}"
         f"{_delegated(timed, [row for row in rows if row.get('part') == PORT])}"
         f"{''.join(_measure(measure, rows) for measure in MEASURES)}</body></html>\n"
     )
+
+
+def _verdict(markdown: str) -> str:
+    """The Markdown `report/verdict.md` uses: headings, bullets, paragraphs, bold and code."""
+    blocks = "".join(_block(block) for block in markdown.strip().split("\n\n") if block)
+    return f'<section class="verdict">{blocks}</section>' if blocks else ""
+
+
+def _block(block: str) -> str:
+    marks, _, heading = block.partition(" ")
+    if marks and not marks.strip("#"):
+        return f"<h{len(marks)}>{_inline(heading)}</h{len(marks)}>"
+    if marks == "-":
+        bullets = block.removeprefix("- ").split("\n- ")
+        return f"<ul>{''.join(f'<li>{_inline(bullet)}</li>' for bullet in bullets)}</ul>"
+    return f"<p>{_inline(block)}</p>"
+
+
+def _inline(text: str) -> str:
+    bold = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escape(text), flags=re.DOTALL)
+    return re.sub(r"`(.+?)`", r"<code>\1</code>", bold)
 
 
 def _measure(measure: Measure, rows: list[dict]) -> str:
@@ -239,6 +262,7 @@ def _sqlite(row: dict) -> str:
 def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True, help="report/report.html")
+    parser.add_argument("--verdict", type=Path, help="report/verdict.md, put at the top")
     parser.add_argument("results", type=Path, nargs="+", help="folders holding the bench CSVs")
     args = parser.parse_args(argv)
     rows = []
@@ -246,7 +270,8 @@ def main(argv: list[str]) -> None:
         for source in sorted(path for name in SOURCES for path in folder.rglob(name)):
             with source.open(newline="") as results:
                 rows += csv.DictReader(results)
-    args.out.write_text(report(rows))
+    verdict = args.verdict.read_text() if args.verdict else ""
+    args.out.write_text(report(rows, verdict))
 
 
 if __name__ == "__main__":

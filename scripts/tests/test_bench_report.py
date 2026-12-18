@@ -185,6 +185,40 @@ def test_make_bench_report_writes_the_file_from_the_results_directories_it_is_gi
     ]
 
 
+def test_make_bench_report_puts_the_verdict_at_the_top_of_the_report(tmp_path):
+    write_results(tmp_path / "recorded", [timing("kmp", 1, 1)])
+    verdict = tmp_path / "verdict.md"
+    verdict.write_text("# Verdict\n\nUniFFI is slow\nthrough JNA.\n")
+    out = tmp_path / "report.html"
+    recipe = subprocess.run(
+        ["make", "--no-print-directory", "-n", "bench-report",
+         f"RESULTS={tmp_path / 'recorded'}", f"REPORT={out}", f"VERDICT={verdict}"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout  # fmt: skip
+
+    bench_report.main(shlex.split(recipe.removeprefix("uv run python scripts/bench_report.py ")))
+
+    first, second, *_ = ET.fromstring(out.read_text()).findall("body/section")
+    assert [(element.tag, element.text) for element in first] == [
+        ("h1", "Verdict"),
+        ("p", "UniFFI is slow\nthrough JNA."),
+    ]
+    assert (first.get("class"), second.get("class")) == ("verdict", "chart")
+
+
+def test_the_verdicts_subheadings_bullets_and_inline_marks_are_rendered_and_its_text_escaped():
+    verdict = "## Boundary\n\n- **UniFFI is slow:** `noOp`,\n  p95 < 1.5\n- KMP & Lua"
+
+    section = ET.fromstring(report([], verdict)).find("body/section[@class='verdict']")
+
+    assert ET.tostring(section, encoding="unicode") == (
+        '<section class="verdict"><h2>Boundary</h2><ul>'
+        "<li><strong>UniFFI is slow:</strong> <code>noOp</code>,\n  p95 &lt; 1.5</li>"
+        "<li>KMP &amp; Lua</li>"
+        "</ul></section>"
+    )
+
+
 def delegated_rows(html):
     return ET.fromstring(html).find(".//section[@class='delegated']").iter("tr")
 

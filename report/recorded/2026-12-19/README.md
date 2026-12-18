@@ -83,3 +83,17 @@ wider, and a verdict shouldn't rest on them alone: Android Rust `records20` (50�
 `stringRoundTrip1024Bytes` (19×), iOS Lua `bytesIn1024Bytes` (13×), Android KMP `decode100Products`
 (3.8×), iOS KMP `stringRoundTrip102400Bytes` (3.3×), Android Lua `stringRoundTrip16Bytes` (3.2×) and
 Android Lua `stringRoundTrip1024Bytes` (2.8×).
+
+## Two rows that didn't reproduce
+
+Android Rust batched has `ingest100Products` at 5.6 ms and `ingest1000Products` at 25.2, steady but faster
+than embedded and little more than the decode alone. `IngestBenchmark` was repeated for that variant while
+the verdict was written (#787), on a new emulator of the same kind at `cd82344`, from a load of 3.99:
+
+| Row | Recorded | Repeat |
+|---|---|---|
+| `ingest100Products` | 5.6 ms | 40.4 ms |
+| `ingest1000Products` | 25.2 ms | 187.4 ms |
+| `ingest10000Products` | 1 462 ms | 1 521 ms |
+
+The cause isn't known. `results.csv` keeps the recorded rows, and no verdict uses the first two.
