@@ -69,15 +69,17 @@ The emulator and Gradle push it to 9–13 while a run is under way.
   | Lua batched | first | none |
   | Lua chatty | first | `ingest100Products` 1.80 |
 
-  Only `ingest100Products`, the shortest storage workload, stayed over the limit, in both runs, so it
-  was not run a third time. Read a difference in that row between cores or variants as a tie unless
-  it is well past the spread.
+  Only `ingest100Products`, the shortest storage workload, stayed over the limit, in both runs. The
+  owner accepted these rows as they are (ruling on #327, 2026-12-19): Android `ingest100Products` is
+  labelled noisy, and a difference in it between cores or variants counts as a tie. This is an
+  exception for that row in this run; the steadiness rule itself stands.
 - **iOS:** every storage row was steady on the first run.
 
 ## Other unsteady rows
 
 26 non-storage rows have p95 over 1.5× the median (compare `p95_ns` with `median_ns`). Most are
-short timings on the emulator or the app suite's frame and start-up measures, within 2.6×. Five are
-far wider, and a verdict shouldn't rest on them alone: Android Rust `records20` (50×), iOS KMP
+short timings on the emulator or the app suite's frame and start-up measures, within 2.6×. Seven are
+wider, and a verdict shouldn't rest on them alone: Android Rust `records20` (50×), iOS KMP
 `stringRoundTrip1024Bytes` (19×), iOS Lua `bytesIn1024Bytes` (13×), Android KMP `decode100Products`
-(3.8×) and iOS KMP `stringRoundTrip102400Bytes` (3.3×).
+(3.8×), iOS KMP `stringRoundTrip102400Bytes` (3.3×), Android Lua `stringRoundTrip16Bytes` (3.2×) and
+Android Lua `stringRoundTrip1024Bytes` (2.8×).
