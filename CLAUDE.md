@@ -9,6 +9,7 @@ Compares KMP, Rust/UniFFI and Lua as a shared business-logic core for an iOS and
 - `core-kmp/README.md` — the SQLite syntax SQLDelight's dialect rejects; read before writing or porting SQL
 - `core-rust/README.md` — where to run cargo, a coverage trap, and the outer-loop red in Rust; read before changing the Rust core
 - `core-lua/README.md` — why the tools run from `lua_modules`, the pinned SQLite, and what luacov and luacheck need; read before changing the Lua core
+- `scripts/README.md` — the traps in tests that read a recipe with `make -n`; read before changing one or the recipe it reads
 - GitHub issues on `onato/shared-core-bench` — the work queue (board: users/onato/projects/2)
 
 Each issue carries two checklists: "Contract cases" (the outer loop, below) and "Tests to write
