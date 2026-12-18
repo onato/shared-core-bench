@@ -15,6 +15,9 @@ Questions to answer:
 4. **Everything else.** Binary size, cold-start/init time, memory, build time, debuggability, and how
    much hand-written glue each option needs.
 
+Which of these have an answer, and what the others lack, is in `docs/checkpoints/M8.md`. Debuggability was never
+measured.
+
 ## Hypotheses to test
 
 | Claim | Why it might be true | Why it might not matter |
@@ -48,8 +51,8 @@ Default: **`https://dummyjson.com/products?limit=&skip=`** — real offset pagin
 nested objects (reviews, dimensions, tags), which gives the JSON decoder real work.
 
 For benchmarks the network is taken out of the measurement: a **fixture mode** serves generated,
-deterministic pages (seeded, configurable record count and payload size, up to e.g. 10 000 records)
-from bundled files or a tiny local server, so runs are repeatable and comparable across cores.
+deterministic pages (seeded, configurable record count, up to e.g. 10 000 records) from inside the app,
+so runs are repeatable and comparable across cores.
 On Android the app's fetcher serves them itself from `ProductFixtures` (`android/fixtures`), when
 launched with the intent extras `fixtureRecords` and `fixtureSeed`; each page is seeded with
 `seed + skip`, so a later page doesn't repeat the first. On iOS the launch arguments
@@ -187,12 +190,12 @@ on the app's `SharedCore`, so each core can mirror them as plain functions.
 
 **Static**: added binary size per ABI/arch, peak memory during workload 7, clean and incremental
 build time, lines of hand-written glue.
-Glue on Android after M7, with the boundary and decode workloads: KMP 165 lines, Rust 687 (`ffi.rs` included, over 3 730
-generated) and Lua 1 480 (917 of them C); `docs/checkpoints/M7.md` has the parts and the builds.
-Glue on iOS after M6, with the boundary and decode workloads: KMP 226 lines, Rust 702 (`ffi.rs` included) and
-Lua 754 (79 of them C); `docs/checkpoints/M6.md` has the parts.
+Glue in the recorded run, with the boundary and decode workloads and without build files: on Android KMP 165 lines,
+Rust 687 (`ffi.rs` included) and Lua 1 612; on iOS 231, 705 and 757. `report/recorded/2026-12-19/static.csv` has the
+parts.
 
-Results go into a single report with a chart per workload and a short verdict per hypothesis.
+Results go into a single report with a chart per workload and a short verdict per hypothesis:
+`report/recorded/2026-12-19/report.html` and `report/verdict.md`.
 
 The numbers the report uses come from one run of the whole matrix on a quiet host, once every
 platform and core combination is built (the owner's ruling on #327). A table in a checkpoint
@@ -281,21 +284,21 @@ shared-core-bench/
   Makefile             # test, lint, coverage
   bench.mk             # bench, bench-static, bench-report; the Makefile includes it
   scripts/             # coverage-gate, bench-collect, report builder
-  contract/            # the API above, contract cases with expected outputs
+  contract/            # the API above, contract cases with expected outputs; fixtures/ holds the golden
+                       #   pages both apps' fixture generators are held to
   core-kmp/            # Kotlin Multiplatform library; its own Gradle build with its own wrapper
                        #   contract-runner/: the JVM case runner the app's tests reuse
   core-rust/           # Rust crate + uniffi.toml; src/ffi.rs is the UniFFI surface,
                        #   contract-runner/ the native case runner
   core-lua/            # Lua sources + C/JNI/Swift bridge
-  fixtures/            # deterministic data generator + local fixture server (M1's generator is
-                       #   android/fixtures' ProductFixtures, until another core needs it)
   ios/                 # SwiftUI app, backend picker; the Xcode project is
                        #   generated from project.yml by XcodeGen. Targets: the app, its unit
                        #   tests (ViewInspector), SharedCoreBenchUITests, BenchTests, BenchUITests
   android/             # Compose app, backend picker; its own Gradle build
                        #   modules: app, storage (the storage port), fixtures, benchmark,
-                       #   macrobenchmark, uitest, rust (the Rust core's bindings, cargo-ndk, JNA)
-  report/              # CSV results + generated report
+                       #   macrobenchmark, uitest, rust (the Rust core's bindings, cargo-ndk, JNA),
+                       #   lua (the Lua core over JNI)
+  report/              # verdict.md; recorded/ holds the recorded run's CSV files and report
   docs/checkpoints/    # one retro per milestone
 ```
 
@@ -385,7 +388,7 @@ suite, the benchmark harness and the app; each later one plugs a new core or pla
 exists, so the remaining unknowns are the bridge and the core, not the app.
 
 0. **Foundations**: `git init`, Makefile with `test`, `lint` and `coverage` gates,
-   `contract/` cases, fixture generator and local fixture server.
+   `contract/` cases and the fixture generator.
 1. **Android + KMP**: no boundary, the shortest path to a working app.
    - Full Android app: paged list (Paging 3), detail, refresh, search, backend picker.
    - KMP core passes the contract suite (JVM tests).
@@ -401,7 +404,8 @@ exists, so the remaining unknowns are the bridge and the core, not the app.
    continues (`docs/checkpoints/M6.md` → The Lua verdict on iOS).
 6. **Android + Lua**: hardest — hand-written JNI on top of the C bridge
    (`docs/checkpoints/M7.md` → The Lua verdict on Android).
-7. **Report** across all six combinations and the delegated-storage experiment.
+7. **Report** across all six combinations and the delegated-storage experiment (`report/verdict.md`;
+   `docs/checkpoints/M8.md` has what it leaves open).
 
 Rules for the sequence:
 
@@ -425,7 +429,9 @@ is 5.5.1, so nothing may rely on the default `lua` (`core-lua/README.md`).
 
 ## Open questions
 
-- Physical devices available for benchmarking, and which models? Simulator numbers are only good
-  for relative comparison.
-- Is dummyjson acceptable as the live source, or should it mirror a real API from your apps?
-- Should the KMP variant also try Swift export (experimental) alongside the ObjC bridge?
+Left open when the project closed:
+
+- What would phones show? The owner chose an emulator and a simulator for the recorded run (#327), so its numbers are
+  only good for comparing the cores within a platform.
+- Should the live source mirror a real API from your apps? dummyjson served throughout, and no benchmark uses it.
+- Would Swift export (experimental) do better than the ObjC bridge for KMP? It was never tried.

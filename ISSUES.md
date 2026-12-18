@@ -358,6 +358,10 @@ Nothing is added to the apps or the cores but #778. #775 lists the six choices t
    timing (#786).
 6. **A verdict per hypothesis** from the recorded run (#787), and the last **checkpoint** (#788).
 
+At the end of M8 the report has a verdict per hypothesis, resting on one recorded run of all six combinations on an
+emulator and a simulator. Done: see `docs/checkpoints/M8.md`, which also says which of `SPEC.md`'s questions have no
+answer. This is the last milestone: what the checkpoint would fix next is a list there for the owner, not issues.
+
 ---
 
 ## Retros
