@@ -66,5 +66,3 @@ e44753dbfaa1f6f37f91481471125f0d0a381caa
 333f47473af7ad9ca42705a122b0fae0d513cb97
 # Structural: keep one copy of each helper in the Lua core's JNI C (#807)
 e40fdbde4e2f94b147f22dea6c676d0941ddc5e7
-# Structural: move the bench targets from the Makefile to bench.mk (#836)
-c765fe7da4bc161067a4dc160627cecaa03fe3b6
