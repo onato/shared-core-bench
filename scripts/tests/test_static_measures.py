@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 import static_measures
-from static_measures import Glue, Host, bytecode_size, glue_lines, library_sizes
+from static_measures import Glue, Host, bytecode_size, framework_sizes, glue_lines, library_sizes
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -70,12 +70,13 @@ def test_an_end_marker_the_file_doesnt_hold_fails_and_is_named(tmp_path):
         glue_lines(tmp_path, listing)
 
 
-def fake_strip(folder: Path) -> Path:
-    """Strips like llvm-strip in place, dropping everything from the first `#` on."""
-    strip = folder / "strip"
+def fake_strip(folder: Path, *flags: str) -> Path:
+    """Strips in place, dropping everything from the first `#` on; refuses flags but `flags`."""
+    strip = folder / "-".join(["strip", *flags])
     strip.write_text(
         "#!/usr/bin/env python3\nimport sys\nfrom pathlib import Path\n"
-        "library = Path(sys.argv[1])\nlibrary.write_bytes(library.read_bytes().split(b'#')[0])\n"
+        f"if sys.argv[1:-1] != {list(flags)!r}:\n    sys.exit(f'strip: unexpected {{sys.argv}}')\n"
+        "library = Path(sys.argv[-1])\nlibrary.write_bytes(library.read_bytes().split(b'#')[0])\n"
     )
     strip.chmod(0o755)
     return strip
@@ -104,6 +105,55 @@ def test_a_librarys_stripped_size_is_reported_per_abi(tmp_path):
         | {"abi": abi, "value": value}
         | built_on
         for core, part, abi, value in sized
+    ]
+
+
+def fake_lipo(folder: Path) -> Path:
+    """Reads a binary as `arch=slice` lines; like lipo, -thin refuses one with a single arch,
+    which is measured whole."""
+    lipo = folder / "lipo"
+    lipo.write_text(
+        "#!/usr/bin/env python3\nimport sys\nfrom pathlib import Path\n"
+        "args = sys.argv[1:]\n"
+        "if args[0] == '-archs':\n"
+        "    lines = Path(args[1]).read_text().splitlines()\n"
+        "    print(' '.join(line.split('=')[0] for line in lines))\n"
+        "else:\n"
+        "    arch, out = args[args.index('-thin') + 1], args[args.index('-output') + 1]\n"
+        "    slices = dict(line.split('=', 1) for line in Path(args[0]).read_text().splitlines())\n"
+        "    if len(slices) == 1:\n"
+        "        sys.exit('lipo: input file must be a fat file')\n"
+        "    Path(out).write_text(slices[arch])\n"
+    )
+    lipo.chmod(0o755)
+    return lipo
+
+
+def test_a_cores_stripped_size_in_the_release_ios_app_is_reported_per_architecture(tmp_path):
+    app = tmp_path / "SharedCoreBench.app"
+    binaries = {
+        "SharedCore": "arm64=kmp-arm64#symbols\nx86_64=kmp#symbols\n",
+        "SharedCoreRust": "arm64=rust-arm64-longer#symbols\n",
+        "SharedCoreLua": "arm64=lua#symbols\n",
+        "Other": "arm64=not a core's#symbols\n",
+    }
+    for name, binary in binaries.items():
+        (app / "Frameworks" / f"{name}.framework").mkdir(parents=True)
+        (app / "Frameworks" / f"{name}.framework" / name).write_text(binary)
+
+    sized = [
+        ("kmp", "SharedCore.framework", "arm64", 9),
+        ("kmp", "SharedCore.framework", "x86_64", 3),
+        ("rust", "SharedCoreRust.framework", "arm64", 23),
+        ("lua", "SharedCoreLua.framework", "arm64", 9),
+    ]
+    host = Host(model="Mac16,8", os="macOS 26.1")
+    built_on = {"host_model": "Mac16,8", "host_os": "macOS 26.1", "build_config": "release"}
+    assert framework_sizes(app, fake_lipo(tmp_path), fake_strip(tmp_path, "-x"), host) == [
+        {"platform": "ios", "core": core, "measure": "stripped_bytes", "part": part}
+        | {"abi": arch, "value": value}
+        | built_on
+        for core, part, arch, value in sized
     ]
 
 
@@ -136,11 +186,11 @@ def test_kmps_android_bytecode_is_reported_as_one_row_named_with_no_abi(tmp_path
     ]
 
 
-def bench_static_recipe(results: Path) -> list[str]:
+def bench_static_recipe(results: Path, is_macos: str = "") -> list[str]:
+    dry_run = ["make", "--no-print-directory", "-n", "bench-static", f"BENCH_RESULTS={results}"]
     return subprocess.run(
-        ["make", "--no-print-directory", "-n", "bench-static", f"BENCH_RESULTS={results}"],
-        cwd=ROOT, capture_output=True, text=True, check=True,
-    ).stdout.splitlines()  # fmt: skip
+        [*dry_run, f"IS_MACOS={is_macos}"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.splitlines()
 
 
 def test_make_bench_static_builds_the_release_apk_and_kmps_aar_then_sizes_them(tmp_path):
@@ -228,3 +278,60 @@ def test_make_bench_static_writes_glue_and_library_sizes_into_the_results_csv(
         check=True,
     ).stdout.strip()
     assert {r["git_sha"] for r in rows} == {head}
+
+
+def test_make_bench_static_builds_the_release_ios_frameworks_on_macos_then_runs_the_script(
+    tmp_path, monkeypatch
+):
+    lines = bench_static_recipe(tmp_path, is_macos="Darwin")
+
+    steps = [
+        next(i for i, line in enumerate(lines) if step in line)
+        for step in [
+            "make ios-framework CONFIG=Release",
+            "make rust-xcframework",
+            "make lua-xcframework",
+            "xcodegen generate",
+            "xcodebuild build ",
+            "scripts/static_measures.py",
+        ]
+    ]
+    assert steps == sorted(steps)
+    build = shlex.split(lines[steps[4]])
+    assert build[build.index("-configuration") + 1] == "Release"
+    assert build[build.index("-destination") + 1] == "generic/platform=iOS"
+    script, *arguments = shlex.split(lines[-1].removeprefix("uv run python "))
+    app = arguments[arguments.index("--ios-app") + 1]
+    assert app.endswith("Release-iphoneos/SharedCoreBench.app")
+    assert app.startswith(build[build.index("-derivedDataPath") + 1])
+
+    app = tmp_path / "SharedCoreBench.app"
+    for name in ["SharedCore", "SharedCoreRust", "SharedCoreLua"]:
+        (app / "Frameworks" / f"{name}.framework").mkdir(parents=True)
+        (app / "Frameworks" / f"{name}.framework" / name).write_text(f"arm64={name}#symbols\n")
+    arguments[arguments.index("--ios-app") + 1] = str(app)
+    arguments[arguments.index("--lipo") + 1] = str(fake_lipo(tmp_path))
+    arguments[arguments.index("--ios-strip") + 1] = str(fake_strip(tmp_path, "-x"))
+    with (
+        zipfile.ZipFile(tmp_path / "apk", "w") as apk,
+        zipfile.ZipFile(tmp_path / "aar", "w") as aar,
+    ):
+        apk.writestr("classes.dex", "dex")
+        aar.writestr("classes.jar", "kmp")
+    for flag, path in [("--apk", "apk"), ("--strip", "strip"), ("--aar", "aar"), ("--d8", "d8")]:
+        arguments[arguments.index(flag) + 1] = str(tmp_path / path)
+    fake_d8(tmp_path)
+    monkeypatch.chdir(ROOT)
+    static_measures.main(arguments)
+
+    with (tmp_path / "static.csv").open() as results:
+        rows = list(csv.DictReader(results))
+    assert [
+        (r["core"], r["part"], r["abi"], r["value"])
+        for r in rows
+        if r["platform"] == "ios" and r["measure"] == "stripped_bytes"
+    ] == [
+        ("kmp", "SharedCore.framework", "arm64", "16"),
+        ("rust", "SharedCoreRust.framework", "arm64", "20"),
+        ("lua", "SharedCoreLua.framework", "arm64", "19"),
+    ]

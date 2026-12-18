@@ -113,10 +113,22 @@ ANDROID_MIN_SDK := $(shell sed -n 's/^android-minSdk = "\(.*\)"/\1/p' android/gr
 HOST_MODEL = $(shell $(if $(IS_MACOS),sysctl -n hw.model,cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null || uname -m))
 HOST_OS = $(if $(IS_MACOS),macOS $(shell sw_vers -productVersion),$(shell uname -sr))
 
-bench-static: ## Write the measures that need no device, lines of glue and Android's library and bytecode sizes, to a CSV
+# The Release app for devices, unsigned: only its frameworks are read.
+IOS_STATIC := build/ios-static
+IOS_RELEASE_APP := $(IOS_STATIC)/Build/Products/Release-iphoneos/SharedCoreBench.app
+# Each falls back to its bare name where there is no xcrun, so a dry run off macOS still names it.
+LIPO = $(or $(shell xcrun -f lipo 2>/dev/null),lipo)
+IOS_STRIP = $(or $(shell xcrun -f strip 2>/dev/null),strip)
+IOS_SIZES = --ios-app $(IOS_RELEASE_APP) --lipo $(LIPO) --ios-strip $(IOS_STRIP)
+
+bench-static: ## Write the measures that need no device, lines of glue and both apps' library and bytecode sizes (iOS on macOS), to a CSV
 	$(ANDROID_GRADLE) :app:assembleRelease
 	$(GRADLE) bundleAndroidMainAar
-	uv run python scripts/static_measures.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) --apk $(RELEASE_APK) --strip $(LLVM_STRIP) --aar $(KMP_AAR) --d8 $(D8) --min-api $(ANDROID_MIN_SDK) --host-model "$(HOST_MODEL)" --host-os "$(HOST_OS)"
+ifneq ($(IS_MACOS),)
+	$(BENCH_IOS_BUILD)
+	xcodebuild build -quiet -project ios/SharedCoreBench.xcodeproj -scheme SharedCoreBench -configuration Release -destination generic/platform=iOS -derivedDataPath $(IOS_STATIC) CODE_SIGNING_ALLOWED=NO
+endif
+	uv run python scripts/static_measures.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) --apk $(RELEASE_APK) --strip $(LLVM_STRIP) --aar $(KMP_AAR) --d8 $(D8) --min-api $(ANDROID_MIN_SDK) --host-model "$(HOST_MODEL)" --host-os "$(HOST_OS)" $(if $(IS_MACOS),$(IOS_SIZES))
 
 bench-build: ## Time each core's clean and incremental build per platform, median of three, into a CSV
 	uv run python scripts/build_times.py --git-sha $(shell git rev-parse --short HEAD) --out $(BENCH_RESULTS) \
