@@ -12,7 +12,6 @@ are what call it. `README.md` → Protected `main` says what each check enforces
 | `.github/workflows/pr.yml` | `policy / *` checks: size, required checks, secrets, PR shape, codeowners |
 | `.github/workflows/claude.yml` | `claude / review`; `allowed-bots` names the loop's app |
 | `.github/workflows/approval-rerun.yml` | re-runs `size` and `codeowners` after an approving review |
-| `.github/workflows/owner-gate.yml` | the owner gate's verdict, posted as its own app |
 | `.github/workflows/blame-ignore-revs.yml` | nightly: adds `Structural:` squash commits to `.git-blame-ignore-revs` |
 | `.github/workflows/ci.yml` | the repo's own `ci` and `ci-ios` |
 | `.github/required-checks` | the required checks, kept in step with the ruleset |
@@ -50,36 +49,24 @@ are what call it. `README.md` → Protected `main` says what each check enforces
 
 No classic branch protection: the ruleset does it all.
 
-**Settings → Actions → Policies:** a policy that allows `pull_request_target`, which GitHub blocks
-on a public repo by default; `owner-gate.yml` runs on it. New policy → Enforcement **Active**, All
-workflows, tick **Restrict events** and keep its default list (it includes `pull_request_target`).
-
-**Settings → Environments:** `owner-gate`, with deployment branches limited to `main`, so only
-`main`'s runs reach its secrets and a PR can't post a passing verdict of its own.
-
 ## Secrets
 
 | Where | Name | What it is |
 |---|---|---|
-| Repository | `CLAUDE_CODE_OAUTH_TOKEN` | Claude Code token for the review and the owner gate's assessor (`claude setup-token`) |
+| Repository | `CLAUDE_CODE_OAUTH_TOKEN` | Claude Code token for the review (`claude setup-token`) |
 | Repository | `AGENT_APP_PRIVATE_KEY` | the `onato-agent` app's private key (`.pem`), for the nightly blame-ignore job |
-| Environment `owner-gate` | `OWNER_GATE_APP_ID` | the `onato-owner-gate` app's App ID |
-| Environment `owner-gate` | `OWNER_GATE_APP_KEY` | that app's private key (`.pem`) |
 
-The App ID is the number on the app's settings page (`github.com/settings/apps/<slug>`), not the
-installation's ID in `github.com/settings/installations/<n>`.
+## GitHub App
 
-## GitHub Apps
-
-Each is created once under the owner's account and installed on each repo that needs it, with
-**Only select repositories** chosen.
+Created once under the owner's account, and installed on each repo with **Only select
+repositories** chosen.
 
 - **`onato-agent`:** the loop opens, edits and merges PRs as this app, so its PRs are bots' PRs the
   review must allow (`allowed-bots`). Its ID and the installation's ID go in `.ralph/config`.
   Locally, its private key lives in the login keychain: service `onato-agent`, account
-  `private-key`.
-- **`onato-owner-gate`:** posts the owner gate's check run. Permissions: Checks read and write;
-  Contents and Pull requests read; no webhook.
+  `private-key`. The app ID (also in `blame-ignore-revs.yml`) is the number on the app's settings
+  page, `github.com/settings/apps/onato-agent`; the installation's ID is in the URL of
+  `github.com/settings/installations/<n>`.
 
 ## Project board
 
