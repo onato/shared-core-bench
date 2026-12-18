@@ -1,0 +1,13 @@
+platform,core,measure,value,note,host_model,os_version,build_config,git_sha
+ios,kmp,clean_build_s,28.6,,"MacBookPro18,2",macOS 26.7.3,release,b0e10a3
+ios,kmp,incremental_build_s,26.6,,"MacBookPro18,2",macOS 26.7.3,release,b0e10a3
+ios,rust,clean_build_s,87.4,,"MacBookPro18,2",macOS 26.7.3,release,b0e10a3
+ios,rust,incremental_build_s,4.5,,"MacBookPro18,2",macOS 26.7.3,release,b0e10a3
+ios,lua,clean_build_s,23.6,almost all of it is SQLite's amalgamation,"MacBookPro18,2",macOS 26.7.3,release,b0e10a3
+ios,lua,incremental_build_s,23.3,"lua-xcframework starts from an empty folder, so this is a clean build; the app copies the Lua sources, which this library doesn't hold","MacBookPro18,2",macOS 26.7.3,release,b0e10a3
+android,kmp,clean_build_s,3.5,,"MacBookPro18,2",macOS 26.7.3,release,b0e10a3
+android,kmp,incremental_build_s,2.0,,"MacBookPro18,2",macOS 26.7.3,release,b0e10a3
+android,rust,clean_build_s,99.0,,"MacBookPro18,2",macOS 26.7.3,release,b0e10a3
+android,rust,incremental_build_s,4.3,,"MacBookPro18,2",macOS 26.7.3,release,b0e10a3
+android,lua,clean_build_s,28.5,almost all of it is SQLite's amalgamation,"MacBookPro18,2",macOS 26.7.3,release,b0e10a3
+android,lua,incremental_build_s,1.9,compiles no Lua: the changed source is copied into the library's assets,"MacBookPro18,2",macOS 26.7.3,release,b0e10a3

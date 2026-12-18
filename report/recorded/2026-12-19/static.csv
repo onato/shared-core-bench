@@ -1,0 +1,38 @@
+platform,core,measure,part,abi,value,git_sha,host_model,host_os,build_config
+ios,kmp,glue_lines,adapter,,174,b0e10a3,,,
+ios,kmp,glue_lines,workloads,,57,b0e10a3,,,
+ios,rust,glue_lines,adapter,,152,b0e10a3,,,
+ios,rust,glue_lines,storage port,,125,b0e10a3,,,
+ios,rust,glue_lines,core side,,361,b0e10a3,,,
+ios,rust,glue_lines,workloads,,67,b0e10a3,,,
+ios,lua,glue_lines,adapter,,272,b0e10a3,,,
+ios,lua,glue_lines,storage port,,231,b0e10a3,,,
+ios,lua,glue_lines,core side,,90,b0e10a3,,,
+ios,lua,glue_lines,workloads,,164,b0e10a3,,,
+android,kmp,glue_lines,adapter,,136,b0e10a3,,,
+android,kmp,glue_lines,workloads,,29,b0e10a3,,,
+android,rust,glue_lines,adapter,,154,b0e10a3,,,
+android,rust,glue_lines,storage port,,132,b0e10a3,,,
+android,rust,glue_lines,core side,,361,b0e10a3,,,
+android,rust,glue_lines,workloads,,40,b0e10a3,,,
+android,rust,glue_lines,build,,144,b0e10a3,,,
+android,lua,glue_lines,adapter,,146,b0e10a3,,,
+android,lua,glue_lines,storage port,,319,b0e10a3,,,
+android,lua,glue_lines,core side,,885,b0e10a3,,,
+android,lua,glue_lines,workloads,,262,b0e10a3,,,
+android,lua,glue_lines,build,,236,b0e10a3,,,
+android,rust,stripped_bytes,libjnidispatch.so,arm64-v8a,165880,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+android,rust,stripped_bytes,libshared_core.so,arm64-v8a,2461640,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+android,lua,stripped_bytes,libshared_core_lua.so,arm64-v8a,1495896,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+android,rust,stripped_bytes,libjnidispatch.so,armeabi-v7a,116164,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+android,rust,stripped_bytes,libjnidispatch.so,armeabi,116152,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+android,rust,stripped_bytes,libjnidispatch.so,mips,116532,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+android,rust,stripped_bytes,libjnidispatch.so,mips64,134184,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+android,rust,stripped_bytes,libjnidispatch.so,x86,116080,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+android,rust,stripped_bytes,libjnidispatch.so,x86_64,116680,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+android,rust,stripped_bytes,libshared_core.so,x86_64,2511648,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+android,lua,stripped_bytes,libshared_core_lua.so,x86_64,1532688,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+android,kmp,dex_bytes,bytecode,,107212,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+ios,kmp,stripped_bytes,SharedCore.framework,arm64,2555496,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+ios,rust,stripped_bytes,SharedCoreRust.framework,arm64,3711968,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
+ios,lua,stripped_bytes,SharedCoreLua.framework,arm64,1392520,b0e10a3,"MacBookPro18,2",macOS 26.7.3,release
