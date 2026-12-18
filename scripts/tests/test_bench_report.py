@@ -206,13 +206,13 @@ def test_make_bench_report_puts_the_verdict_at_the_top_of_the_report(tmp_path):
     assert (first.get("class"), second.get("class")) == ("verdict", "chart")
 
 
-def test_the_verdicts_bullets_and_inline_marks_are_rendered_and_its_text_escaped():
-    verdict = "- **UniFFI is slow:** `noOp`,\n  p95 < 1.5\n- KMP & Lua"
+def test_the_verdicts_subheadings_bullets_and_inline_marks_are_rendered_and_its_text_escaped():
+    verdict = "## Boundary\n\n- **UniFFI is slow:** `noOp`,\n  p95 < 1.5\n- KMP & Lua"
 
     section = ET.fromstring(report([], verdict)).find("body/section[@class='verdict']")
 
     assert ET.tostring(section, encoding="unicode") == (
-        '<section class="verdict"><ul>'
+        '<section class="verdict"><h2>Boundary</h2><ul>'
         "<li><strong>UniFFI is slow:</strong> <code>noOp</code>,\n  p95 &lt; 1.5</li>"
         "<li>KMP &amp; Lua</li>"
         "</ul></section>"

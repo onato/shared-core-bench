@@ -23,7 +23,7 @@ From the recorded run of 2026-12-19 (`report/recorded/2026-12-19`, git SHA `b0e1
 
 ## Paging and search: no verdict on KMP
 
-KMP pages through 10 000 rows 5.4 times slower than Rust on iOS and 5.5 times on Android, and its search is 28 and 37 times slower. **These rows compare two queries, not two technologies.** KMP's `pageAfter` sorts by a computed `sort_key`, so SQLite reads and sorts every row for each page. Rust and Lua order by `id` and stop at the page's last row. Both statements run on one copy of SQLite, with no core involved (Python's `sqlite3`, 10 000 rows), differ by 4.9 times.
+KMP pages through 10 000 rows 5.4 times slower than Rust on iOS and 5.5 times on Android, and its search is 28 and 37 times slower. **These rows compare two queries, not two technologies.** KMP's `pageAfter` sorts by a computed `sort_key`, so SQLite reads and sorts every row for each page. Rust and Lua order by `id` and stop at the page's last row. Run on one copy of SQLite with no core involved (Python's `sqlite3`, 10 000 rows), the two statements differ by 4.9 times.
 
 ## Delegated storage: held for chatty calls, refuted for batched
 
