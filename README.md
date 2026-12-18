@@ -64,6 +64,9 @@ The PR checks, the Claude review and the Ralph loop come from
 loop runs as `uvx --from git+https://github.com/Onato-Limited/dev-tooling@v2 devtool ralph --milestone <n>`,
 configured by `.ralph/config`.
 
+Every setting changed from GitHub's defaults, for setting up the next repo, is in
+`docs/repo-setup.md`.
+
 The `protect-main` ruleset applies to the default branch, with no bypass actors (admins included):
 
 - Changes arrive only through a pull request, squash merge only, so history stays linear.
@@ -72,8 +75,8 @@ The `protect-main` ruleset applies to the default branch, with no bypass actors 
   of new commits after it dismisses it (a clean update from `main` doesn't). The approval passes
   `size` and `codeowners` in its own run, and `approval-rerun` re-runs the push's failed run of
   them, which would otherwise keep blocking the merge.
-- Required checks, run against a branch that is up to date with `main`, are those in
-  `.github/required-checks`:
+- Required checks are those in `.github/required-checks`. A branch needn't be up to date with
+  `main` to merge:
   - `ci` and `ci-ios`: `make lint test coverage` on Linux, and the iOS targets on macOS
   - `policy / size`: at most 400 changed lines, tests included, excluding
     `.github/pr-size-exclude`; an oversized PR passes once the owner approves it
