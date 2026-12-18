@@ -50,6 +50,10 @@ def test_a_change_every_build_reads_reaches_every_leg(path):
     assert legs([path]) == ["scripts", "kmp", "android", "ios", "rust", "lua"]
 
 
+def test_a_change_to_the_bench_targets_reaches_only_the_scripts_leg():
+    assert legs(["bench.mk"]) == ["scripts"]
+
+
 def test_a_change_under_core_kmp_reaches_every_leg_but_rust():
     assert legs(["core-kmp/src/commonMain/sq.kt"]) == ["scripts", "kmp", "android", "ios"]
 
