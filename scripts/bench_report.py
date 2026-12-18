@@ -1,12 +1,14 @@
-"""One self-contained HTML report from bench_collect's results.csv files: a chart per workload."""
+"""One HTML report from the bench CSVs: a chart per workload, a table per static measure."""
 
 import argparse
 import csv
 import sys
+from collections.abc import Callable
 from html import escape
 from pathlib import Path
+from typing import NamedTuple
 
-from bench_collect import EMBEDDED, NS_PER_MS, _overhead
+from bench_collect import BYTES_PER_MB, EMBEDDED, NS_PER_MS, PEAK_MEASURES_DIFFER, _overhead
 
 BAR_WIDTH = 400
 BAR_HEIGHT = 18
@@ -35,6 +37,59 @@ EXPECTED = (
     " and for Lua, and free for KMP on Android."
 )
 SQLITE_DIFFERS = "embedded on Android's own SQLite, the port on the bundled one"
+BYTES_PER_KB = 1000
+SIZE_MEASURES = ("stripped_bytes", "dex_bytes")
+BUILD_MEASURES = ("clean_build_s", "incremental_build_s")
+SOURCES = ("results.csv", "static.csv", "build_times.csv")
+
+
+class Measure(NamedTuple):
+    """A table of one measure that isn't a timing: a row per `key`, a column per core."""
+
+    section: str
+    title: str
+    source: str
+    columns: tuple[str, ...]
+    unit: str
+    key: Callable[[dict], tuple[str, ...] | None]
+    value: Callable[[dict], float]
+    places: int
+    note: str
+
+
+def _host(row: dict, os_column: str = "host_os") -> str:
+    return ", ".join([row["host_model"], row[os_column], row["build_config"]])
+
+
+MEASURES = [
+    Measure(
+        "size", "Binary size", "static.csv", ("platform", "measure", "ABI", "host"), "KB",
+        lambda row: (row["platform"], row["measure"], row["abi"] or "-", _host(row))
+        if row.get("measure") in SIZE_MEASURES
+        else None,
+        lambda row: float(row["value"]) / BYTES_PER_KB, 0,
+        "Rust's and Lua's libraries carry their own SQLite; KMP's uses the OS's.",
+    ),
+    Measure(
+        "memory", "Peak memory", "results.csv", ("platform", "workload", "storage", "device"), "MB",
+        lambda row: (row["platform"], row["workload"], row["storage"], _where(row))
+        if row.get("peak_bytes")
+        else None,
+        lambda row: float(row["peak_bytes"]) / BYTES_PER_MB, 2, PEAK_MEASURES_DIFFER.strip(),
+    ),
+    Measure(
+        "build", "Build time", "build_times.csv", ("platform", "measure", "host"), "s",
+        lambda row: (row["platform"], row["measure"], _host(row, "os_version"))
+        if row.get("measure") in BUILD_MEASURES
+        else None,
+        lambda row: float(row["value"]), 1, "",
+    ),
+    Measure(
+        "glue", "Hand-written glue", "static.csv", ("platform", "part"), "lines",
+        lambda row: (row["platform"], row["part"]) if row.get("measure") == "glue_lines" else None,
+        lambda row: float(row["value"]), 0, "",
+    ),
+]  # fmt: skip
 
 
 def report(rows: list[dict]) -> str:
@@ -51,8 +106,46 @@ def report(rows: list[dict]) -> str:
         "rect.median{fill:#4a78b5}line.p95{stroke:#c0392b;stroke-width:2}text{font:12px sans-serif}"
         "</style></head><body>"
         f"{''.join(_chart(key, charts[key], cores) for key in sorted(charts))}"
-        f"{_delegated(timed, [row for row in rows if row.get('part') == PORT])}</body></html>\n"
+        f"{_delegated(timed, [row for row in rows if row.get('part') == PORT])}"
+        f"{''.join(_measure(measure, rows) for measure in MEASURES)}</body></html>\n"
     )
+
+
+def _measure(measure: Measure, rows: list[dict]) -> str:
+    """Each core's parts are added up; a part read twice keeps the last value read."""
+    values = {}
+    notes = [measure.note] if measure.note else []
+    for row in rows:
+        if (key := measure.key(row)) is not None:
+            parts = values.setdefault(key, {}).setdefault(row["core"], {})
+            parts[row.get("part", "")] = measure.value(row)
+            if row.get("note"):
+                notes.append(f"{row['core']} {row['measure']} on {row['platform']}: {row['note']}")
+    heading = f'<section class="{measure.section}"><h2>{measure.title}</h2>'
+    if not values:
+        absent = f"{measure.title} is absent: no {measure.source} row gives it."
+        return f'{heading}<p class="absent">{absent}</p></section>'
+    notes_html = "".join(f'<p class="note">{escape(note)}</p>' for note in dict.fromkeys(notes))
+    return f"{heading}{notes_html}{_measure_table(measure, values)}</section>"
+
+
+def _measure_table(measure: Measure, values: dict[tuple[str, ...], dict[str, dict]]) -> str:
+    cores = sorted({core for by_core in values.values() for core in by_core})
+    header = "".join(f"<th>{escape(column)}</th>" for column in measure.columns)
+    header += "".join(f"<th>{escape(core)} {measure.unit}</th>" for core in cores)
+    lines = "".join(
+        "<tr>"
+        + "".join(f"<td>{escape(cell)}</td>" for cell in key)
+        + "".join(
+            f"<td>{sum(by_core[core].values()):.{measure.places}f}</td>"
+            if core in by_core
+            else "<td>-</td>"
+            for core in cores
+        )
+        + "</tr>"
+        for key, by_core in sorted(values.items())
+    )
+    return f"<table><tr>{header}</tr>{lines}</table>"
 
 
 def _delegated(rows: list[dict], ports: list[dict]) -> str:
@@ -146,11 +239,11 @@ def _sqlite(row: dict) -> str:
 def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True, help="report/report.html")
-    parser.add_argument("results", type=Path, nargs="+", help="folders holding results.csv files")
+    parser.add_argument("results", type=Path, nargs="+", help="folders holding the bench CSVs")
     args = parser.parse_args(argv)
     rows = []
     for folder in args.results:
-        for source in sorted([*folder.rglob("results.csv"), *folder.rglob("static.csv")]):
+        for source in sorted(path for name in SOURCES for path in folder.rglob(name)):
             with source.open(newline="") as results:
                 rows += csv.DictReader(results)
     args.out.write_text(report(rows))

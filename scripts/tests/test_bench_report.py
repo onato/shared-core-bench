@@ -359,3 +359,168 @@ def test_the_port_line_gives_each_core_once_taking_the_last_count_read():
     section = ET.fromstring(report(rows)).find(".//section[@class='delegated']")
 
     assert section.findtext("p[@class='port']") == "Port code on android: rust 132 lines"
+
+
+def static(platform, core, measure, part, value, abi=""):
+    return {
+        "platform": platform,
+        "core": core,
+        "measure": measure,
+        "part": part,
+        "abi": abi,
+        "value": value,
+        "host_model": "Mac16,1",
+        "host_os": "macOS 26.1",
+        "build_config": "release",
+    }
+
+
+def table(html, section):
+    """A measure section's table as the text of each row's cells, header first."""
+    found = ET.fromstring(html).find(f".//section[@class='{section}']")
+    return [[cell.text for cell in tr] for tr in found.iter("tr")]
+
+
+def notes(html, section):
+    found = ET.fromstring(html).find(f".//section[@class='{section}']")
+    return [p.text for p in found.findall("p[@class='note']")]
+
+
+def test_the_size_table_sums_each_cores_libraries_per_abi_in_a_column_per_core():
+    rows = [
+        static("android", "rust", "stripped_bytes", "libshared_core.so", "3000000", "arm64-v8a"),
+        static("android", "rust", "stripped_bytes", "libjnidispatch.so", "150000", "arm64-v8a"),
+        static("android", "lua", "stripped_bytes", "libshared_core_lua.so", "1250000", "arm64-v8a"),
+        static("android", "kmp", "dex_bytes", "bytecode", "420000"),
+        static("ios", "kmp", "stripped_bytes", "SharedCore.framework", "2500000", "arm64"),
+    ]
+
+    html = report(rows)
+
+    assert notes(html, "size") == [
+        "Rust's and Lua's libraries carry their own SQLite; KMP's uses the OS's."
+    ]
+    assert table(html, "size") == [
+        ["platform", "measure", "ABI", "host", "kmp KB", "lua KB", "rust KB"],
+        ["android", "dex_bytes", "-", "Mac16,1, macOS 26.1, release", "420", "-", "-"],
+        [
+            "android",
+            "stripped_bytes",
+            "arm64-v8a",
+            "Mac16,1, macOS 26.1, release",
+            "-",
+            "1250",
+            "3150",
+        ],
+        ["ios", "stripped_bytes", "arm64", "Mac16,1, macOS 26.1, release", "2500", "-", "-"],
+    ]
+
+
+def peak(core, megabytes, *, workload="ingest10000Products", where=PIXEL):
+    return where | {"core": core, "workload": workload, "peak_bytes": str(megabytes * 1_000_000)}
+
+
+def test_the_memory_table_gives_each_cores_peak_per_workload_and_device():
+    rows = [
+        timing("kmp", 1, 1) | {"peak_bytes": ""},
+        peak("kmp", 41.5),
+        peak("rust", 30.25),
+        peak("lua", 12, where=SIMULATOR),
+    ]
+
+    html = report(rows)
+
+    assert notes(html, "memory") == [
+        "Peak memory is resident (VmHWM) on Android and physical footprint on iOS: compare cores"
+        " on one platform, never one platform with the other."
+    ]
+    assert table(html, "memory") == [
+        ["platform", "workload", "storage", "device", "kmp MB", "lua MB", "rust MB"],
+        ["android", "ingest10000Products", "embedded", "Google Pixel 9, Android API 36, release",
+         "41.50", "-", "30.25"],
+        ["ios", "ingest10000Products", "embedded", "iPhone 17 Pro, iOS 26.5, release, simulator",
+         "-", "12.00", "-"],
+    ]  # fmt: skip
+
+
+def build(platform, core, measure, seconds, note=""):
+    return {
+        "platform": platform,
+        "core": core,
+        "measure": measure,
+        "value": seconds,
+        "note": note,
+        "host_model": "Mac16,1",
+        "os_version": "macOS 26.1",
+        "build_config": "release",
+    }
+
+
+def test_the_build_table_gives_each_cores_clean_and_incremental_seconds_with_their_notes():
+    amalgamation = "almost all of it is SQLite's amalgamation"
+    rows = [
+        build("android", "kmp", "clean_build_s", "41.2"),
+        build("android", "lua", "clean_build_s", "18.7", amalgamation),
+        build("android", "lua", "incremental_build_s", "2.1"),
+        build("android", "rust", "clean_build_s", "95.0"),
+    ]
+
+    html = report(rows)
+
+    assert notes(html, "build") == [f"lua clean_build_s on android: {amalgamation}"]
+    assert table(html, "build") == [
+        ["platform", "measure", "host", "kmp s", "lua s", "rust s"],
+        ["android", "clean_build_s", "Mac16,1, macOS 26.1, release", "41.2", "18.7", "95.0"],
+        ["android", "incremental_build_s", "Mac16,1, macOS 26.1, release", "-", "2.1", "-"],
+    ]
+
+
+def test_the_glue_table_gives_each_cores_lines_per_part():
+    rows = [
+        glue("android", "rust", "adapter", "120"),
+        glue("android", "lua", "adapter", "90"),
+        glue("android", "rust", "storage port", "132"),
+        glue("ios", "kmp", "adapter", "180"),
+    ]
+
+    assert table(report(rows), "glue") == [
+        ["platform", "part", "kmp lines", "lua lines", "rust lines"],
+        ["android", "adapter", "-", "90", "120"],
+        ["android", "storage port", "-", "-", "132"],
+        ["ios", "adapter", "180", "-", "-"],
+    ]
+
+
+def test_a_missing_csv_leaves_a_line_naming_each_measure_it_would_have_given(tmp_path):
+    results = tmp_path / "recorded"
+    write_results(results / "android", [timing("kmp", 1, 1), peak("kmp", 40)])
+    seconds = build("android", "kmp", "clean_build_s", "41.2")
+    with (results / "build_times.csv").open("w", newline="") as build_times:
+        writer = csv.DictWriter(build_times, fieldnames=list(seconds))
+        writer.writeheader()
+        writer.writerow(seconds)
+    out = tmp_path / "report.html"
+
+    bench_report.main(["--out", str(out), str(results)])
+
+    html = out.read_text()
+    assert {
+        section.get("class"): section.findtext("p[@class='absent']")
+        for section in ET.fromstring(html).iter("section")
+        if section.get("class") in ("size", "memory", "build", "glue")
+    } == {
+        "size": "Binary size is absent: no static.csv row gives it.",
+        "memory": None,
+        "build": None,
+        "glue": "Hand-written glue is absent: no static.csv row gives it.",
+    }
+    assert table(html, "build")[1] == [
+        "android", "clean_build_s", "Mac16,1, macOS 26.1, release", "41.2",
+    ]  # fmt: skip
+
+
+def test_a_library_read_from_two_runs_counts_once_taking_the_last_size_read():
+    library = ("android", "lua", "stripped_bytes", "libshared_core_lua.so")
+    rows = [static(*library, "1300000", "arm64-v8a"), static(*library, "1250000", "arm64-v8a")]
+
+    assert table(report(rows), "size")[1][-1] == "1250"
