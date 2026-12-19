@@ -250,9 +250,8 @@ SQL** as the embedded cores, on raw SQLite (the SQLite3 C API from Swift;
 `androidx.sqlite:sqlite-bundled` on Android, so the SQLite version is also the bundled one), so the difference measured is the boundary
 and not a different database layer. That doesn't hold for KMP on Android: its embedded baseline runs on the OS's SQLite
 through another driver (Deviation, above), so its overhead can't be put down to the boundary alone. Nor does it hold for
-the page query: the ports run `Product.sq`'s `pageAfter`, which sorts every row by a computed key, while Rust's and
-Lua's embedded storage orders by the column itself. Their delegated reads therefore measure that query, not the
-boundary, and so does KMP's embedded paging set against theirs.
+the page query: the ports run one query for every sort, which sorts every row by a computed key, while all three cores'
+embedded storage orders by the column itself. Delegated reads therefore measure that query, not the boundary.
 
 **Variants**, each run against all three cores on both platforms:
 

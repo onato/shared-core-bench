@@ -245,7 +245,7 @@ SELECT id, title, description, category, brand, price, discount_percentage, rati
 FROM product WHERE id = ? AND deleted = 0
 """
 
-// Product.sq's pageAfter with its named parameters numbered: ?1 cursor, ?2 sort, ?3 text, ?4 category,
+// One query for every sort, where Product.sq has one per sort: ?1 cursor, ?2 sort, ?3 text, ?4 category,
 // ?5 minPrice, ?6 maxPrice, ?7 limit.
 private const val PAGE_AFTER = """
 WITH keyed AS (

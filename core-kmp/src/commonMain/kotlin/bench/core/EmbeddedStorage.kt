@@ -57,20 +57,29 @@ internal class EmbeddedStorage(
         size: Int,
     ): StorageResult<List<ProductSummary>> =
         catching {
-            Stored(
-                queries
-                    .pageAfter(
-                        cursor = cursor,
-                        text = query.text,
-                        category = query.category,
-                        minPrice = query.minPrice,
-                        maxPrice = query.maxPrice,
-                        sort = query.sort.key,
-                        limit = size.toLong(),
-                    ) { id, title, price, discountedPrice, rating, thumbnail ->
-                        ProductSummary(id, title, price, discountedPrice, rating, thumbnail)
-                    }.executeAsList(),
-            )
+            val limit = size.toLong()
+            val row = ::ProductSummary
+            val page =
+                with(query) {
+                    when (sort) {
+                        Sort.Id -> {
+                            queries.pageById(cursor, text, category, minPrice, maxPrice, limit, row)
+                        }
+
+                        Sort.PriceAsc -> {
+                            queries.pageByPriceAsc(cursor, text, category, minPrice, maxPrice, limit, row)
+                        }
+
+                        Sort.PriceDesc -> {
+                            queries.pageByPriceDesc(cursor, text, category, minPrice, maxPrice, limit, row)
+                        }
+
+                        Sort.RatingDesc -> {
+                            queries.pageByRatingDesc(cursor, text, category, minPrice, maxPrice, limit, row)
+                        }
+                    }
+                }
+            Stored(page.executeAsList())
         }
 
     override fun get(id: Long): StorageResult<ProductDetail?> =
