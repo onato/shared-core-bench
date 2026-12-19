@@ -24,8 +24,8 @@ Median and p95 in ms, each core on its own embedded SQLite:
 | 2 000 records out | 0.74 (0.76) | 4.43 (8.69) | 16.6 (24.2) |
 | Decode 10 000 products | 676 (884) | 244 (358) | 512 (648) |
 | Ingest 10 000 products | 1 694 (2 132) | 861 (982) | 797 (939) |
-| Page through 10 000 rows † | 6 853 (7 148) | 1 237 (1 425) | 1 062 (1 203) |
-| Search 10 000 rows † | 21.7 (25.4) | 0.59 (0.80) | 0.47 (0.60) |
+| Page through 10 000 rows * | 521 (704) | 1 237 (1 425) | 1 062 (1 203) |
+| Search 10 000 rows * | 0.40 (0.50) | 0.59 (0.80) | 0.47 (0.60) |
 | Cold start to first page, from cache | 14 781 (23 286) | 17 533 (22 666) | 17 064 (20 211) |
 
 | iOS | KMP | Rust (UniFFI) | Lua |
@@ -36,18 +36,20 @@ Median and p95 in ms, each core on its own embedded SQLite:
 | 2 000 records out | 0.73 (1.34) | 3.66 (3.83) | 1.43 (1.69) |
 | Decode 10 000 products | 57.0 (60.2) | 23.9 (24.5) | 73.2 (78.0) |
 | Ingest 10 000 products | 159.9 (163.6) | 96.9 (100.0) | 108.9 (113.3) |
-| Page through 10 000 rows † | 933 (952) | 172 (179) | 156 (163) |
-| Search 10 000 rows † | 2.29 (2.48) | 0.081 (0.088) | 0.056 (0.062) |
+| Page through 10 000 rows * | 122 (132) | 172 (179) | 156 (163) |
+| Search 10 000 rows * | 0.082 (0.089) | 0.081 (0.088) | 0.056 (0.062) |
 | Cold start to first page, from cache | 932 (945) | 941 (950) | 945 (949) |
 
-† Not a comparison of technologies: KMP runs a different query, which sorts every row for each page.
-KMP's storage rows also run on the OS's SQLite, and the other two on a bundled one.
+\* KMP's rows are from a rerun at `ba6e555`, after #855 gave it one query per sort order like the other
+two (#856). KMP's storage rows run on the OS's SQLite, and the other two on a bundled one.
 
 - **"UniFFI is slow": held in part.** True of calls and callbacks on Android, through JNA. On iOS its calls are
   the cheapest of the three. It copies every byte and record on both.
 - **"Lua is slowest": refuted**, except for decoding on iOS and returning records on Android.
 - **"KMP is free": held for the crossing on Android, refuted on iOS**, where its calls cost the most. Its
   decoding takes more than twice as long as Rust's on both.
+- **Paging and search:** KMP pages fastest on both platforms, about twice as fast as the others on
+  Android. Search is close, with no clear winner.
 - **Delegated storage:** one call per product costs much more than one per page only for UniFFI on Android.
   But even one call per page is not close to embedded storage.
 - **On a screen, nothing shows:** start-up and scrolling don't separate the cores.

@@ -21,9 +21,13 @@ From the recorded run of 2026-12-19 (`report/recorded/2026-12-19`, git SHA `b0e1
 - **iOS, refuted for calls.** A call costs 116 ns, the most of the three. Bytes cross without a copy, and its records are the cheapest (`records2000`).
 - **The work isn't free on either.** Decoding takes 2.4 times as long as Rust on iOS and 2.8 on Android. Ingesting 10 000 products takes 160 ms against 97 on iOS, and 1 694 against 861 on Android. KMP runs on the OS's SQLite, so the ingest gap isn't only the language.
 
-## Paging and search: no verdict on KMP
+## Paging and search: KMP pages fastest; search is close
 
-KMP pages through 10 000 rows 5.4 times slower than Rust on iOS and 5.5 times on Android, and its search is 28 and 37 times slower. **These rows compare two queries, not two technologies.** KMP's `pageAfter` sorts by a computed `sort_key`, so SQLite reads and sorts every row for each page. Rust and Lua order by `id` and stop at the page's last row. Run on one copy of SQLite with no core involved (Python's `sqlite3`, 10 000 rows), the two statements differ by 4.9 times.
+KMP's rows here come from a rerun on 2026-12-19 at `ba6e555` (#856), after #855 gave it one query per sort order. Before that, its single query sorted every row for each page, and these rows compared two queries rather than two technologies.
+
+- **Paging: KMP is fastest on both platforms.** On Android, paging through 10 000 rows takes 521 ms, against 1 062 for Lua and 1 237 for Rust; on iOS, 122 against 156 and 172 (`page10000RowsBy20`). Paging while searching keeps the order: 285, 577 and 643 ms on Android, 63, 81 and 88 on iOS.
+- **Search: no clear winner.** On Android KMP takes 0.40 ms, Lua 0.47 and Rust 0.59; on iOS Lua leads at 0.056 ms, with KMP and Rust tied at 0.082 and 0.081 (`search10000Rows`).
+- **Not only the boundary.** KMP runs on the OS's SQLite and the other two on a bundled one, so part of any gap here is the database. Every page crosses the boundary once, so the per-call costs above barely show at this size.
 
 ## Delegated storage: held for chatty calls, refuted for batched
 
@@ -46,4 +50,4 @@ KMP pages through 10 000 rows 5.4 times slower than Rust on iOS and 5.5 times on
 - **A team that decodes or computes a lot, or that knows Rust: Rust with UniFFI.** Keep the API coarse and storage inside the core, above all on Android.
 - **Lua only when the logic must change without an app release.** Its speed is no obstacle. The bridge is: it is the most code by hand, and on Android nothing checks its C against the Kotlin classes it names.
 
-What would change this: a run on phones where a start-up or scrolling row separates the cores; KMP's paging with the query the other two use; UniFFI's Kotlin bindings without JNA.
+What would change this: a run on phones where a start-up or scrolling row separates the cores; UniFFI's Kotlin bindings without JNA.
