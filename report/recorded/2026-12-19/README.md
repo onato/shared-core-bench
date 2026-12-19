@@ -31,7 +31,7 @@ were stopped.
 ## KMP's paging and search rows: rerun (#856)
 
 KMP's embedded `page10000RowsBy20`, `page10000RowsBy20WithSearch` and `search10000Rows` rows, on both
-platforms, come from a rerun at `ba6e555`, after #855 gave KMP one query per sort order. Its earlier
+platforms, come from a rerun on 2026-12-19 at `ba6e555`, after #855 gave KMP one query per sort order. Its earlier
 query sorted every row for each page, so the original rows measured that query. Everything else is from
 `b0e10a3`. Same emulator (`scb-327`, API 36) and same simulator (QA Pool 1, iOS 26.5).
 
