@@ -28,6 +28,23 @@ were stopped.
 - `build_times.csv`: `make bench-build`, clean and incremental builds per core and platform.
 - `static.csv`: `make bench-static`, binary sizes and lines of glue (needs no device).
 
+## KMP's paging and search rows: rerun (#856)
+
+KMP's embedded `page10000RowsBy20`, `page10000RowsBy20WithSearch` and `search10000Rows` rows, on both
+platforms, come from a rerun at `ba6e555`, after #855 gave KMP one query per sort order. Its earlier
+query sorted every row for each page, so the original rows measured that query. Everything else is from
+`b0e10a3`. Same emulator (`scb-327`, API 36) and same simulator (QA Pool 1, iOS 26.5).
+
+| Run | Before (1, 5, 15 min) | After | Kept |
+|---|---|---|---|
+| Android, `make bench PLATFORM=android CORE=kmp STORAGE=embedded SUITE=core` | 3.62 7.14 7.78 | 12.86 8.99 8.25 | no: paging 1.87, paging with search 1.74 |
+| Android, second run | 3.71 5.75 6.80 | 10.31 7.38 6.97 | no: search 3.14 |
+| Android, third run | 3.37 5.75 6.38 | 10.87 7.27 6.70 | **yes**: all within 1.35 |
+| iOS, `make bench PLATFORM=ios CORE=kmp STORAGE=embedded SUITE=core` | 3.99 6.55 7.38 | 5.01 6.47 7.30 | **yes**: all within 1.15 |
+
+The three Android runs agree on the medians (paging 521–556 ms, paging with search 285–302, search
+0.31–0.45 ms); only the spread moved.
+
 ## Load averages
 
 Each command waited for a 1-minute load average under 4 before it started (`sysctl -n vm.loadavg`).
