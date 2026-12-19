@@ -197,7 +197,7 @@ private struct Row {
     }
 }
 
-/// core-kmp's `Product.sq`, statement for statement.
+/// core-kmp's `Product.sq`, statement for statement, but for `pageAfter`: one query for every sort.
 private enum ProductSql {
     static let schema = """
         CREATE TABLE product (

@@ -53,28 +53,50 @@ SELECT DISTINCT category FROM product WHERE deleted = 0 ORDER BY category;
 tagsOf:
 SELECT tag FROM product_tag WHERE product_id = ? ORDER BY position;
 
-pageAfter:
-WITH keyed AS (
-  SELECT *, CASE :sort
-      WHEN 'price-asc' THEN discounted_price
-      WHEN 'price-desc' THEN -discounted_price
-      WHEN 'rating-desc' THEN -rating
-      ELSE id
-    END AS sort_key
-  FROM product
-),
--- Under the id sort the cursor is its own key, so it needn't be a stored id.
-after AS (
-  SELECT coalesce((SELECT sort_key FROM keyed WHERE id = :cursor), CASE :sort WHEN 'id' THEN :cursor END)
-    AS cursor_key
-)
-SELECT id, title, price, discounted_price, rating, thumbnail FROM keyed
-WHERE (:cursor IS NULL OR sort_key > (SELECT cursor_key FROM after)
-    OR (sort_key = (SELECT cursor_key FROM after) AND id > :cursor))
+-- A query per sort, so that SQLite can read the id order from the primary key instead of sorting every row.
+pageById:
+SELECT id, title, price, discounted_price, rating, thumbnail FROM product
+WHERE (:cursor IS NULL OR id > :cursor)
   AND deleted = 0
   AND (instr(lower(title), lower(:text)) > 0 OR instr(lower(brand), lower(:text)) > 0)
   AND (:category IS NULL OR category = :category)
   AND (:minPrice IS NULL OR discounted_price >= :minPrice)
   AND (:maxPrice IS NULL OR discounted_price <= :maxPrice)
-ORDER BY sort_key, id
+ORDER BY id
+LIMIT :limit;
+
+pageByPriceAsc:
+SELECT id, title, price, discounted_price, rating, thumbnail FROM product
+WHERE (:cursor IS NULL OR discounted_price > (SELECT discounted_price FROM product WHERE id = :cursor)
+    OR (discounted_price = (SELECT discounted_price FROM product WHERE id = :cursor) AND id > :cursor))
+  AND deleted = 0
+  AND (instr(lower(title), lower(:text)) > 0 OR instr(lower(brand), lower(:text)) > 0)
+  AND (:category IS NULL OR category = :category)
+  AND (:minPrice IS NULL OR discounted_price >= :minPrice)
+  AND (:maxPrice IS NULL OR discounted_price <= :maxPrice)
+ORDER BY discounted_price, id
+LIMIT :limit;
+
+pageByPriceDesc:
+SELECT id, title, price, discounted_price, rating, thumbnail FROM product
+WHERE (:cursor IS NULL OR -discounted_price > (SELECT -discounted_price FROM product WHERE id = :cursor)
+    OR (-discounted_price = (SELECT -discounted_price FROM product WHERE id = :cursor) AND id > :cursor))
+  AND deleted = 0
+  AND (instr(lower(title), lower(:text)) > 0 OR instr(lower(brand), lower(:text)) > 0)
+  AND (:category IS NULL OR category = :category)
+  AND (:minPrice IS NULL OR discounted_price >= :minPrice)
+  AND (:maxPrice IS NULL OR discounted_price <= :maxPrice)
+ORDER BY -discounted_price, id
+LIMIT :limit;
+
+pageByRatingDesc:
+SELECT id, title, price, discounted_price, rating, thumbnail FROM product
+WHERE (:cursor IS NULL OR -rating > (SELECT -rating FROM product WHERE id = :cursor)
+    OR (-rating = (SELECT -rating FROM product WHERE id = :cursor) AND id > :cursor))
+  AND deleted = 0
+  AND (instr(lower(title), lower(:text)) > 0 OR instr(lower(brand), lower(:text)) > 0)
+  AND (:category IS NULL OR category = :category)
+  AND (:minPrice IS NULL OR discounted_price >= :minPrice)
+  AND (:maxPrice IS NULL OR discounted_price <= :maxPrice)
+ORDER BY -rating, id
 LIMIT :limit;

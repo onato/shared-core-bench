@@ -12,7 +12,7 @@ so `Product.sq` writes it another way:
 | SQLite accepts | SQLDelight rejects it; the core uses | Found in |
 |---|---|---|
 | `INSERT … ON CONFLICT (id) DO UPDATE SET …` | `INSERT OR REPLACE INTO …` | #60, #164 |
-| Row values: `(sort_key, id) > (?, ?)` | `sort_key > (SELECT …) OR (sort_key = (SELECT …) AND id > ?)`, two scalar subqueries | #154 |
+| Row values: `(rating, id) > (?, ?)` | `rating > (SELECT …) OR (rating = (SELECT …) AND id > ?)`, two scalar subqueries | #154 |
 | `WHERE NOT deleted` | `WHERE deleted = 0` | #164 |
 
 `INSERT OR REPLACE` deletes the old row before inserting the new one. That is safe here only because
@@ -25,4 +25,6 @@ it and check with `make test-core CORE=kmp` early, before building on it.
 
 The Swift storage port (#283) runs the same queries on raw SQLite, which would accept the forms on
 the left. It copies the SQL in `Product.sq` as written, not the syntax SQLite would accept, so the
-cores keep executing the same statements and benchmark the same work.
+cores keep executing the same statements and benchmark the same work. The page query is the exception:
+`Product.sq` has a query per sort, while both apps' ports run one query for every sort, which sorts every
+row by a computed key.

@@ -80,8 +80,8 @@ which capture nothing. So each is registered with `lua_pushcclosure` and one upv
   from Swift back into Lua, runs under `lua_pcallk`.
 
 `SqliteStoragePort` is the app's own storage for the KMP core (`KmpSharedCore.create(swiftPortAt:calls:)`):
-core-kmp's `Product.sq` copied statement for statement onto the SQLite3 C API, linking the OS's SQLite as
-the KMP native driver does.
+core-kmp's `Product.sq` copied onto the SQLite3 C API, all but the page query (`core-kmp/README.md` → Ports of
+this SQL), linking the OS's SQLite as the KMP native driver does.
 
 Launched with `-fixtureRecords N` (and optionally `-fixtureSeed S`), the app's fetcher serves `N` generated
 products instead of calling dummyjson: `FixtureFetcher`, on a Swift port of Android's `ProductFixtures` pinned
